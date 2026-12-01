@@ -1,0 +1,15 @@
+# This PC's paths and notes
+docs/local.md
+.claude/settings.local.json
+
+# .NET build output
+bin/
+obj/
+publish/
+TestResults/
+*.binlog
+
+# Editors
+.vs/
+*.user
+*.suo

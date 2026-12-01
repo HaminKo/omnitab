@@ -1,0 +1,66 @@
+# Decisions
+
+Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
+
+## 2026-12-01: Private repo, with the owner's own name on commits
+- Reason: the project isn't related to the owner's other public work, and the owner is fine with their name on it.
+- Decided by: the owner, after being told that name and email show on every commit if the repo goes public, and that changing them later means rewriting history.
+- Still kept out of tracked files: the GitHub login, personal paths, and the owner's other projects and accounts.
+- Rejected: keeping the owner's real name out of tracked files (Claude's suggestion); the owner doesn't need it here.
+
+## 2026-12-01: Seven to-dos instead of the spec's four stages
+- Reason: each stage is bigger than one chat (over ~300 changed lines or more than one thing to test). The GUI test comes after the first overlay, because before that there is no screen to test.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: four stages as written (too big per chat); the GUI test right after the skeleton (nothing to drive yet).
+
+## 2026-12-01: GUI test with posted messages, never real keystrokes
+- Reason: real input (SendInput) types into whichever window is in front and moves the real mouse. Posted messages reach only OmniTab's own windows.
+- Cost: the real Alt+Tab and the hook itself aren't covered, so they stay on the user's test checklist.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: SendInput.
+
+## 2026-12-01: Not in the first version
+- Admin startup mode, browser tabs, snap groups, Ctrl+Alt+Tab, window search, closing windows from the switcher, an installer. The list is under "Later" in docs/todo.md.
+- Decided by: the owner accepted Claude's suggestion.
+
+## 2026-12-01: Publish as a self-contained single-file exe
+- Reason: the owner asked for it: one file that runs without installing .NET.
+- Known cost: probably 70-160 MB (estimate, not measured), and a new publish for each .NET security fix.
+- Decided by: the owner (spec).
+- Rejected: a framework-dependent exe, which is much smaller but needs .NET installed.
+
+## 2026-12-01: The hook never swallows Alt's release; OmniTab reinstalls a removed hook
+- Reason: a swallowed Alt release leaves Alt stuck down for other programs. Windows silently removes a low-level hook that answers too slowly (at most 1 second) and doesn't tell the program, so OmniTab must check for it. While the hook is gone, Windows' own Alt+Tab works again.
+- Source: https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc
+- Decided by: the owner accepted Claude's suggestion.
+
+## 2026-12-01: AttachThreadInput only as a fallback
+- Reason: it ties OmniTab's input to the other program's, so a hung program can freeze OmniTab (general knowledge, not tested here). A harmless injected key before SetForegroundWindow comes first.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: AttachThreadInput as the normal way (the spec's wording).
+
+## 2026-12-01: "Run as administrator" startup is Later, and only from Program Files
+- Reason: a scheduled task with highest privileges that starts an exe from a folder the user can write to lets any program running as the user replace that exe and get admin rights at sign-in.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: the mode in the first version, from any folder (the spec's wording).
+
+## 2026-12-01: Semi-transparent dark look first, acrylic or Mica tried later
+- Reason: Windows normally draws those backgrounds only on the active window, and the overlay must not become active (general knowledge, not tested here). Rounded corners and the accent color stay in the first version.
+- Decided by: the owner accepted Claude's suggestion.
+
+## 2026-12-01: WPF, WinForms only for the tray icon, MSTest as the only NuGet package
+- Reason: WPF has no tray icon of its own and WinForms' NotifyIcon ships with .NET. MSTest is by Microsoft and only the tests use it.
+- Follows from it: P/Invoke declarations are written by hand.
+- Decided by: the owner accepted Claude's suggestion (WPF and no paid dependencies: the owner's spec).
+- Rejected: a tray-icon or P/Invoke NuGet package (H.NotifyIcon, CsWin32): not needed.
+
+## 2026-12-01: .NET 10, not .NET 8
+- Reason: .NET 8 and .NET 9 went out of support on 2026-11-10; a self-contained exe would ship an unsupported runtime. .NET 10 is LTS, supported until November 2028, and the only SDK on the owner's PC.
+- Source: https://devblogs.microsoft.com/dotnet/dotnet-8-9-end-of-support/
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: .NET 8 (the spec's wording).
+
+## 2026-12-01: Build our own
+- Reason: the owner wants no paid dependencies and their own program. No free tool was found that shows the switcher on all monitors at once (docs/research/prior-art.md).
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: DisplayFusion Pro (does it, but paid); forking AltTabio (Rust, and only a current-monitor filter).

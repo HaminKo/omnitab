@@ -1,0 +1,56 @@
+# OmniTab
+
+## Goal
+A Windows 11 Alt+Tab replacement that can show the window switcher on all monitors at the same time, with a setting to show it only on the active monitor instead. One user for now (the owner). The full spec, with the agreed changes marked: docs/spec.md.
+
+Don't build what's under "Later" in docs/todo.md until asked.
+
+## User and environment
+- Windows 11 (build 26300), several monitors with different scaling, one at negative coordinates.
+- C# on .NET 10 (LTS) with WPF; SDK 10.0.404.
+- Shell: PowerShell 5.1 in the VS Code terminal. `dotnet`, `git` and `gh` are on PATH.
+- Real paths: docs/local.md (gitignored).
+
+## Working style
+- One to-do per chat, built with the /build-todo skill (`/build-todo N`, or `/build-todo N, step B` for one step of a bigger to-do); new to-dos are written with /add-todo.
+- Commit after each working step; end a step with the finish-step skill.
+
+## Build specifics
+- Checks, run from the project folder (they exist from To do 1 on; measure the times then):
+  - Fast, after edits: `dotnet build` (warnings are errors).
+  - Slow, once per step, each its own call: `dotnet test`; `dotnet format --verify-no-changes`.
+  - GUI test and screenshots: none yet (To do 4).
+- Run: `dotnet run --project src/OmniTab`.
+- Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
+- Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
+- Review checklist: none yet: the built-in code-review skill. Add docs/review.md once the project has its own rules to check.
+
+## Status
+Now and next: the "Where we are" block at the top of docs/todo.md.
+
+## Decisions
+Reasons, who decided and what was rejected: docs/decisions.md.
+- Own program, not DisplayFusion or a fork of an existing switcher.
+- .NET 10, not .NET 8 (out of support since 2026-11-10).
+- WPF; WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
+- The hook never swallows the release of Alt, and OmniTab notices when Windows removed the hook and reinstalls it.
+- AttachThreadInput is only a fallback for switching windows.
+- Look: semi-transparent dark first; acrylic or Mica is tried in To do 7.
+- "Run as administrator" startup is under Later, and only for a copy in Program Files.
+- The window filter, MRU order and selection are plain code without Win32 calls, so they can be unit-tested.
+- The GUI test drives OmniTab with posted messages, never real keystrokes; the real Alt+Tab is on the user's test checklist.
+- Publish: a self-contained single-file exe.
+- Private repo for now, maybe public later.
+
+## Project docs
+- README.md: the GitHub page.
+- docs/spec.md: the owner's full spec with agreed changes.
+- docs/local.md: this PC's paths and copy-ready commands (gitignored).
+- docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
+- docs/decisions.md: decisions with reasons, newest first.
+- docs/research/: one file per topic. prior-art.md: similar tools and what they do.
+
+## Never in tracked files
+- Personal paths (the user folder, drive paths): they go in docs/local.md.
+- The GitHub login used for pushes: it goes in docs/local.md; current files only, old commits that hold it are fine.
+- Names of the owner's other projects and accounts: docs/local.md. (The owner's own name is fine in this repo.)
