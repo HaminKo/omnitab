@@ -4,11 +4,11 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 
 ## Status
 
-Just started: there is nothing to run yet.
+Just started: the program builds and runs, but doesn't do anything yet.
 
 ## Install and run
 
-You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Once the first version is built, you start it from the project folder with:
+You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Start it from the project folder with:
 
 ```powershell
 dotnet run --project src/OmniTab
@@ -21,3 +21,5 @@ While a program that runs as administrator is in front, Windows hides its key pr
 ## Credits
 
 - [.NET](https://github.com/dotnet/runtime), [WPF](https://github.com/dotnet/wpf) and [Windows Forms](https://github.com/dotnet/winforms) by Microsoft and the .NET Foundation, MIT license.
+- [MSTest](https://github.com/microsoft/testfx) by Microsoft, MIT license (only for the tests; it brings Microsoft's [code coverage](https://github.com/microsoft/codecoverage) package, which has its own Microsoft license).
+- [Mono.Cecil](https://github.com/jbevain/cecil) by Jb Evain, MIT license (comes with MSTest, only for the tests).

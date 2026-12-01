@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The app: the keyboard hook, the overlay windows and the tray icon. -->
+  <PropertyGroup>
+    <!-- A console program until there is an overlay to show (To do 3). -->
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon, which WPF doesn't have. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WinForms wants the DPI setting in its own startup code, which a WPF app doesn't
+         run; the manifest is what works here (docs/research/build-setup.md). -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OmniTab.Core\OmniTab.Core.csproj" />
+  </ItemGroup>
+</Project>

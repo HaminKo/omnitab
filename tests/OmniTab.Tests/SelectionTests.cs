@@ -1,0 +1,66 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OmniTab.Core;
+
+namespace OmniTab.Tests;
+
+[TestClass]
+public sealed class SelectionTests
+{
+    [TestMethod]
+    [DataRow(0, -1)]
+    [DataRow(1, 0)]
+    [DataRow(2, 1)]
+    [DataRow(5, 1)]
+    public void StartsOnTheSecondWindow(int count, int expected)
+    {
+        Assert.AreEqual(expected, new Selection(count).Index);
+    }
+
+    [TestMethod]
+    public void ForwardGoesThroughAllWindowsAndWraps()
+    {
+        Selection selection = new(3);
+
+        selection.MoveForward();
+        Assert.AreEqual(2, selection.Index);
+        selection.MoveForward();
+        Assert.AreEqual(0, selection.Index);
+        selection.MoveForward();
+        Assert.AreEqual(1, selection.Index);
+    }
+
+    [TestMethod]
+    public void BackGoesThroughAllWindowsAndWraps()
+    {
+        Selection selection = new(3);
+
+        selection.MoveBack();
+        Assert.AreEqual(0, selection.Index);
+        selection.MoveBack();
+        Assert.AreEqual(2, selection.Index);
+        selection.MoveBack();
+        Assert.AreEqual(1, selection.Index);
+    }
+
+    [TestMethod]
+    public void OneWindowStaysSelected()
+    {
+        Selection selection = new(1);
+
+        selection.MoveForward();
+        Assert.AreEqual(0, selection.Index);
+        selection.MoveBack();
+        Assert.AreEqual(0, selection.Index);
+    }
+
+    [TestMethod]
+    public void AnEmptyListHasNoSelection()
+    {
+        Selection selection = new(0);
+
+        selection.MoveForward();
+        Assert.AreEqual(-1, selection.Index);
+        selection.MoveBack();
+        Assert.AreEqual(-1, selection.Index);
+    }
+}

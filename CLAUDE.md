@@ -16,9 +16,9 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Commit after each working step; end a step with the finish-step skill.
 
 ## Build specifics
-- Checks, run from the project folder (they exist from To do 1 on; measure the times then):
-  - Fast, after edits: `dotnet build` (warnings are errors).
-  - Slow, once per step, each its own call: `dotnet test`; `dotnet format --verify-no-changes`.
+- Checks, run from the project folder (times measured 2026-12-01, skeleton only):
+  - Fast, after edits: `dotnet build` (1.5 s; warnings are errors, except NuGet's security warnings).
+  - Once per step, each its own call: `dotnet test` (2 s); `dotnet format --verify-no-changes` (5.5 s).
   - GUI test and screenshots: none yet (To do 4).
 - Run: `dotnet run --project src/OmniTab`.
 - Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
@@ -32,6 +32,8 @@ Now and next: the "Where we are" block at the top of docs/todo.md.
 Reasons, who decided and what was rejected: docs/decisions.md.
 - Own program, not DisplayFusion or a fork of an existing switcher.
 - .NET 10, not .NET 8 (out of support since 2026-11-10).
+- NuGet packages come only from nuget.org, through the repo's nuget.config.
+- The app manifest sets PerMonitorV2; WinForms' warning about it (WFO0003) is off in the app project only.
 - WPF; WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
 - The hook never swallows the release of Alt, and OmniTab notices when Windows removed the hook and reinstalls it.
 - AttachThreadInput is only a fallback for switching windows.
@@ -48,7 +50,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
 - docs/decisions.md: decisions with reasons, newest first.
-- docs/research/: one file per topic. prior-art.md: similar tools and what they do.
+- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet.
 
 ## Never in tracked files
 - Personal paths (the user folder, drive paths): they go in docs/local.md.

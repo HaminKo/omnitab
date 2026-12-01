@@ -2,6 +2,36 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-01: The repo's own nuget.config, with only nuget.org
+- Reason: the PC had no package source at all, so MSTest couldn't be downloaded. A file in the repo works for anyone who clones it and leaves the PC's settings alone.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: adding nuget.org to the PC's NuGet settings (changes every project on it).
+
+## 2026-12-01: The manifest sets PerMonitorV2, and WinForms' warning WFO0003 is off in the app project
+- Reason: WinForms warns about a DPI setting in the manifest, which fails the build. Its own setting built, but the WPF app was then not PerMonitorV2 (measured: docs/research/build-setup.md).
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: `ApplicationHighDpiMode` (doesn't work here).
+
+## 2026-12-01: The single-instance lock comes in To do 2
+- Reason: two copies with a keyboard hook each would be confusing to test.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: To do 1 (nothing runs long enough to lock), To do 6 (after the hook).
+
+## 2026-12-01: NuGet's security warnings don't fail the build
+- Reason: with warnings as errors, a build from a fresh restore fails when nuget.org's security data can't be reached (NU1900, tested), and would also fail when a test-only package gets a security notice (NU1901-NU1904, not tested). They stay visible as warnings.
+- Decided by: Claude, after the code review of To do 1; told to the owner.
+- Rejected: leaving them as errors (a build that breaks with no code change); switching the check off (hides real notices).
+
+## 2026-12-01: The MSTest package, pinned to 4.5.3
+- Reason: one package, the newest version. Its coverage package isn't MIT, but only the tests use it and it never ships in the exe.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: version 4.0.2 that `dotnet new mstest` writes (older); the separate MSTest.TestFramework and MSTest.TestAdapter packages (leave out the coverage package, but are three references instead of one).
+
+## 2026-12-01: A console program until To do 3
+- Reason: To do 2 prints its window list in a console. Until then it prints one line and exits, so it can't leave a hidden process behind.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: WinExe from the start, showing nothing at all (you couldn't see that it ran, and To do 2 would change it back).
+
 ## 2026-12-01: Private repo, with the owner's own name on commits
 - Reason: the project isn't related to the owner's other public work, and the owner is fine with their name on it.
 - Decided by: the owner, after being told that name and email show on every commit if the repo goes public, and that changing them later means rewriting history.

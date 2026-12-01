@@ -18,6 +18,8 @@ Points marked (untested) are general knowledge: test them first, the cheapest wa
 - Windows removed the hook: there is no notice, so it needs a check (for example, reinstall the hook on a timer while not switching).
 - Core gets plain records (visible, cloaked, styles, owner, title, class), filters and orders them; the app fills those records from EnumWindows and friends.
 - MRU: at start the EnumWindows order (front to back), because there is no history before OmniTab runs; then EVENT_SYSTEM_FOREGROUND moves a window to the front.
+- Single-instance lock (a named mutex; user 2026-12-01): a second copy says so and exits, as two hooks at once would be confusing to test.
+- `Selection` in Core (start, forward, back, wrap-around) exists from To do 1. It always starts on the second window. Two cases where that's wrong or unclear: opened with Alt+Shift+Tab it should start on the last window (untested), and when the window in front isn't in the list (desktop or taskbar focused, or filtered out) probably on the first (untested). Look at what Windows does first.
 - The app is a console program (`OutputType` Exe) until To do 3 makes it a WinExe.
 
 ## Ask the user
@@ -26,4 +28,4 @@ Points marked (untested) are general knowledge: test them first, the cheapest wa
 
 ## Test
 - Claude: unit tests for the filter (visible, cloaked, tool window with and without WS_EX_APPWINDOW, owned windows, empty-title shell windows) and for MRU (new, closed, reopened, unknown windows); the checks.
-- User: Alt+Tab, Alt+Shift+Tab, arrows and Esc print what's expected; compare the list with Windows' own (OmniTab closed); end OmniTab with Stop-Process while Alt is held, then Alt+Tab and typing work normally; with Task Manager "as administrator" in front, Windows' switcher opens.
+- User: Alt+Tab, Alt+Shift+Tab, arrows and Esc print what's expected; compare the list with Windows' own (OmniTab closed); a second OmniTab started while one runs exits; end OmniTab with Stop-Process while Alt is held, then Alt+Tab and typing work normally; with Task Manager "as administrator" in front, Windows' switcher opens.

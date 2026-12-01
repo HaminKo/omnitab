@@ -1,23 +1,22 @@
 ## Where we are
-- Now: To do 1 (Skeleton)
-- Next: To do 2, 3, 4, 5, 6
+- Now: To do 2 (Keyboard hook, window list)
+- Next: To do 3, 4, 5, 6, 7
 - Updated: 2026-12-01
 
 ## To do
 Next number: 8. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 1: Skeleton and checks (small; user 2026-12-01): docs/todo/01-skeleton.md
+- To do 2: Keyboard hook, window list and MRU order (medium; user 2026-12-01): docs/todo/02-hook-window-list.md
 
 ### Bugs me
-- To do 2: Keyboard hook, window list and MRU order (medium; user 2026-12-01): docs/todo/02-hook-window-list.md
 - To do 3: One overlay on the primary monitor, and switching (large; user 2026-12-01): docs/todo/03-single-overlay.md
 - To do 4: GUI test and screenshots (medium; user 2026-12-01): docs/todo/04-gui-test.md
 - To do 5: Overlays on all monitors, and the display modes (large; user 2026-12-01): docs/todo/05-multi-monitor.md
 - To do 6: Settings, tray menu, Start with Windows, Pause (medium; user 2026-12-01): docs/todo/06-settings-tray.md
+- To do 7: Polish, publish profile and README (medium; user 2026-12-01): docs/todo/07-polish-publish.md
 
 ### Someday
-- To do 7: Polish, publish profile and README (medium; user 2026-12-01): docs/todo/07-polish-publish.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files
