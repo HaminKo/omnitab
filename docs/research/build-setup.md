@@ -19,6 +19,11 @@ Measured 2026-12-01 with SDK 10.0.404 in throwaway projects outside the repo, un
 - The coverage package's license is "Microsoft .NET Library", free to use for developing and testing (only its first lines read).
 - NuGet's audit: with the audit data unreachable (a dead audit source) and an empty obj folder, `dotnet build` with warnings as errors failed with NU1900; with NU1900 in `WarningsNotAsErrors` it was only a warning. The dead source also gave NU1905, which the app's own configuration doesn't cause (it sets no audit source).
 
+## A build that lost WPF's generated App.g.cs
+- 2026-12-02, once: the owner's `dotnet run` failed with CS2001, "Source file '...obj\Debug\net10.0-windows\App.g.cs' could not be found". A minute later `dotnet build` and the same `dotnet run` passed with no change.
+- Seen at that moment: VS Code's C# Dev Kit build host was running (it builds the project in the background after files change), and the files in obj were rewritten within the same 2 seconds as the failed build.
+- Likely cause (not proven): two builds at once in the same obj folder, the background one and the owner's. Fix: run the command again. If it keeps happening, look for a way to keep the two apart.
+
 ## Sources
 - WFO0003: https://learn.microsoft.com/en-us/dotnet/desktop/winforms/compiler-messages/wfo0003
 - MSTest: https://www.nuget.org/packages/MSTest/4.5.3; coverage package license: https://www.nuget.org/packages/Microsoft.Testing.Extensions.CodeCoverage/18.12.0/License

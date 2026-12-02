@@ -36,6 +36,9 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - The app manifest sets PerMonitorV2; WinForms' warning about it (WFO0003) is off in the app project only.
 - WPF; WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
 - The hook never swallows the release of Alt, and OmniTab notices when Windows removed the hook and reinstalls it.
+- A removed hook is noticed by Alt being down without the hook having seen it; no reinstall on a timer.
+- While switching, keys other than Tab, the arrows and Esc go on to the program in front (until To do 3 looks again).
+- One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.
 - AttachThreadInput is only a fallback for switching windows.
 - Look: semi-transparent dark first; acrylic or Mica is tried in To do 7.
 - "Run as administrator" startup is under Later, and only for a copy in Program Files.

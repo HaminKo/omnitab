@@ -2,6 +2,25 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-02: A removed hook is noticed by a missed Alt, not by reinstalling on a timer
+- How: twice a second OmniTab checks whether Alt is down while the hook hasn't seen Alt go down; then it reinstalls the hook.
+- Reason: Microsoft says a program can't know that its hook was removed (docs/research/alt-tab.md). Each reinstall puts OmniTab's hook ahead of other programs' hooks, such as a full-screen Remote Desktop or a virtual machine, so it should only happen when the hook is really gone.
+- Cost: the first Alt+Tab after a removal may still open Windows' switcher.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: reinstalling on a timer while not switching (the to-do's first idea).
+
+## 2026-12-02: While switching, other keys still reach the program in front
+- Only Tab, the arrows and Esc are swallowed while switching. So Alt+F4 in the middle of a switch closes the window in front, unlike in Windows' switcher.
+- Reason: every key the hook swallows is one more way to leave the keyboard dead if OmniTab gets stuck. Looked at again in To do 3, when the overlay exists.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: swallowing every key while switching.
+
+## 2026-12-02: One tile per group of owned windows, and only this virtual desktop's windows
+- A window and the windows it owns (dialogs, tool panels) get one tile: the root owner's last active pop-up if it's shown and has a title, else the root owner. A window with WS_EX_APPWINDOW is a group of its own. Windows on other virtual desktops are left out, as Windows does by default (DWM reports them as cloaked).
+- Reason: Raymond Chen's rule for Windows' list (docs/research/alt-tab.md). Whether Windows 11 still does this is checked by the owner in To do 2, step A.
+- Decided by: the owner accepted Claude's suggestion.
+- Rejected: only windows without an owner (the taskbar's rule): it would drop a window whose owner is hidden, which Raymond's rule keeps.
+
 ## 2026-12-01: The repo's own nuget.config, with only nuget.org
 - Reason: the PC had no package source at all, so MSTest couldn't be downloaded. A file in the repo works for anyone who clones it and leaves the PC's settings alone.
 - Decided by: the owner accepted Claude's suggestion.

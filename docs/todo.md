@@ -1,7 +1,7 @@
 ## Where we are
-- Now: To do 2 (Keyboard hook, window list)
+- Now: To do 2, step B (Keyboard hook)
 - Next: To do 3, 4, 5, 6, 7
-- Updated: 2026-12-01
+- Updated: 2026-12-02
 
 ## To do
 Next number: 8. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
