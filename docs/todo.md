@@ -4,7 +4,7 @@
 - Updated: 2026-12-02
 
 ## To do
-Next number: 8. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 9. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 - To do 2: Keyboard hook, window list and MRU order (medium; user 2026-12-01): docs/todo/02-hook-window-list.md
@@ -17,6 +17,7 @@ Next number: 8. Numbers are permanent: never renumber or reuse one; to move a to
 - To do 7: Polish, publish profile and README (medium; user 2026-12-01): docs/todo/07-polish-publish.md
 
 ### Someday
+- To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files
