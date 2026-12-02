@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-02: OmniTab's switcher opens only on an Alt press its hook saw
+- Alt+Tab opens OmniTab's switcher only if the hook saw that Alt go down; otherwise Tab goes on to Windows until Alt is released and pressed again.
+- Reason: the hook is installed again while Alt is held (that's how a removed hook is noticed), when Windows' own switcher is likely open; without this rule the next Tab would open OmniTab's too, and from To do 3 on both would switch. Also covers Alt pressed in a window running as administrator, where Windows' switcher opens and then the hook sees the next Tabs.
+- Cost: OmniTab started while Alt is held leaves that Alt+Tab to Windows.
+- Decided by: the owner accepted Claude's suggestion (To do 2, step C).
+- Rejected: opening on any Tab that Windows reports with Alt down (two switchers after a reinstall).
+
 ## 2026-12-02: Each key goes one way from its press to its release
 - The hook either swallows a key from its press to its release (its repeats included) or passes all of it on; the first press decides. Alt is always passed on. So a key held since before the switcher opened keeps reaching the program in front and doesn't move the selection, and a swallowed key (Esc, Tab) stays swallowed while held after the switcher closed.
 - Reason: if Windows sees a press without its release, the key stays down in Windows; if a program sees a release or repeat without the press, it may act on it (e.g. an Esc that closes a dialog). Found by the code review of To do 2, step B.

@@ -19,18 +19,28 @@ Measured 2026-12-01 on the owner's PC (Windows 11 build 26300) with a read-only 
 ## The keyboard hook
 - `LowLevelHooksTimeout` isn't set on the PC. Microsoft gives no default, only the maximum of 1000 ms (Windows 10 1709 and later): "The maximum timeout value the system allows is 1000 milliseconds (1 second)."
 - "On Windows 7 and later, the hook is silently removed without being called. There is no way for the application to know whether the hook is removed."
+- When: a Microsoft support blog (2010, Windows 7) says a hook may time out 10 times and is removed at the 11th, "by design". Not checked on Windows 11. The default timeout when `LowLevelHooksTimeout` isn't set: that blog says 300 ms, others say 200 ms; not settled.
 - The callback runs on the thread that installed the hook, which needs a message loop. "The callback function is called before the asynchronous state of the key is updated", so GetAsyncKeyState can't tell the state of the key the callback is about (the other keys are fine).
 - Keyboard setup on the PC that matters for tests: docs/local.md.
 - So the check "Alt is up although the hook never saw its release" runs on the hook's own thread: there, between two hook calls, Windows' key state already includes every key the hook was shown (To do 2, step B; follows from the quote above, not measured).
 
 ### Tested by the owner (To do 2, step B, 2026-12-02)
-- Swallowing Tab makes the program in front see Alt go down and up with nothing between: Notepad (Windows 11) then shows its menu key letters (KeyTips) after Alt is released, so the next letters typed go to its menus. Seen; the fix (a harmless key, VK 0xE8, while Alt is held) is To do 2, step C.
+- Swallowing Tab makes the program in front see Alt go down and up with nothing between: Notepad (Windows 11) then shows its menu key letters (KeyTips) after Alt is released, so the next letters typed go to its menus. Seen; fixed in step C with a harmless key (below).
 - Alt+Shift+Tab with US and Korean layouts: no language switch seen (the owner: "rest of the tests seem good").
 - Windows' own Alt+Tab, compared by the owner: with the desktop in front it starts on the first tile, and Alt+Shift+Tab starts on the last tile, as OmniTab does. (The same answer: "seem good"; not looked at in detail.)
 - With Task Manager running as administrator in front, the hook sees no keys and Windows' own switcher opens.
 - Ctrl+Alt+Del while switching: the hook doesn't see Alt's release, and the timer check cancels the switch.
 - OmniTab ended with Stop-Process while Alt is held: Alt isn't stuck afterwards, and Alt+Tab is Windows' own again.
 
+### Tested by the owner (To do 2, step C, 2026-12-02)
+- One timeout (the `stall` test command: the hook sleeps 1.5 s on one key) doesn't remove the hook: the next Alt+Tab was OmniTab's as usual. Fits the blog's "removed at the 11th".
+- 12 timeouts in a row (`stall` changed to 12 key events, 1.2 s each) do remove it: the next Alt+Tab opened Windows' switcher, and OmniTab's missed-Alt check installed the hook again. So a real removal is noticed and undone. The exact count (11 by the blog) wasn't measured.
+- `unhook` (OmniTab removes its own hook): the first Alt+Tab is Windows', the check installs the hook again while Alt is held, the next Alt+Tab is OmniTab's.
+- The harmless key (VK 0xE8 down and up with SendInput when the switcher opens, marked in dwExtraInfo so OmniTab's hook lets it pass): Notepad no longer shows its menu key letters after Alt+Tab; a plain Alt tap still shows them.
+- Holding Alt with Task Manager running as administrator in front: the owner found the tests good, but didn't report whether it caused reinstalls (at most one per Alt press by design). Alt+Tab there stays Windows' own.
+- OmniTab ended with Stop-Process while switching: Alt isn't stuck, Alt+Tab is Windows' own again.
+
 ## Sources
 - https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc
 - https://devblogs.microsoft.com/oldnewthing/20071008-00/?p=24863 (Raymond Chen, 2007-10-08)
+- https://learn.microsoft.com/en-us/archive/blogs/alejacma/global-hooks-getting-lost-on-windows-7 (Microsoft support blog, 2010-10-14)

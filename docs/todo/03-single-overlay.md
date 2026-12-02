@@ -16,7 +16,8 @@ Likely split, one chat each: step A the overlay with icons and titles; step B sw
 - Non-activating: WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, topmost, ShowActivated=false; a click on a tile must not activate it (WM_MOUSEACTIVATE).
 - Rounded corners: DWMWA_WINDOW_CORNER_PREFERENCE. Accent color: from Windows' settings.
 - Place the window in physical pixels with SetWindowPos, not WPF's Left/Top (mixed scaling, To do 5).
-- Switching: restore if minimized, inject a harmless key, SetForegroundWindow; if the window isn't in front after a short wait, AttachThreadInput as the fallback. Log which way worked, to see how often the fallback is needed.
+- OmniTab becomes a WinExe here: the console's window list and its temporary test commands `unhook` and `stall` (To do 2, step C) go, and the line printed when the hook is installed again needs another place (a log file?).
+- Switching: restore if minimized, inject a harmless key (`KeyboardHook` already sends one, VK 0xE8, when the switcher opens), SetForegroundWindow; if the window isn't in front after a short wait, AttachThreadInput as the fallback. Log which way worked, to see how often the fallback is needed.
 - Minimized windows may have no live thumbnail (untested): show the icon large instead.
 - A quick Alt+Tab (tap) should switch without flashing the overlay: show it only after a short delay.
 

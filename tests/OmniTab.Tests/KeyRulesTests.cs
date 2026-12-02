@@ -58,7 +58,23 @@ public sealed class KeyRulesTests
     [TestMethod]
     public void AltShiftTabOpensBackward()
     {
-        Assert.AreEqual(Swallowed(SwitchCommand.OpenBack), Down(new KeyRules(), Tab, shift: true));
+        KeyRules rules = new();
+        Down(rules, LeftAlt, alt: false);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenBack), Down(rules, Tab, shift: true));
+    }
+
+    [TestMethod]
+    public void AltTabWithAnAltPressTheHookDidntSeePasses()
+    {
+        KeyRules rules = new();
+
+        // Windows' own switcher may be open: OmniTab stays out until Alt goes down again.
+        Assert.AreEqual(Passed(), Down(rules, Tab));
+        Assert.AreEqual(Passed(), Up(rules, Tab));
+        Assert.IsFalse(rules.IsSwitching);
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
     }
 
     [TestMethod]
@@ -212,22 +228,66 @@ public sealed class KeyRulesTests
         Assert.AreEqual(Passed(), Down(rules, Tab, alt: false));
     }
 
+    private static readonly AltCheckResult Nothing = new(SwitchCommand.None, HookMissedAlt: false);
+    private static readonly AltCheckResult HookMissedAlt = new(SwitchCommand.None, HookMissedAlt: true);
+
     [TestMethod]
     public void AltLostWhileSwitchingCancels()
     {
         KeyRules rules = Switching();
 
-        Assert.AreEqual(SwitchCommand.None, rules.OnAltCheck(altDown: true));
-        Assert.AreEqual(SwitchCommand.CancelAltLost, rules.OnAltCheck(altDown: false));
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: true));
+        Assert.AreEqual(new AltCheckResult(SwitchCommand.CancelAltLost, false), rules.OnAltCheck(altDown: false));
         Assert.IsFalse(rules.IsSwitching);
-        Assert.AreEqual(SwitchCommand.None, rules.OnAltCheck(altDown: false));
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: false));
     }
 
     [TestMethod]
-    public void TheAltCheckDoesNothingWhenNotSwitching()
+    public void TheAltCheckDoesNothingWhenAltIsUpOrSeen()
     {
-        Assert.AreEqual(SwitchCommand.None, new KeyRules().OnAltCheck(altDown: false));
-        Assert.AreEqual(SwitchCommand.None, new KeyRules().OnAltCheck(altDown: true));
+        KeyRules rules = new();
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: false));
+
+        Down(rules, VirtualKeys.RightAlt, alt: false);
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: true));
+    }
+
+    [TestMethod]
+    public void AnAltPressTheHookMissedIsReportedOncePerPress()
+    {
+        KeyRules rules = new();
+
+        Assert.AreEqual(HookMissedAlt, rules.OnAltCheck(altDown: true));
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: true));
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: false));
+        Assert.AreEqual(HookMissedAlt, rules.OnAltCheck(altDown: true));
+    }
+
+    [TestMethod]
+    public void AnAltPressSeenAfterTheReportStopsIt()
+    {
+        KeyRules rules = new();
+        rules.OnAltCheck(altDown: true);
+
+        // The hook was installed again, Alt went up and down between two checks.
+        Up(rules, LeftAlt, alt: false);
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: true));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
+    }
+
+    [TestMethod]
+    public void AnAltReleaseTheHookMissedIsForgottenOnceAltIsUp()
+    {
+        KeyRules rules = new();
+
+        // Alt went down, then up where the hook couldn't see it (lock screen).
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: false));
+
+        // The hook is gone by the next press.
+        Assert.AreEqual(HookMissedAlt, rules.OnAltCheck(altDown: true));
+        Assert.AreEqual(Passed(), Down(rules, Tab));
     }
 
     // Long random key sequences, including keys the hook never sees and Alt checks at any

@@ -37,6 +37,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - WPF; WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
 - The hook never swallows Alt; every other key goes one way from its press to its release. OmniTab notices when Windows removed the hook and reinstalls it.
 - A removed hook is noticed by Alt being down without the hook having seen it; no reinstall on a timer.
+- Alt+Tab opens OmniTab's switcher only on an Alt press its hook saw; otherwise it stays Windows'.
 - While switching, keys other than Tab, the arrows and Esc go on to the program in front (until To do 3 looks again).
 - One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.
 - AttachThreadInput is only a fallback for switching windows.

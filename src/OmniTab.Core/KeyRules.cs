@@ -15,6 +15,14 @@ public readonly record struct KeyEvent(int VirtualKey, bool IsDown, bool AltDown
 /// <param name="Command">What to tell the switcher.</param>
 public readonly record struct KeyResult(bool Swallow, SwitchCommand Command);
 
+/// <summary>What the timer's Alt check found.</summary>
+/// <param name="Command">What to tell the switcher.</param>
+/// <param name="HookMissedAlt">
+/// Alt is down although the hook never saw it go down, so Windows has probably removed the
+/// hook: install it again. Reported once per Alt press.
+/// </param>
+public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMissedAlt);
+
 /// <summary>
 /// Which keys the keyboard hook swallows, and what they tell the switcher. Plain code
 /// without Win32 calls, so the rules that keep the keyboard safe can be unit-tested:
@@ -29,6 +37,12 @@ public sealed class KeyRules
     private readonly HashSet<int> _swallowedKeys = [];
     private readonly HashSet<int> _passedKeys = [];
 
+    // The Alt keys the hook saw go down and not yet up.
+    private readonly HashSet<int> _altKeysDown = [];
+
+    // A missed Alt press was reported; quiet until Windows says Alt is up.
+    private bool _missedAltReported;
+
     /// <summary>Whether the switcher is open.</summary>
     public bool IsSwitching { get; private set; }
 
@@ -37,6 +51,15 @@ public sealed class KeyRules
     {
         if (IsAlt(key.VirtualKey))
         {
+            if (key.IsDown)
+            {
+                _altKeysDown.Add(key.VirtualKey);
+            }
+            else
+            {
+                _altKeysDown.Remove(key.VirtualKey);
+            }
+
             // Never swallowed: a release Windows doesn't see leaves Alt stuck down.
             bool switches = !key.IsDown && IsSwitching;
             return new KeyResult(false, switches ? Close(SwitchCommand.Switch) : SwitchCommand.None);
@@ -62,12 +85,25 @@ public sealed class KeyRules
     }
 
     /// <summary>
-    /// Checked on a timer: whether Alt is down right now. While switching, Alt up means
-    /// it was released where the hook couldn't see it, so the switcher closes.
+    /// Checked on a timer: whether Alt is down right now, as Windows sees it after every key
+    /// the hook was shown. While switching, Alt up means it was released where the hook
+    /// couldn't see it, so the switcher closes. Alt down without the hook having seen it go
+    /// down means the hook missed it (docs/decisions.md).
     /// </summary>
-    public SwitchCommand OnAltCheck(bool altDown)
+    public AltCheckResult OnAltCheck(bool altDown)
     {
-        return IsSwitching && !altDown ? Close(SwitchCommand.CancelAltLost) : SwitchCommand.None;
+        if (!altDown)
+        {
+            // Forget presses whose release the hook missed (lock screen, Ctrl+Alt+Del).
+            _altKeysDown.Clear();
+            _missedAltReported = false;
+            return new AltCheckResult(IsSwitching ? Close(SwitchCommand.CancelAltLost) : SwitchCommand.None, false);
+        }
+
+        // Once per press: a hook installed again while Alt is held still hasn't seen it go down.
+        bool missed = _altKeysDown.Count == 0 && !_missedAltReported;
+        _missedAltReported |= missed;
+        return new AltCheckResult(SwitchCommand.None, missed);
     }
 
     private static bool IsAlt(int virtualKey)
@@ -76,12 +112,13 @@ public sealed class KeyRules
     }
 
     // Only Tab, the arrows and Esc do something while switching; every other key goes on
-    // to the program in front (docs/decisions.md). Ctrl+Alt+Tab stays Windows' own.
+    // to the program in front (docs/decisions.md). Ctrl+Alt+Tab stays Windows' own, and so
+    // does Alt+Tab with an Alt press the hook didn't see: Windows' switcher may be open then.
     private SwitchCommand CommandFor(KeyEvent key)
     {
         if (!IsSwitching)
         {
-            if (key.VirtualKey == VirtualKeys.Tab && key.AltDown && !key.CtrlDown)
+            if (key.VirtualKey == VirtualKeys.Tab && key.AltDown && _altKeysDown.Count > 0 && !key.CtrlDown)
             {
                 IsSwitching = true;
                 return key.ShiftDown ? SwitchCommand.OpenBack : SwitchCommand.OpenForward;

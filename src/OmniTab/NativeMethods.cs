@@ -15,11 +15,15 @@ internal static class NativeMethods
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     public const int WH_KEYBOARD_LL = 13;
     public const int HC_ACTION = 0;
+    public const uint LLKHF_INJECTED = 0x10;
     public const uint LLKHF_ALTDOWN = 0x20;
     public const uint LLKHF_UP = 0x80;
     public const uint WM_QUIT = 0x0012;
     public const uint WM_TIMER = 0x0113;
+    public const uint WM_APP = 0x8000;
     public const uint PM_NOREMOVE = 0x0000;
+    public const uint INPUT_KEYBOARD = 1;
+    public const uint KEYEVENTF_KEYUP = 0x0002;
 
     public delegate bool EnumWindowsProc(nint hwnd, nint lParam);
 
@@ -31,6 +35,46 @@ internal static class NativeMethods
         public uint vkCode;
         public uint scanCode;
         public uint flags;
+        public uint time;
+        public nuint dwExtraInfo;
+    }
+
+    // INPUT holds a union of mouse, keyboard and hardware input. MOUSEINPUT is the largest,
+    // so it's declared only to give INPUT the size SendInput checks.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct INPUT
+    {
+        public uint type;
+        public InputUnion u;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct InputUnion
+    {
+        [FieldOffset(0)]
+        public MOUSEINPUT mi;
+
+        [FieldOffset(0)]
+        public KEYBDINPUT ki;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public nuint dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
         public uint time;
         public nuint dwExtraInfo;
     }
@@ -102,6 +146,10 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern short GetAsyncKeyState(int vKey);
+
+    // Returns how many inputs went in; 0 also when UIPI blocked them, without an error code.
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern uint SendInput(uint cInputs, INPUT[] pInputs, int cbSize);
 
     [DllImport("user32.dll")]
     public static extern int GetMessageW(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
