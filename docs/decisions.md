@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-02: Each key goes one way from its press to its release
+- The hook either swallows a key from its press to its release (its repeats included) or passes all of it on; the first press decides. Alt is always passed on. So a key held since before the switcher opened keeps reaching the program in front and doesn't move the selection, and a swallowed key (Esc, Tab) stays swallowed while held after the switcher closed.
+- Reason: if Windows sees a press without its release, the key stays down in Windows; if a program sees a release or repeat without the press, it may act on it (e.g. an Esc that closes a dialog). Found by the code review of To do 2, step B.
+- Cost: a release the hook never sees (lock screen) makes the key's next press go the same way once.
+- Decided by: Claude, after the review; told to the owner.
+- Rejected: deciding each press on its own (the first version), which left a held arrow key stuck down in Windows.
+
 ## 2026-12-02: A removed hook is noticed by a missed Alt, not by reinstalling on a timer
 - How: twice a second OmniTab checks whether Alt is down while the hook hasn't seen Alt go down; then it reinstalls the hook.
 - Reason: Microsoft says a program can't know that its hook was removed (docs/research/alt-tab.md). Each reinstall puts OmniTab's hook ahead of other programs' hooks, such as a full-screen Remote Desktop or a virtual machine, so it should only happen when the hook is really gone.

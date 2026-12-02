@@ -124,6 +124,28 @@ public sealed class WindowFilterTests
     }
 
     [TestMethod]
+    public void TheTileOfADialogsMainWindowIsTheDialog()
+    {
+        WindowInfo main = Window(1) with { LastActivePopup = 2 };
+        WindowInfo dialog = Window(2) with { Owner = 1 };
+        WindowFilter filter = new([main, dialog]);
+
+        Assert.AreEqual(2, filter.TileOf(1));
+        Assert.AreEqual(2, filter.TileOf(2));
+    }
+
+    [TestMethod]
+    public void AWindowWithoutATileHasTileZero()
+    {
+        WindowInfo toolWindow = Window(1) with { IsToolWindow = true };
+        WindowFilter filter = new([toolWindow]);
+
+        Assert.AreEqual(0, filter.TileOf(1));
+        Assert.AreEqual(0, filter.TileOf(0));
+        Assert.AreEqual(0, filter.TileOf(99));
+    }
+
+    [TestMethod]
     public void AnOwnerThatIsGoneIsIgnored()
     {
         WindowInfo window = Window(2) with { Owner = 99 };

@@ -4,7 +4,7 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 
 ## Status
 
-Just started: for now OmniTab only prints your windows in its console, in the order Alt+Tab shows them. It doesn't replace Alt+Tab yet.
+Just started: while OmniTab runs, Alt+Tab prints your windows in its console instead of opening Windows' switcher. It doesn't switch windows yet.
 
 ## Install and run
 

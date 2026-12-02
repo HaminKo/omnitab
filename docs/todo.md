@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 2, step B (Keyboard hook)
+- Now: To do 2, step C (Removed-hook check and the harmless key)
 - Next: To do 3, 4, 5, 6, 7
 - Updated: 2026-12-02
 

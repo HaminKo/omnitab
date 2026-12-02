@@ -55,7 +55,16 @@ public sealed class WindowFilter
     /// <summary>Whether the window gets a tile in the switcher.</summary>
     public bool IsTile(WindowInfo window)
     {
-        return TileOfGroup(GroupOf(window.Handle)) == window.Handle;
+        return TileOf(window.Handle) == window.Handle;
+    }
+
+    /// <summary>
+    /// The tile that stands for the window: its group's tile, which may be another window
+    /// of the group, or 0 when the group has none (e.g. the desktop or the taskbar).
+    /// </summary>
+    public nint TileOf(nint handle)
+    {
+        return TileOfGroup(GroupOf(handle));
     }
 
     /// <summary>

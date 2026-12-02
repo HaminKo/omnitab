@@ -35,7 +35,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - NuGet packages come only from nuget.org, through the repo's nuget.config.
 - The app manifest sets PerMonitorV2; WinForms' warning about it (WFO0003) is off in the app project only.
 - WPF; WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
-- The hook never swallows the release of Alt, and OmniTab notices when Windows removed the hook and reinstalls it.
+- The hook never swallows Alt; every other key goes one way from its press to its release. OmniTab notices when Windows removed the hook and reinstalls it.
 - A removed hook is noticed by Alt being down without the hook having seen it; no reinstall on a timer.
 - While switching, keys other than Tab, the arrows and Esc go on to the program in front (until To do 3 looks again).
 - One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.

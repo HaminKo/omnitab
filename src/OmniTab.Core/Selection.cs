@@ -6,13 +6,30 @@ public sealed class Selection
     private readonly int _count;
 
     /// <summary>
-    /// Starts on the second window, because the first one is the window in front:
-    /// one Alt+Tab switches to the window used before it.
+    /// Starts one step away from the window in front. Alt+Tab starts on the second
+    /// window, because the first one is the window in front: one Alt+Tab switches to the
+    /// window used before it. When the window in front has no tile (the desktop or the
+    /// taskbar), the first window is already one step away. Alt+Shift+Tab starts on the
+    /// last window either way.
     /// </summary>
-    public Selection(int count)
+    /// <param name="count">How many windows the list has.</param>
+    /// <param name="frontIsFirst">Whether the first window is the window in front.</param>
+    /// <param name="backward">Opened with Alt+Shift+Tab.</param>
+    public Selection(int count, bool frontIsFirst = true, bool backward = false)
     {
         _count = count;
-        Index = count > 1 ? 1 : count - 1;
+        if (count == 0)
+        {
+            Index = -1;
+        }
+        else if (backward)
+        {
+            Index = count - 1;
+        }
+        else
+        {
+            Index = frontIsFirst && count > 1 ? 1 : 0;
+        }
     }
 
     /// <summary>The selected window's place in the list, or -1 when the list is empty.</summary>

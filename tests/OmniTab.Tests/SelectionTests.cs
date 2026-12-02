@@ -17,6 +17,27 @@ public sealed class SelectionTests
     }
 
     [TestMethod]
+    [DataRow(0, -1)]
+    [DataRow(1, 0)]
+    [DataRow(2, 0)]
+    [DataRow(5, 0)]
+    public void StartsOnTheFirstWindowWhenTheWindowInFrontHasNoTile(int count, int expected)
+    {
+        Assert.AreEqual(expected, new Selection(count, frontIsFirst: false).Index);
+    }
+
+    [TestMethod]
+    [DataRow(0, true, -1)]
+    [DataRow(1, true, 0)]
+    [DataRow(5, true, 4)]
+    [DataRow(1, false, 0)]
+    [DataRow(5, false, 4)]
+    public void BackwardStartsOnTheLastWindow(int count, bool frontIsFirst, int expected)
+    {
+        Assert.AreEqual(expected, new Selection(count, frontIsFirst, backward: true).Index);
+    }
+
+    [TestMethod]
     public void ForwardGoesThroughAllWindowsAndWraps()
     {
         Selection selection = new(3);

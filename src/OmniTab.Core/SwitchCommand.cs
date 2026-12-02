@@ -1,0 +1,32 @@
+namespace OmniTab.Core;
+
+/// <summary>What the keyboard tells the switcher to do.</summary>
+public enum SwitchCommand
+{
+    /// <summary>Nothing.</summary>
+    None,
+
+    /// <summary>Alt+Tab: open the switcher, one step forward from the window in front.</summary>
+    OpenForward,
+
+    /// <summary>Alt+Shift+Tab: open the switcher, one step back from the window in front.</summary>
+    OpenBack,
+
+    /// <summary>Select the next window.</summary>
+    Forward,
+
+    /// <summary>Select the window before.</summary>
+    Back,
+
+    /// <summary>Alt was released: switch to the selected window.</summary>
+    Switch,
+
+    /// <summary>Esc: close the switcher without switching.</summary>
+    Cancel,
+
+    /// <summary>
+    /// Alt was released where the hook couldn't see it (lock screen, UAC prompt,
+    /// Ctrl+Alt+Del): close the switcher without switching.
+    /// </summary>
+    CancelAltLost,
+}

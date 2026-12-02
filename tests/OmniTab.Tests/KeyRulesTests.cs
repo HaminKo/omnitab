@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OmniTab.Core;
+
+namespace OmniTab.Tests;
+
+[TestClass]
+public sealed class KeyRulesTests
+{
+    private const int LeftAlt = VirtualKeys.LeftAlt;
+    private const int Tab = VirtualKeys.Tab;
+    private const int Escape = VirtualKeys.Escape;
+    private const int LetterA = 0x41;
+    private const int F4 = 0x73;
+
+    private static KeyResult Down(KeyRules rules, int key, bool alt = true, bool shift = false, bool ctrl = false)
+    {
+        return rules.OnKey(new KeyEvent(key, IsDown: true, alt, shift, ctrl));
+    }
+
+    private static KeyResult Up(KeyRules rules, int key, bool alt = true)
+    {
+        return rules.OnKey(new KeyEvent(key, IsDown: false, alt, ShiftDown: false, CtrlDown: false));
+    }
+
+    private static KeyRules Switching(bool backward = false)
+    {
+        KeyRules rules = new();
+        Down(rules, LeftAlt, alt: false);
+        Down(rules, Tab, shift: backward);
+        return rules;
+    }
+
+    private static KeyResult Swallowed(SwitchCommand command)
+    {
+        return new KeyResult(true, command);
+    }
+
+    private static KeyResult Passed(SwitchCommand command = SwitchCommand.None)
+    {
+        return new KeyResult(false, command);
+    }
+
+    [TestMethod]
+    public void AltTabOpensAndAltsReleaseSwitches()
+    {
+        KeyRules rules = new();
+
+        Assert.AreEqual(Passed(), Down(rules, LeftAlt, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
+        Assert.IsTrue(rules.IsSwitching);
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Tab));
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+        Assert.IsFalse(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void AltShiftTabOpensBackward()
+    {
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenBack), Down(new KeyRules(), Tab, shift: true));
+    }
+
+    [TestMethod]
+    public void TheRightAltWorksToo()
+    {
+        KeyRules rules = new();
+
+        Assert.AreEqual(Passed(), Down(rules, VirtualKeys.RightAlt, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, VirtualKeys.RightAlt, alt: false));
+    }
+
+    [TestMethod]
+    public void TabWithoutAltAndCtrlAltTabPass()
+    {
+        KeyRules rules = new();
+
+        Assert.AreEqual(Passed(), Down(rules, Tab, alt: false));
+        Assert.AreEqual(Passed(), Up(rules, Tab, alt: false));
+        Assert.AreEqual(Passed(), Down(rules, Tab, ctrl: true));
+        Assert.AreEqual(Passed(), Up(rules, Tab));
+        Assert.IsFalse(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    [DataRow(Tab, false, SwitchCommand.Forward)]
+    [DataRow(Tab, true, SwitchCommand.Back)]
+    [DataRow(VirtualKeys.Left, false, SwitchCommand.Back)]
+    [DataRow(VirtualKeys.Up, false, SwitchCommand.Back)]
+    [DataRow(VirtualKeys.Right, false, SwitchCommand.Forward)]
+    [DataRow(VirtualKeys.Down, false, SwitchCommand.Forward)]
+    public void TabAndTheArrowsMoveTheSelection(int key, bool shift, SwitchCommand expected)
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(expected), Down(rules, key, shift: shift));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, key));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void HoldingTabKeepsMoving()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Tab));
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Tab));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Tab));
+    }
+
+    [TestMethod]
+    public void TheArrowsPassWhenNotSwitching()
+    {
+        KeyRules rules = new();
+
+        Assert.AreEqual(Passed(), Down(rules, VirtualKeys.Left));
+        Assert.AreEqual(Passed(), Up(rules, VirtualKeys.Left));
+        Assert.AreEqual(Passed(), Down(rules, Escape));
+        Assert.AreEqual(Passed(), Up(rules, Escape));
+    }
+
+    [TestMethod]
+    public void EscCancelsAndTabOpensAgain()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Cancel), Down(rules, Escape));
+        Assert.IsFalse(rules.IsSwitching);
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Escape));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+    }
+
+    [TestMethod]
+    public void AltsReleaseAfterCancelDoesNothing()
+    {
+        KeyRules rules = Switching();
+        Down(rules, Escape);
+
+        Assert.AreEqual(Passed(), Up(rules, LeftAlt, alt: false));
+    }
+
+    [TestMethod]
+    public void OtherKeysPassWhileSwitching()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Passed(), Down(rules, F4));
+        Assert.AreEqual(Passed(), Up(rules, F4));
+        Assert.AreEqual(Passed(), Down(rules, LetterA));
+        Assert.AreEqual(Passed(), Up(rules, LetterA));
+        Assert.AreEqual(Passed(), Down(rules, LeftAlt));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void TabsReleaseAfterAltsIsStillSwallowed()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Tab, alt: false));
+    }
+
+    [TestMethod]
+    public void AReleaseWhosePressPassedIsPassed()
+    {
+        KeyRules rules = new();
+
+        // The arrow went down before the switcher opened, so the program in front saw it.
+        Down(rules, VirtualKeys.Right, alt: false);
+        Down(rules, LeftAlt, alt: false);
+        Down(rules, Tab);
+
+        Assert.AreEqual(Passed(), Up(rules, VirtualKeys.Right));
+    }
+
+    [TestMethod]
+    public void AKeyHeldSinceBeforeTheSwitcherKeepsPassing()
+    {
+        KeyRules rules = new();
+        Down(rules, VirtualKeys.Right, alt: false);
+        Down(rules, LeftAlt, alt: false);
+        Down(rules, Tab);
+
+        // Its repeats don't move the selection: Windows saw its press, so it must see the rest.
+        Assert.AreEqual(Passed(), Down(rules, VirtualKeys.Right));
+        Assert.AreEqual(Passed(), Up(rules, VirtualKeys.Right));
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, VirtualKeys.Right));
+    }
+
+    [TestMethod]
+    public void HoldingEscAfterCancelStaysSwallowed()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Cancel), Down(rules, Escape));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, Escape));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Escape));
+        Assert.AreEqual(Passed(), Down(rules, Escape));
+    }
+
+    [TestMethod]
+    public void HoldingTabAfterAltsReleaseStaysSwallowed()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, Tab, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Tab, alt: false));
+        Assert.AreEqual(Passed(), Down(rules, Tab, alt: false));
+    }
+
+    [TestMethod]
+    public void AltLostWhileSwitchingCancels()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(SwitchCommand.None, rules.OnAltCheck(altDown: true));
+        Assert.AreEqual(SwitchCommand.CancelAltLost, rules.OnAltCheck(altDown: false));
+        Assert.IsFalse(rules.IsSwitching);
+        Assert.AreEqual(SwitchCommand.None, rules.OnAltCheck(altDown: false));
+    }
+
+    [TestMethod]
+    public void TheAltCheckDoesNothingWhenNotSwitching()
+    {
+        Assert.AreEqual(SwitchCommand.None, new KeyRules().OnAltCheck(altDown: false));
+        Assert.AreEqual(SwitchCommand.None, new KeyRules().OnAltCheck(altDown: true));
+    }
+
+    // Long random key sequences, including keys the hook never sees and Alt checks at any
+    // moment, against the two rules that keep the keyboard usable.
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    public void AltIsNeverSwallowedAndEachKeyGoesOneWayFromPressToRelease(int seed)
+    {
+        int[] keys =
+        [
+            VirtualKeys.LeftAlt, VirtualKeys.RightAlt, VirtualKeys.Shift, VirtualKeys.Control, Tab, Escape,
+            VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, LetterA, F4,
+        ];
+        Random random = new(seed);
+        KeyRules rules = new();
+        HashSet<int> held = [];
+
+        // For each key the hook saw go down and not yet up: whether its first press was swallowed.
+        Dictionary<int, bool> wayOfHeldKey = [];
+
+        for (int step = 0; step < 20_000; step++)
+        {
+            int key = keys[random.Next(keys.Length)];
+
+            // Now and then an Alt check, or a key the hook doesn't see (lock screen).
+            int roll = random.Next(20);
+            if (roll == 0)
+            {
+                rules.OnAltCheck(held.Contains(VirtualKeys.LeftAlt) || held.Contains(VirtualKeys.RightAlt));
+                continue;
+            }
+
+            // A held key mostly goes up, sometimes repeats.
+            bool isDown = !held.Contains(key) || random.Next(4) == 0;
+            if (isDown)
+            {
+                held.Add(key);
+            }
+            else
+            {
+                held.Remove(key);
+            }
+
+            if (roll == 1)
+            {
+                continue;
+            }
+
+            bool wasSwitching = rules.IsSwitching;
+            KeyResult result = rules.OnKey(new KeyEvent(
+                key,
+                isDown,
+                AltDown: held.Contains(VirtualKeys.LeftAlt) || held.Contains(VirtualKeys.RightAlt),
+                ShiftDown: held.Contains(VirtualKeys.Shift),
+                CtrlDown: held.Contains(VirtualKeys.Control)));
+
+            if (key is VirtualKeys.LeftAlt or VirtualKeys.RightAlt)
+            {
+                Assert.IsFalse(result.Swallow, $"Alt swallowed at step {step}");
+            }
+            else if (wayOfHeldKey.TryGetValue(key, out bool swallowed))
+            {
+                Assert.AreEqual(swallowed, result.Swallow, $"key {key} changed its way at step {step}");
+                if (!isDown)
+                {
+                    wayOfHeldKey.Remove(key);
+                }
+            }
+            else if (isDown)
+            {
+                wayOfHeldKey[key] = result.Swallow;
+            }
+            else
+            {
+                Assert.IsFalse(result.Swallow, $"release without a press swallowed at step {step}");
+            }
+
+            bool opens = result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack;
+            if (opens)
+            {
+                Assert.IsFalse(wasSwitching, $"opened twice at step {step}");
+            }
+            else if (result.Command != SwitchCommand.None)
+            {
+                Assert.IsTrue(wasSwitching, $"{result.Command} while not switching at step {step}");
+            }
+        }
+    }
+}
