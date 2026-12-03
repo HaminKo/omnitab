@@ -75,13 +75,17 @@ internal sealed class TestedApp : IDisposable
     /// </summary>
     public void Send(SwitchCommand command)
     {
-        nint window = CommandWindow();
-        if (window == 0)
-        {
-            throw new CheckFailed($"OmniTab's command window isn't there for {command}; {State()}");
-        }
+        Post(GuiTestContract.CommandMessage, (nint)command, command.ToString());
+    }
 
-        PostMessageW(window, GuiTestContract.CommandMessage, (nint)command, 0);
+    /// <summary>
+    /// Posts a click on the tile at this place in the list to the test copy's command window.
+    /// A real click would move the user's mouse, and posted mouse messages reach the switcher
+    /// only now and then (docs/research/gui-testing.md).
+    /// </summary>
+    public void Click(int tile)
+    {
+        Post(GuiTestContract.ClickMessage, tile, $"a click on tile {tile + 1}");
     }
 
     /// <summary>
@@ -199,6 +203,17 @@ internal sealed class TestedApp : IDisposable
     {
         Stop();
         _process.Dispose();
+    }
+
+    private void Post(int message, nint wParam, string what)
+    {
+        nint window = CommandWindow();
+        if (window == 0)
+        {
+            throw new CheckFailed($"OmniTab's command window isn't there for {what}; {State()}");
+        }
+
+        PostMessageW(window, message, wParam, 0);
     }
 
     private void Keep(string? line)

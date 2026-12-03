@@ -1,10 +1,10 @@
 ## Where we are
-- Now: To do 4, step B (picking)
-- Next: To do 5, 6, 7, 8
+- Now: To do 4, step C (screenshots)
+- Next: To do 5, 6, 7, 8, 10
 - Updated: 2026-12-03
 
 ## To do
-Next number: 10. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 11. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 - To do 4: GUI test and screenshots (medium; user 2026-12-01): docs/todo/04-gui-test.md
@@ -14,6 +14,7 @@ Next number: 10. Numbers are permanent: never renumber or reuse one; to move a t
 - To do 6: Settings, tray menu, Start with Windows, Pause (medium; user 2026-12-01): docs/todo/06-settings-tray.md
 - To do 7: Polish, publish profile and README (medium; user 2026-12-01): docs/todo/07-polish-publish.md
 - To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
+- To do 10: Switching to a minimized window is logged as FAILED (small; user 2026-12-03): docs/todo/10-minimized-switch.md
 
 ### Someday
 - To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md

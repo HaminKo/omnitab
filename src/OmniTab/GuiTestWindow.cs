@@ -24,6 +24,13 @@ public static class GuiTestContract
     /// </summary>
     public const int CommandMessage = 0x8001;
 
+    /// <summary>
+    /// WM_APP + 2, posted to that window with a tile's place in the list as wParam: a click on
+    /// that tile. Posted mouse messages reach WPF only now and then, depending on where the
+    /// real mouse is (docs/research/gui-testing.md).
+    /// </summary>
+    public const int ClickMessage = 0x8002;
+
     /// <summary>The ItemStatus of the selected tile's title; the others have none.</summary>
     public const string SelectedStatus = "selected";
 
@@ -36,16 +43,21 @@ public static class GuiTestContract
 
 /// <summary>
 /// The test copy's hidden message-only window: the GUI test posts the switcher's commands
-/// to it instead of pressing keys, which would reach the window in front.
+/// and clicks to it instead of pressing keys and clicking, which would reach the window in
+/// front and move the user's mouse.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
     private readonly Action<SwitchCommand> _onCommand;
+    private readonly Action<int> _onClick;
     private readonly HwndSource _source;
 
-    public GuiTestWindow(Action<SwitchCommand> onCommand)
+    /// <param name="onCommand">Runs a posted command.</param>
+    /// <param name="onClick">Clicks the tile at this place in the list.</param>
+    public GuiTestWindow(Action<SwitchCommand> onCommand, Action<int> onClick)
     {
         _onCommand = onCommand;
+        _onClick = onClick;
         _source = new HwndSource(new HwndSourceParameters(GuiTestContract.WindowTitle)
         {
             ParentWindow = HWND_MESSAGE,
@@ -65,6 +77,11 @@ internal sealed class GuiTestWindow : IDisposable
         {
             handled = true;
             _onCommand((SwitchCommand)(int)wParam);
+        }
+        else if (msg == GuiTestContract.ClickMessage)
+        {
+            handled = true;
+            _onClick((int)wParam);
         }
 
         return 0;

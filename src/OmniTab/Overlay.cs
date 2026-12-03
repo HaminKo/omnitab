@@ -103,6 +103,17 @@ internal sealed class Overlay : Window
     /// <summary>A tile was clicked: its place in the list.</summary>
     public event Action<int>? TileClicked;
 
+    /// <summary>
+    /// In the GUI test's copy: the mouse picks no tile, so the user's real clicks can't make a
+    /// test run fail; they still land on the panel, not on the window under it. The test
+    /// clicks with <see cref="ClickTile"/>.
+    /// </summary>
+    public bool IgnoresMouse
+    {
+        get => !_canvas.IsHitTestVisible;
+        init => _canvas.IsHitTestVisible = !value;
+    }
+
     /// <summary>The prepared panel's tiles, for moving the selection by row; null when there's no panel.</summary>
     public TileLayout? Layout { get; private set; }
 
@@ -202,6 +213,18 @@ internal sealed class Overlay : Window
         ReleaseThumbnails();
         _hoveredTile = -1;
         _pressedTile = -1;
+    }
+
+    /// <summary>
+    /// For the GUI test: as a click on the tile at this place in the list, which only a
+    /// shown panel's tiles get.
+    /// </summary>
+    public void ClickTile(int index)
+    {
+        if (IsVisible && index >= 0 && index < _tiles.Count)
+        {
+            TileClicked?.Invoke(index);
+        }
     }
 
     /// <summary>Moves the selection border to the tile at this place in the list.</summary>

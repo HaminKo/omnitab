@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-03: The GUI test clicks with a message; the test copy's panel ignores the mouse
+- The GUI test clicks a tile by posting `WM_APP + 2` with the tile's place to the test copy's command window, which raises the same `TileClicked` as a real click. The test copy's panel ignores the real mouse (its canvas isn't hit-test visible), so the owner's clicks during a run pick nothing.
+- Reason: mouse messages posted to the WPF panel reached it only depending on where the real cursor was: 2 of 4 probe runs went wrong (one picked the wrong tile, one never arrived; docs/research/gui-testing.md). A real click (SendInput) would move the owner's mouse.
+- Cost: the GUI test doesn't cover finding the tile under the mouse or pairing a press with its release; the owner's hand test does.
+- Decided by: Claude, as the fallback in the plan the owner accepted (To do 4 step B).
+- Rejected: posted mouse messages (above), with a mark in wParam that the test copy's panel would let through while it dropped the real mouse's (moot once posted clicks were out); a click-through panel in the test copy (needs a layered window, rejected for the look on 2026-12-02).
+
 ## 2026-12-03: The GUI test's copy of OmniTab lists only the test's own windows
 - The GUI test starts OmniTab with `--gui-test PID`: its own one-copy lock, no keyboard hook, commands posted to a hidden message-only window, and only the test process's windows get tiles. The test's windows are off-screen, so they cover nothing; picking a window (step B) brings one of the test's own to the front, and the test gives the front back after each switch.
 - Reason: the test knows every tile, can never switch to one of the owner's windows, and runs beside the owner's OmniTab. The real switch is the main path, so it is tested, not faked.

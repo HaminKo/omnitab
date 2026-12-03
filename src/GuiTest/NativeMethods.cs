@@ -8,6 +8,8 @@ internal static class NativeMethods
     // The parent of message-only windows, such as the test copy's command window.
     public const nint HWND_MESSAGE = -3;
 
+    public const int SW_SHOWMINNOACTIVE = 7;
+
     public delegate bool EnumWindowsProc(nint hwnd, nint lParam);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -46,6 +48,18 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetWindowRect(nint hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetForegroundWindow(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool ShowWindowAsync(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsIconic(nint hWnd);
 
     /// <summary>The process that made the window; 0 when the window is gone.</summary>
     public static uint ProcessOf(nint hwnd)

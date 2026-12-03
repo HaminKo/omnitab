@@ -63,7 +63,7 @@ public partial class App : Application
         _testProcess = testProcess;
         _foregroundWatcher = new ForegroundWatcher(_mru.MoveToFront);
 
-        Overlay overlay = new();
+        Overlay overlay = new() { IgnoresMouse = testProcess != 0 };
         overlay.TileClicked += OnTileClicked;
         DispatcherTimer revealTimer = new() { Interval = RevealDelay };
         revealTimer.Tick += (_, _) =>
@@ -88,8 +88,11 @@ public partial class App : Application
                 return;
             }
 
-            // The test posts the commands, so the keyboard stays the user's copy's.
-            _guiTestWindow = new GuiTestWindow(command => dispatcher.InvokeAsync(() => OnCommand(command)));
+            // The test posts the commands and clicks, so the keyboard stays the user's copy's,
+            // and the mouse the user's.
+            _guiTestWindow = new GuiTestWindow(
+                command => dispatcher.InvokeAsync(() => OnCommand(command)),
+                tile => dispatcher.InvokeAsync(() => overlay.ClickTile(tile)));
             Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
             return;
         }

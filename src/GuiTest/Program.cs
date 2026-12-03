@@ -47,6 +47,8 @@ internal static class Program
             WaitUntil("OmniTab's test copy starts and takes commands", () => app.CommandWindow() != 0, app.State, 10);
             OpenMoveAndCancel(app);
             OpenBackward(app);
+            SwitchWithAlt(app, windows);
+            ClickMinimized(app, windows);
             Console.WriteLine($"Passed: {Passed} checks in {watch.Elapsed.TotalSeconds:0.0} s.");
             return 0;
         }
@@ -100,6 +102,89 @@ internal static class Program
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
         CheckFrontNotTaken(app, "the test's windows never came to the front");
+    }
+
+    // Releasing Alt switches to the selected tile's window; the next Alt+Tab has that window
+    // first, as the window in front, and starts on the second tile.
+    private static void SwitchWithAlt(TestedApp app, TestWindows windows)
+    {
+        const int number = 2;
+        nint front = GetForegroundWindow();
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Alt+Tab shows the switcher again", app.IsSwitcherShown, app.State);
+        List<TileView> tiles = WaitForTiles(app);
+        int target = TileOf(app, tiles, number);
+        WaitUntil("one tile is selected", () => SelectedIndex(app) >= 0, app.State);
+        int presses = (target - SelectedIndex(app) + tiles.Count) % tiles.Count;
+        for (int i = 0; i < presses; i++)
+        {
+            app.Send(SwitchCommand.Forward);
+        }
+
+        CheckSelected(app, target, $"Tab selects test window {number}'s tile");
+        app.Send(SwitchCommand.Switch);
+        WaitUntil("releasing Alt hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        WaitForFront(app, windows.Handles[number - 1], $"and brings test window {number} to the front");
+
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        tiles = WaitForTiles(app);
+        Check(tiles[0].Title == TestWindows.TitleOf(number), $"its first tile is test window {number}, the window in front", app.State());
+        CheckSelected(app, 1, "it starts on the second tile");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+        GiveFrontBack(app, front);
+    }
+
+    // A click on a tile switches to its window and restores it from minimized.
+    private static void ClickMinimized(TestedApp app, TestWindows windows)
+    {
+        const int number = 4;
+        nint window = windows.Handles[number - 1];
+        ShowWindowAsync(window, SW_SHOWMINNOACTIVE);
+        WaitUntil($"test window {number} is minimized", () => IsIconic(window), () => "it isn't");
+
+        nint front = GetForegroundWindow();
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Alt+Tab shows the switcher with a minimized window", app.IsSwitcherShown, app.State);
+        List<TileView> tiles = WaitForTiles(app);
+        app.Click(TileOf(app, tiles, number));
+        WaitUntil($"a click on test window {number}'s tile hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        WaitForFront(app, window, $"and brings test window {number} to the front");
+        WaitUntil("and restores it from minimized", () => !IsIconic(window), () => "it's still minimized");
+        GiveFrontBack(app, front);
+    }
+
+    // The place of test window n's tile.
+    private static int TileOf(TestedApp app, List<TileView> tiles, int number)
+    {
+        int index = tiles.FindIndex(tile => tile.Title == TestWindows.TitleOf(number));
+        Check(index >= 0, $"test window {number} has a tile", app.State());
+        return index;
+    }
+
+    private static void WaitForFront(TestedApp app, nint window, string what)
+    {
+        WaitUntil(what, () => GetForegroundWindow() == window, () => $"in front: {DescribeFront(app)}");
+    }
+
+    // The test's window is in front, so the test's process may give the front away again.
+    private static void GiveFrontBack(TestedApp app, nint front)
+    {
+        SetForegroundWindow(front);
+        WaitForFront(app, front, "the window in front before the switch has the front again");
+    }
+
+    // The window in front; another program's only by its process, so the user's titles
+    // never land in the test's output.
+    private static string DescribeFront(TestedApp app)
+    {
+        nint front = GetForegroundWindow();
+        uint process = ProcessOf(front);
+        return front == 0 ? "no window"
+            : process == (uint)Environment.ProcessId ? $"\"{TitleOf(front)}\" of the test"
+            : process == app.ProcessId ? $"\"{TitleOf(front)}\" of OmniTab's test copy"
+            : $"a window of another program (process {process})";
     }
 
     // One tile per test window; window 3 and its dialog are one group with one tile.
@@ -223,11 +308,7 @@ internal static class Program
     // Neither the test's windows nor OmniTab's test copy are in front.
     private static void CheckFrontNotTaken(TestedApp app, string what)
     {
-        nint front = GetForegroundWindow();
-        uint process = ProcessOf(front);
-        Check(
-            process != (uint)Environment.ProcessId && process != app.ProcessId,
-            what,
-            $"in front: \"{TitleOf(front)}\" of {(process == app.ProcessId ? "OmniTab's test copy" : "the test")}");
+        uint process = ProcessOf(GetForegroundWindow());
+        Check(process != (uint)Environment.ProcessId && process != app.ProcessId, what, $"in front: {DescribeFront(app)}");
     }
 }
