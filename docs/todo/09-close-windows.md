@@ -1,0 +1,34 @@
+# To do 9: Closing windows from the switcher (medium)
+
+Goal, in the user's words: "closing windows from our omnitab tool the way the default alt tab does". Agreed 2026-12-03: both ways Windows has, the Delete key and a hover X. Moved here from "Later" in docs/todo.md.
+
+## Problem / Goal
+In Windows' own Alt+Tab you can close a window without leaving the switcher: press Delete on the selected tile, or click the X that shows on the tile under the mouse. OmniTab has neither. Example: Alt+Tab, Tab to an old Explorer window, Delete: it closes, its tile goes away, the switcher stays open with Alt still held, and releasing Alt switches to the selected window as usual.
+
+## Read first
+- src/OmniTab.Core/KeyRules.cs, `CommandFor` (the keys while switching), and src/OmniTab.Core/SwitchCommand.cs: Delete becomes a new command.
+- docs/decisions.md: "While switching, the hook swallows every key except Alt, Shift, Ctrl and the Windows keys", so Delete already reaches only OmniTab.
+- src/OmniTab/App.xaml.cs: `OnCommand`, `OnTileClicked` and `Open` (how the list, the selection and the overlay are made).
+- src/OmniTab/Overlay.cs: `Hover`, `OnMouseDown` / `OnMouseUp` (a click on a tile switches), `AddTile`, `Prepare`.
+- src/OmniTab.Core/Selection.cs and TileLayout.cs: the selection and the layout after a tile goes away.
+- src/OmniTab/ForegroundWatcher.cs: a WinEvent hook; the same way can tell when a window is destroyed.
+- src/GuiTest/Program.cs: the GUI test (To do 4), which gets a step for this.
+- docs/research/alt-tab.md: what Windows' switcher does.
+
+## Approach
+- Close the way the title bar's X does: post WM_SYSCOMMAND / SC_CLOSE (or WM_CLOSE) to the tile's window, never kill the process. The program can still ask "Save changes?".
+- The tile goes away only when the window is really gone (its destroy event, or a check soon after). Then the list is read again and the panel laid out again, with the selection staying in the same place (the next tile). The last tile closed: the switcher stays open and empty until Alt is released, like Windows (to check).
+- The X: drawn on the hovered tile only (hover is already tracked), with its own hit area, so a click on it closes and a click elsewhere on the tile still switches.
+- Elevated windows (Task Manager as administrator): Windows blocks posted messages from a non-admin program to them (UIPI), so nothing happens. The tile stays and the console says why.
+- Plain code without Win32 calls (the key mapping, the selection after a tile goes) gets unit tests, as decided.
+- If To do 5 is done first: the X and the closing work on every monitor's overlay.
+
+## Ask the user
+- Does the switcher stay open after a close? Suggested: yes, like Windows; Alt's release then switches to the selected window.
+- A window that asks "Save changes?": suggested: its tile stays until the window is gone; the question shows once Alt is released (the overlay is on top until then).
+- A tile that is a dialog (e.g. Notepad's "Save as"): close the dialog or the whole program? Suggested: the tile's own window (the dialog), as Windows does (to check in the build).
+- Ctrl+W or Alt+F4 as well? Suggested: no, only Delete and the X, like Windows.
+
+## Test
+- Claude: unit tests for Delete giving the new command and for the selection after a tile goes; a GUI test step that closes one of the test's own windows with Delete and checks that its tile is gone and the selection moved to the next one.
+- User: Alt+Tab, Delete on an Explorer window: it closes, the switcher stays; hover a tile and click its X: it closes; click elsewhere on a tile: it switches as before; Delete on Notepad with unsaved text: the save question comes after Alt is released, and nothing is lost; Delete on Task Manager as administrator: nothing closes, nothing breaks; with OmniTab closed, Windows' own Alt+Tab still works.

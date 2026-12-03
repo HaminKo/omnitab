@@ -4,7 +4,7 @@
 - Updated: 2026-12-03
 
 ## To do
-Next number: 9. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 10. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 - To do 4: GUI test and screenshots (medium; user 2026-12-01): docs/todo/04-gui-test.md
@@ -16,6 +16,7 @@ Next number: 9. Numbers are permanent: never renumber or reuse one; to move a to
 - To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
 
 ### Someday
+- To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files
@@ -23,7 +24,6 @@ Next number: 9. Numbers are permanent: never renumber or reuse one; to move a to
 - Snap groups
 - Ctrl+Alt+Tab (the switcher that stays open)
 - Searching windows by typing
-- Closing windows from the switcher
 - An installer
 
 ## Writing a to-do
