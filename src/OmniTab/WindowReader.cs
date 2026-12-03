@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using OmniTab.Core;
 using static OmniTab.NativeMethods;
 
@@ -17,6 +18,28 @@ internal static class WindowReader
             return true;
         }, 0);
         return windows;
+    }
+
+    /// <summary>
+    /// The window's size on screen without its invisible resize borders, or its restored size
+    /// when minimized; 0 x 0 when it can't be read.
+    /// </summary>
+    public static PixelSize ReadSize(nint hwnd)
+    {
+        if (IsIconic(hwnd))
+        {
+            WINDOWPLACEMENT placement = new() { length = Marshal.SizeOf<WINDOWPLACEMENT>() };
+            return GetWindowPlacement(hwnd, ref placement) ? SizeOf(placement.rcNormalPosition) : default;
+        }
+
+        return DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, out RECT bounds, Marshal.SizeOf<RECT>()) == 0
+            ? SizeOf(bounds)
+            : default;
+    }
+
+    private static PixelSize SizeOf(RECT rect)
+    {
+        return new PixelSize(rect.Right - rect.Left, rect.Bottom - rect.Top);
     }
 
     private static WindowInfo Read(nint hwnd)

@@ -1,0 +1,175 @@
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OmniTab.Core;
+
+namespace OmniTab.Tests;
+
+[TestClass]
+public sealed class TileLayoutTests
+{
+    // 100 %: padding 16, gap 8, inset 8, title 24, thumbnails 24 to 200 high.
+    private static readonly TileMetrics Metrics = TileMetrics.ForScale(1.0);
+
+    // 90 % of a 1920 x 1080 monitor.
+    private static readonly PixelSize MaxPanel = new(1728, 972);
+
+    private static readonly PixelSize Ordinary = new(1600, 1000);
+
+    [TestMethod]
+    public void NoWindowsGiveAnEmptyPanel()
+    {
+        TileLayout layout = TileLayout.Arrange([], MaxPanel, Metrics);
+
+        Assert.AreEqual(new PixelSize(0, 0), layout.Panel);
+        Assert.AreEqual(0, layout.Tiles.Count);
+    }
+
+    [TestMethod]
+    public void OneWindowGetsTheLargestTile()
+    {
+        TileLayout layout = TileLayout.Arrange([Ordinary], MaxPanel, Metrics);
+
+        Assert.AreEqual(200, layout.ThumbnailHeight);
+        Tile tile = layout.Tiles.Single();
+        Assert.AreEqual(new PixelRect(16, 16, 336, 248), tile.Bounds);
+        Assert.AreEqual(new PixelRect(24, 24, 320, 24), tile.Title);
+        Assert.AreEqual(new PixelRect(24, 56, 320, 200), tile.Slot);
+        Assert.AreEqual(tile.Slot, tile.Thumbnail);
+        Assert.AreEqual(new PixelSize(368, 280), layout.Panel);
+    }
+
+    [TestMethod]
+    public void FiveWindowsMakeTwoRowsWithTheShortOneCentred()
+    {
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 5), MaxPanel, Metrics);
+
+        // 5 tiles of 336 and 4 gaps are 1712, more than the 1696 inside the padding.
+        Assert.AreEqual(200, layout.ThumbnailHeight);
+        CollectionAssert.AreEqual(new[] { 0, 0, 0, 0, 1 }, layout.Tiles.Select(tile => tile.Row).ToArray());
+        int firstRowWidth = layout.Tiles[3].Bounds.Right - layout.Tiles[0].Bounds.X;
+        Assert.AreEqual(1368, firstRowWidth);
+        Assert.AreEqual(16 + (1368 - 336) / 2, layout.Tiles[4].Bounds.X);
+        Assert.AreEqual(new PixelSize(1400, 32 + 248 + 8 + 248), layout.Panel);
+        CheckTiles(layout, MaxPanel);
+    }
+
+    [TestMethod]
+    public void ThirtyWindowsShrinkUntilTheyFit()
+    {
+        List<PixelSize> windows = [];
+        for (int i = 0; i < 30; i++)
+        {
+            windows.Add(new PixelSize(800 + 70 * i, 1000 - 20 * i));
+        }
+
+        TileLayout layout = TileLayout.Arrange(windows, MaxPanel, Metrics);
+
+        Assert.IsLessThan(200, layout.ThumbnailHeight);
+        Assert.IsGreaterThan(Metrics.MinThumbnailHeight, layout.ThumbnailHeight);
+        Assert.AreEqual(30, layout.Tiles.Count);
+        CheckTiles(layout, MaxPanel);
+
+        // One pixel larger would not have fitted.
+        int larger = layout.ThumbnailHeight + 1;
+        TileLayout tooLarge = TileLayout.Arrange(
+            windows, MaxPanel, Metrics with { MaxThumbnailHeight = larger, MinThumbnailHeight = larger });
+        Assert.IsTrue(tooLarge.Panel.Width > MaxPanel.Width || tooLarge.Panel.Height > MaxPanel.Height);
+    }
+
+    [TestMethod]
+    public void AVeryWideWindowIsClampedAndFittedIntoItsSlot()
+    {
+        Tile tile = TileLayout.Arrange([new PixelSize(5000, 500)], MaxPanel, Metrics).Tiles.Single();
+
+        // The slot is 2.5 times as wide as high; the 10:1 window fills its width, centred.
+        Assert.AreEqual(500, tile.Slot.Width);
+        Assert.AreEqual(new PixelRect(tile.Slot.X, tile.Slot.Y + 75, 500, 50), tile.Thumbnail);
+    }
+
+    [TestMethod]
+    public void AVeryTallWindowIsClampedAndFittedIntoItsSlot()
+    {
+        Tile tile = TileLayout.Arrange([new PixelSize(500, 3000)], MaxPanel, Metrics).Tiles.Single();
+
+        // The slot is 0.75 times as wide as high; the 1:6 window fills its height, centred.
+        Assert.AreEqual(150, tile.Slot.Width);
+        Assert.AreEqual(new PixelRect(tile.Slot.X + 58, tile.Slot.Y, 33, 200), tile.Thumbnail);
+    }
+
+    [TestMethod]
+    public void AWindowWithoutASizeGetsAnOrdinaryTile()
+    {
+        Tile tile = TileLayout.Arrange([new PixelSize(0, 0)], MaxPanel, Metrics).Tiles.Single();
+
+        Assert.AreEqual(new PixelRect(24, 56, 320, 200), tile.Slot);
+        Assert.AreEqual(tile.Slot, tile.Thumbnail);
+    }
+
+    [TestMethod]
+    public void ATileWiderThanANarrowPanelShrinks()
+    {
+        PixelSize narrow = new(300, 800);
+
+        TileLayout layout = TileLayout.Arrange([Ordinary], narrow, Metrics);
+
+        // 16 + 8 + 1.6 * height + 8 + 16 must be at most 300.
+        Assert.AreEqual(157, layout.ThumbnailHeight);
+        CheckTiles(layout, narrow);
+    }
+
+    [TestMethod]
+    public void TooManyWindowsStopAtTheSmallestSize()
+    {
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 500), new PixelSize(400, 300), Metrics);
+
+        Assert.AreEqual(Metrics.MinThumbnailHeight, layout.ThumbnailHeight);
+        Assert.AreEqual(500, layout.Tiles.Count);
+    }
+
+    [TestMethod]
+    public void SizesScaleWithTheMonitor()
+    {
+        TileMetrics metrics = TileMetrics.ForScale(1.5);
+
+        Assert.AreEqual(24, metrics.Padding);
+        Assert.AreEqual(300, metrics.MaxThumbnailHeight);
+        Assert.AreEqual(36, metrics.MinThumbnailHeight);
+    }
+
+    private static List<PixelSize> Repeat(PixelSize size, int count)
+    {
+        return Enumerable.Repeat(size, count).ToList();
+    }
+
+    // Every tile inside the panel and the panel within its limit; no two tiles overlap;
+    // the list's order runs left to right, then top to bottom; title and thumbnail inside
+    // their tile; every row the same height.
+    private static void CheckTiles(TileLayout layout, PixelSize maxPanel)
+    {
+        Assert.IsLessThanOrEqualTo(maxPanel.Width, layout.Panel.Width);
+        Assert.IsLessThanOrEqualTo(maxPanel.Height, layout.Panel.Height);
+        for (int i = 0; i < layout.Tiles.Count; i++)
+        {
+            Tile tile = layout.Tiles[i];
+            Assert.IsTrue(Inside(tile.Bounds, new PixelRect(0, 0, layout.Panel.Width, layout.Panel.Height)), $"tile {i}");
+            Assert.IsTrue(Inside(tile.Title, tile.Bounds), $"title {i}");
+            Assert.IsTrue(Inside(tile.Slot, tile.Bounds), $"slot {i}");
+            Assert.IsTrue(Inside(tile.Thumbnail, tile.Slot), $"thumbnail {i}");
+            Assert.AreEqual(layout.Tiles[0].Bounds.Height, tile.Bounds.Height, $"height {i}");
+            if (i > 0)
+            {
+                Tile before = layout.Tiles[i - 1];
+                bool next = tile.Row == before.Row
+                    ? tile.Bounds.X >= before.Bounds.Right && tile.Bounds.Y == before.Bounds.Y
+                    : tile.Row == before.Row + 1 && tile.Bounds.Y >= before.Bounds.Bottom;
+                Assert.IsTrue(next, $"order {i}");
+            }
+        }
+    }
+
+    private static bool Inside(PixelRect inner, PixelRect outer)
+    {
+        return inner.X >= outer.X && inner.Y >= outer.Y && inner.Right <= outer.Right && inner.Bottom <= outer.Bottom;
+    }
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -13,6 +14,9 @@ public partial class App : Application
     // One copy per sign-in: two keyboard hooks would fight over Alt+Tab.
     private const string InstanceLockName = @"Local\OmniTab";
 
+    // The switcher shows this long after Alt+Tab, so a quick Alt+Tab switches without a flash.
+    private static readonly TimeSpan RevealDelay = TimeSpan.FromMilliseconds(100);
+
     // Until To do 6, which removes the console.
     private const string TestCommandsHelp =
         "Test commands (type, then Enter): unhook = remove the keyboard hook the way Windows would;\n"
@@ -22,6 +26,8 @@ public partial class App : Application
     private Mutex? _instanceLock;
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
+    private Overlay? _overlay;
+    private DispatcherTimer? _revealTimer;
 
     // The open switcher's list and selection; the selection is null while it's closed.
     private IReadOnlyList<WindowInfo> _list = [];
@@ -43,6 +49,16 @@ public partial class App : Application
         _instanceLock = instanceLock;
         _foregroundWatcher = new ForegroundWatcher(_mru.MoveToFront);
 
+        Overlay overlay = new();
+        DispatcherTimer revealTimer = new() { Interval = RevealDelay };
+        revealTimer.Tick += (_, _) =>
+        {
+            revealTimer.Stop();
+            overlay.Reveal();
+        };
+        _overlay = overlay;
+        _revealTimer = revealTimer;
+
         // The hook's thread only posts; the commands run here, one after another.
         Dispatcher dispatcher = Dispatcher;
         _keyboardHook = new KeyboardHook(
@@ -52,7 +68,8 @@ public partial class App : Application
         // Until To do 6 makes OmniTab a program without a console.
         new Thread(ReadTestCommands) { IsBackground = true, Name = "Console test commands" }.Start();
 
-        Console.WriteLine("OmniTab: Alt+Tab prints the window list. Tab, Shift+Tab and the arrows move the selection,");
+        Console.WriteLine("OmniTab: Alt+Tab shows the switcher on the primary monitor and prints the window list.");
+        Console.WriteLine("Tab, Shift+Tab and the arrows move the selection,");
         Console.WriteLine("Esc cancels, and releasing Alt switches to the selected window. Ctrl+C ends OmniTab.");
         Console.WriteLine(TestCommandsHelp);
     }
@@ -115,25 +132,37 @@ public partial class App : Application
         {
             case SwitchCommand.Forward:
                 _selection.MoveForward();
+                _overlay?.Select(_selection.Index);
                 Console.WriteLine($"> {Describe(_selection.Index)}");
                 break;
             case SwitchCommand.Back:
                 _selection.MoveBack();
+                _overlay?.Select(_selection.Index);
                 Console.WriteLine($"> {Describe(_selection.Index)}");
                 break;
             case SwitchCommand.Switch:
+                // Hidden first, so it isn't over the window coming to the front.
+                CloseOverlay();
                 SwitchToSelected();
                 _selection = null;
                 break;
             case SwitchCommand.Cancel:
+                CloseOverlay();
                 Console.WriteLine("Esc: cancelled.");
                 _selection = null;
                 break;
             case SwitchCommand.CancelAltLost:
+                CloseOverlay();
                 Console.WriteLine("Alt was released where OmniTab couldn't see it: cancelled.");
                 _selection = null;
                 break;
         }
+    }
+
+    private void CloseOverlay()
+    {
+        _revealTimer?.Stop();
+        _overlay?.Hide();
     }
 
     private void SwitchToSelected()
@@ -187,12 +216,20 @@ public partial class App : Application
         _list = _mru.Arrange(windows);
         bool frontIsFirst = _list.Count > 0 && new WindowFilter(windows).TileOf(front) == _list[0].Handle;
         _selection = new Selection(_list.Count, frontIsFirst, backward);
+        if (_overlay != null && _overlay.Prepare(
+                _list.Select(window => window.Title).ToList(),
+                _list.Select(window => WindowReader.ReadSize(window.Handle)).ToList(),
+                _selection.Index))
+        {
+            _revealTimer?.Start();
+        }
+
         timer.Stop();
 
         Console.WriteLine();
         Console.WriteLine(
             $"--- {DateTime.Now:HH:mm:ss} {(backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {_list.Count} windows, used last first "
-            + $"({windows.Count} top-level windows read in {timer.ElapsedMilliseconds} ms)");
+            + $"({windows.Count} top-level windows read and the switcher laid out in {timer.ElapsedMilliseconds} ms)");
         if (_list.Count > 0 && !frontIsFirst)
         {
             Console.WriteLine("    The window in front has no tile.");

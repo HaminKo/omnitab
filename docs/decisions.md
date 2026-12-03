@@ -2,6 +2,12 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-02: The overlay is a normal window with an extended DWM frame
+- The overlay is semi-transparent dark (90 % #202020): a normal WPF window whose DWM frame is extended over the whole window, with a transparent WPF background. 80 % was tried first: white text behind it showed through clearly enough to distract.
+- Reason: in the test of window types (docs/research/overlay.md), all three candidates showed live thumbnails and rounded corners, so the opaque fallback isn't needed. Of the two see-through types, this one keeps DWM's own drawing, which To do 7's acrylic or Mica needs. A layered window doesn't, and it copies every frame through the CPU (general knowledge, not measured).
+- Decided by: Claude, within the owner's decision of 2026-12-02 below (To do 3, step B).
+- Rejected: WPF's AllowsTransparency (the layered window above); opaque dark (not needed).
+
 ## 2026-12-02: A console program until To do 6, not To do 3
 - OmniTab keeps its console until the tray icon exists (To do 6); then it becomes a WinExe. The test commands `unhook` and `stall` stay until then.
 - Reason: without a console and before the tray icon, nothing shows that OmniTab runs and only Stop-Process ends it; the console also shows, live, which way each switch worked (To do 3), without a log file.

@@ -32,6 +32,16 @@ Likely split, one chat each: step A the overlay with icons and titles; step B sw
 ## Progress
 Four steps, one chat each; switching comes first, so it's tested alone while the console still shows which way worked. Answers (owner, 2026-12-02, all as suggested): switching first; the console stays until To do 6 (docs/decisions.md); tiles in rows of equal height, each in its window's shape (very wide or tall ones clamped), icon and title above the thumbnail, the panel centred, tiles shrink until all fit (no scrolling); the overlay shows after 100 ms; Up and Down move by row (docs/decisions.md); opaque dark if only that shows thumbnails (docs/decisions.md). Minor choices: Windows' accent colour for the selection; the panel at most 90 % of the monitor's work area; icons read with a time limit (a hung app shows no icon); Store apps' icons from the shell; the switched-to window moves to the front of the MRU list at once; minimized windows restored without waiting on the app (ShowWindowAsync).
 - [x] A (2026-12-02): Switching, no overlay yet. `WindowSwitcher.SwitchTo`: ShowWindowAsync(SW_RESTORE) if minimized; then SetForegroundWindow, again after the harmless key (`KeyboardHook.SendHarmlessKey`, now public), then AttachThreadInput (skipped when the window in front hangs); `App` prints one line per switch with the way that worked and moves the window to the front of the MRU list at once. No unit test (all Win32; To do 4's GUI test covers it). The owner's test: all passed, and SetForegroundWindow alone worked every time, admin Task Manager included (docs/research/alt-tab.md). For D: a click on a tile is the case where Alt may not be held, so watch the fallbacks there. README Status now says Alt+Tab switches.
-- [ ] B: The overlay with titles and the selection. First the three window types tested with one thumbnail each (throwaway code); then `TileLayout` in Core with unit tests (1, 5, 30 windows; very wide and tall), the window (non-activating, topmost, rounded corners, placed in physical pixels on the primary monitor), the 100 ms delay. Write docs/research/overlay.md.
+- [x] B (2026-12-02): The overlay with titles and the selection. Window-type test (docs/research/overlay.md):
+  - All three types showed live thumbnails and rounded corners.
+  - DWM draws a thumbnail over the window's own content (was untested).
+  - Acrylic is a flat grey on a window that's never active.
+
+  Chosen: a normal window with an extended DWM frame, 90 % #202020 (80 % distracted) (docs/decisions.md). Built:
+  - `TileLayout` in Core, with unit tests.
+  - `Overlay`: non-activating and topmost; placed with SetWindowPos in pixels, centred in the primary monitor's work area; accent border from `SystemColors.AccentColorLight2`.
+  - `WindowReader.ReadSize`, and the 100 ms delay in `App`.
+
+  For C: `Tile.Thumbnail` is the rect for DwmUpdateThumbnailProperties, in the overlay's client pixels; a grey shape fills it now. The title row (24 DIP) has room for the icon left of the title. For D: `Tile.Row` gives the rows. The owner's test: all passed.
 - [ ] C: Icons and live thumbnails; minimized windows (test first whether they have a thumbnail; if not, the icon large).
 - [ ] D: Clicking a tile, and Up/Down by row. After a click the hook must be told the switch ended, or Tab with Alt still held does nothing. A click while Alt is held may leave the new window seeing a lone Alt release (menu letters): test. Look again at "other keys reach the program in front while switching" (docs/decisions.md) now that the overlay exists. README update.

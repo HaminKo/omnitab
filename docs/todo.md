@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 3, step B (the overlay with titles and the selection)
+- Now: To do 3, step C (icons and live thumbnails)
 - Next: To do 4, 5, 6, 7
 - Updated: 2026-12-02
 

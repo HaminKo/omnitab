@@ -15,6 +15,7 @@ Likely split: step A one overlay per monitor with a shared selection; step B act
 - Every overlay has its own thumbnails (windows times monitors). Measure the time to open with about 30 windows on three monitors before deciding on any limit.
 - A window's monitor: MonitorFromWindow (for a minimized window it uses the place before minimizing).
 - Monitors changing: WM_DISPLAYCHANGE closes an open switcher; overlays are made again at the next Alt+Tab.
+- From To do 3 step B's review: the one overlay is made once, at (0, 0) of the primary monitor then, and reads its scale with GetDpiForWindow before it's moved. If another monitor with a different scale becomes primary while OmniTab runs, the move then changes the window's DPI under the layout. The rule above (overlays made again) fixes it; or read the target monitor's DPI before laying out.
 
 ## Ask the user
 - All monitors + filter on, and the cursor's monitor has no windows: suggested: that overlay says "No windows on this monitor", and releasing Alt does nothing.

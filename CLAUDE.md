@@ -41,7 +41,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - While switching, keys other than Tab, the arrows and Esc go on to the program in front (until To do 3 looks again).
 - One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.
 - AttachThreadInput is only a fallback for switching windows.
-- Look: semi-transparent dark first (opaque dark if only that shows thumbnails); acrylic or Mica is tried in To do 7.
+- Look: semi-transparent dark, on a normal window with an extended DWM frame (not AllowsTransparency); acrylic or Mica is tried in To do 7.
 - A console program until To do 6 brings the tray icon.
 - Up and Down move by row in the switcher's grid.
 - "Run as administrator" startup is under Later, and only for a copy in Program Files.
