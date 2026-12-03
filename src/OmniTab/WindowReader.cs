@@ -8,12 +8,17 @@ namespace OmniTab;
 internal static class WindowReader
 {
     /// <summary>All top-level windows, hidden ones included, front to back.</summary>
-    public static IReadOnlyList<WindowInfo> ReadAll()
+    /// <param name="onlyProcess">If not 0, only this process's windows (the GUI test's).</param>
+    public static IReadOnlyList<WindowInfo> ReadAll(uint onlyProcess = 0)
     {
         List<WindowInfo> windows = [];
         EnumWindows((hwnd, _) =>
         {
-            windows.Add(Read(hwnd));
+            if (onlyProcess == 0 || (GetWindowThreadProcessId(hwnd, out uint process) != 0 && process == onlyProcess))
+            {
+                windows.Add(Read(hwnd));
+            }
+
             return true;
         }, 0);
         return windows;

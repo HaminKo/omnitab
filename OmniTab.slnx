@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/GuiTest/GuiTest.csproj" />
     <Project Path="src/OmniTab.Core/OmniTab.Core.csproj" />
     <Project Path="src/OmniTab/OmniTab.csproj" />
   </Folder>

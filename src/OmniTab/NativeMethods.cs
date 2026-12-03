@@ -32,6 +32,7 @@ internal static class NativeMethods
     public const uint WM_MOUSEACTIVATE = 0x0021;
     public const int MA_NOACTIVATE = 3;
     public const nint HWND_TOPMOST = -1;
+    public const nint HWND_MESSAGE = -3;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_SHOWWINDOW = 0x0040;
     public const uint MONITOR_DEFAULTTOPRIMARY = 1;

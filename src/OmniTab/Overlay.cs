@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -41,6 +42,10 @@ internal sealed class Overlay : Window
     private readonly Canvas _canvas = new() { Background = PanelBrush };
     private readonly List<Border> _tiles = [];
     private readonly List<Image> _icons = [];
+
+    // The titles also tell UI Automation (the GUI test, a screen reader) which tile is which,
+    // and which is selected.
+    private readonly List<TextBlock> _titles = [];
 
     // One per tile, 0 where DWM couldn't make one.
     private readonly List<nint> _thumbnails = [];
@@ -113,6 +118,7 @@ internal sealed class Overlay : Window
         _canvas.Children.Clear();
         _tiles.Clear();
         _icons.Clear();
+        _titles.Clear();
         _selected = -1;
         _hoveredTile = -1;
         _pressedTile = -1;
@@ -327,6 +333,8 @@ internal sealed class Overlay : Window
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        AutomationProperties.SetAutomationId(text, GuiTestContract.TileId(_titles.Count));
+        _titles.Add(text);
         DockPanel titleRow = new();
         titleRow.Children.Add(icon);
         titleRow.Children.Add(text);
@@ -386,6 +394,7 @@ internal sealed class Overlay : Window
         _tiles[index].Background = selected ? SelectedTileBrush
             : index == _hoveredTile ? HoveredTileBrush
             : Brushes.Transparent;
+        AutomationProperties.SetItemStatus(_titles[index], selected ? GuiTestContract.SelectedStatus : "");
     }
 
     // The panel fills the window, so its points times the scale are the layout's pixels.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading;
 using System.Windows;
@@ -25,8 +26,14 @@ public partial class App : Application
     private Mutex? _instanceLock;
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
+    private GuiTestWindow? _guiTestWindow;
     private Overlay? _overlay;
     private DispatcherTimer? _revealTimer;
+
+    // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
+    // ones listed; 0 in the user's copy.
+    private uint _testProcess;
+    private Process? _testProcessHandle;
 
     // The open switcher's list and selection; the selection is null while it's closed.
     private IReadOnlyList<WindowInfo> _list = [];
@@ -36,16 +43,24 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        Mutex instanceLock = new(true, InstanceLockName, out bool isFirstCopy);
+        if (TestProcessFrom(e.Args) is not uint testProcess)
+        {
+            Console.WriteLine("Usage: OmniTab, or OmniTab --gui-test PID for the GUI test's copy (src/GuiTest).");
+            Shutdown(1);
+            return;
+        }
+
+        Mutex instanceLock = new(true, testProcess == 0 ? InstanceLockName : GuiTestContract.LockName, out bool isFirstCopy);
         if (!isFirstCopy)
         {
             instanceLock.Dispose();
-            Console.WriteLine("OmniTab is already running.");
+            Console.WriteLine(testProcess == 0 ? "OmniTab is already running." : "OmniTab's GUI test copy is already running.");
             Shutdown(1);
             return;
         }
 
         _instanceLock = instanceLock;
+        _testProcess = testProcess;
         _foregroundWatcher = new ForegroundWatcher(_mru.MoveToFront);
 
         Overlay overlay = new();
@@ -63,6 +78,22 @@ public partial class App : Application
 
         // The hook's thread only posts; the commands run here, one after another.
         Dispatcher dispatcher = Dispatcher;
+        if (testProcess != 0)
+        {
+            // Ends with its test, also one stopped with Ctrl+C, so none is left running.
+            if (!EndWithProcess(testProcess))
+            {
+                Console.WriteLine($"OmniTab's GUI test copy: there is no process {testProcess}.");
+                Shutdown(1);
+                return;
+            }
+
+            // The test posts the commands, so the keyboard stays the user's copy's.
+            _guiTestWindow = new GuiTestWindow(command => dispatcher.InvokeAsync(() => OnCommand(command)));
+            Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
+            return;
+        }
+
         _keyboardHook = new KeyboardHook(
             command => dispatcher.InvokeAsync(() => OnCommand(command)),
             installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
@@ -79,10 +110,47 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _keyboardHook?.Dispose();
+        _guiTestWindow?.Dispose();
+        _testProcessHandle?.Dispose();
         _foregroundWatcher?.Dispose();
         _instanceLock?.ReleaseMutex();
         _instanceLock?.Dispose();
         base.OnExit(e);
+    }
+
+    // No arguments: the user's copy (0). --gui-test PID: the GUI test's copy, for that
+    // process. Null for anything else.
+    private static uint? TestProcessFrom(string[] args)
+    {
+        if (args.Length == 0)
+        {
+            return 0;
+        }
+
+        return args.Length == 2 && args[0] == "--gui-test" && uint.TryParse(args[1], out uint process) && process != 0
+            ? process
+            : null;
+    }
+
+    // False when there's no such process, or OmniTab may not watch it. One that ends
+    // meanwhile ends OmniTab through its Exited event.
+    private bool EndWithProcess(uint processId)
+    {
+        Process? process = null;
+        try
+        {
+            process = Process.GetProcessById((int)processId);
+            Dispatcher dispatcher = Dispatcher;
+            process.Exited += (_, _) => dispatcher.InvokeAsync(() => Shutdown());
+            process.EnableRaisingEvents = true;
+            _testProcessHandle = process;
+            return true;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            process?.Dispose();
+            return false;
+        }
     }
 
     private void ReadTestCommands()
@@ -245,7 +313,7 @@ public partial class App : Application
             _mru.MoveToFront(front);
         }
 
-        IReadOnlyList<WindowInfo> windows = WindowReader.ReadAll();
+        IReadOnlyList<WindowInfo> windows = WindowReader.ReadAll(_testProcess);
         _list = _mru.Arrange(windows);
         bool frontIsFirst = _list.Count > 0 && new WindowFilter(windows).TileOf(front) == _list[0].Handle;
         _selection = new Selection(_list.Count, frontIsFirst, backward);

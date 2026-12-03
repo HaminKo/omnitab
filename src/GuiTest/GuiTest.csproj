@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The GUI test: a console program that starts OmniTab's test copy and drives it with
+       messages posted to its own windows, reading the switcher through UI Automation. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- WinForms for the test's own windows and the monitors; WPF for UI Automation
+         (System.Windows.Automation). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Builds OmniTab with the test and copies it next to the test, which starts that
+         copy: always the newest build. -->
+    <ProjectReference Include="..\OmniTab\OmniTab.csproj" />
+  </ItemGroup>
+</Project>

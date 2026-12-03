@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-03: The GUI test's copy of OmniTab lists only the test's own windows
+- The GUI test starts OmniTab with `--gui-test PID`: its own one-copy lock, no keyboard hook, commands posted to a hidden message-only window, and only the test process's windows get tiles. The test's windows are off-screen, so they cover nothing; picking a window (step B) brings one of the test's own to the front, and the test gives the front back after each switch.
+- Reason: the test knows every tile, can never switch to one of the owner's windows, and runs beside the owner's OmniTab. The real switch is the main path, so it is tested, not faked.
+- Cost: the filtering of real windows isn't in the GUI test (the unit tests cover its rules; the owner's own use covers the rest). Off-screen windows aren't painted (docs/research/gui-testing.md), so the screenshots put them on a monitor.
+- Decided by: the owner accepted Claude's suggestions (To do 4 planning).
+- Rejected: the owner's windows as switch targets (the test could switch to them, and their titles would land in the output); test windows on the primary monitor during the GUI test (they'd cover the owner's work); a switch faked in test mode (the main path untested); `--settings PATH` now (OmniTab has no settings file until To do 6).
+
 ## 2026-12-03: While switching, every key but the modifiers is swallowed
 - While OmniTab's switcher is open, the hook swallows every key except Alt, Shift, Ctrl and the Windows keys, each from its press to its release. So Alt+F4 or Alt+letters no longer act on the window behind the panel, as in Windows' own switcher. Replaces the 2026-12-02 decision below.
 - Why the modifiers pass: OmniTab reads Shift and Ctrl from Windows' key state, and a modifier still held when the switch ends must work in the next shortcut (Ctrl+C right after switching).

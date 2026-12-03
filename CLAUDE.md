@@ -19,7 +19,8 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Checks, run from the project folder (times measured 2026-12-01, skeleton only):
   - Fast, after edits: `dotnet build` (1.5 s; warnings are errors, except NuGet's security warnings).
   - Once per step, each its own call: `dotnet test` (2 s); `dotnet format --verify-no-changes` (5.5 s).
-  - GUI test and screenshots: none yet (To do 4).
+  - Once per step, its own call: the GUI test, `dotnet run --project src/GuiTest` (~5 s with its build; exit 0). It runs beside the owner's OmniTab, but no build can while that one runs from src/OmniTab/bin, even without a code change (it locks the folder; docs/research/gui-testing.md): ask the owner to close it, or run an already built test with `--no-build`. Its panel shows ~2 s in the middle of the primary monitor, where a real click picks a test window. A UI change gets a step in it (src/GuiTest/Program.cs), in the same build step.
+  - Screenshots: none yet (To do 4 step C).
 - Run: `dotnet run --project src/OmniTab`.
 - Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
@@ -47,6 +48,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - "Run as administrator" startup is under Later, and only for a copy in Program Files.
 - The window filter, MRU order and selection are plain code without Win32 calls, so they can be unit-tested.
 - The GUI test drives OmniTab with posted messages, never real keystrokes; the real Alt+Tab is on the user's test checklist.
+- The GUI test's copy (`--gui-test PID`) lists only the test's own windows.
 - Publish: a self-contained single-file exe.
 - Private repo for now, maybe public later.
 
@@ -56,7 +58,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
 - docs/decisions.md: decisions with reasons, newest first.
-- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet.
+- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet. gui-testing.md: the GUI test, what works and its times.
 
 ## Never in tracked files
 - Personal paths (the user folder, drive paths): they go in docs/local.md.

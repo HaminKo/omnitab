@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 4 (GUI test and screenshots)
+- Now: To do 4, step B (picking)
 - Next: To do 5, 6, 7, 8
 - Updated: 2026-12-03
 
