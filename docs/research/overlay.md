@@ -21,18 +21,48 @@ Setup: a throwaway WPF program (PerMonitorV2), four 600x450 px windows on the pr
 
 Chosen: B (docs/decisions.md, 2026-12-02).
 
+## Thumbnail sizes and minimized windows (measured 2026-12-02, To do 3 step C)
+Setup: a throwaway WPF program (PerMonitorV2) on the primary monitor (150 %). Six test windows of 960x600 px (window rect): WPF and GDI (WinForms), normal, minimized and maximized; one with its thumbnail registered before it was minimized. They were shown on an opaque magenta window, 1:1 in shape. Screenshot after 1.5 s. Windows' "Save taskbar thumbnail previews" (AlwaysHibernateThumbnails) was not set, Windows' default.
+- DwmQueryThumbnailSourceSize gives the visible frame, the same as DWMWA_EXTENDED_FRAME_BOUNDS: 942x591 for a 960x600 window rect, and 2560x1528 for a maximized window whose window rect is 2582x1550. A thumbnail without a source rectangle fills its destination exactly: no magenta at any edge. So the invisible resize borders need no cropping.
+- Minimized windows have a thumbnail: their last image, at full size, WPF and GDI alike, whether registered before or after minimizing. The source size stays the visible size from before. So no large icon is needed for them (the to-do's fallback).
+- With a source rectangle (DWM_TNP_RECTSOURCE), a minimized window shows its minimized self instead: a caption bar with icon and title. OmniTab sets none.
+- A window minimized from maximized: source size 2560x1528 (its maximized image), while its restored size is 600x1350. So the layout uses the thumbnail's source size, not the window's size. This replaces step B's "Window sizes" below.
+- Thumbnails have square corners.
+- On the owner's 31 real windows, with the overlay hidden: registering all thumbnails and reading their sizes took 6.1 ms the first time and 1.3 to 2.0 ms after; unregistering took 0.6 to 1.5 ms more. Every registration worked.
+
+## Window icons (measured 2026-12-02, To do 3 step C)
+Setup: the same throwaway program read the icons of the switcher's windows on the owner's PC (31 windows, then 32 with Calculator), and drew them into a contact sheet on #202020.
+- WM_GETICON (ICON_BIG, then ICON_SMALL2) gave an icon for 11 of 31: Explorer, OBS, Task Manager, PowerShell's console, a WinForms app and others. One dialog had only the small icon.
+- The window class's icon (GCLP_HICON, then GCLP_HICONSM) gave one for the other 20: Chrome, VS Code, Discord, Notepad, a Java game (Java's generic window icon), and others. So every Win32 window got an icon from these two.
+- Calculator (a Store app, `ApplicationFrameWindow`): neither. Its app ID (AUMID, `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`) is on the frame window (SHGetPropertyStoreForWindow, PKEY_AppUserModel_ID). `shell:AppsFolder\<AUMID>` through IShellItemImageFactory gives the right icon, with alpha. The program file (ApplicationFrameHost.exe) has only a generic window icon.
+- The program file's icon through the shell worked for all 32 windows, but was never needed. Not built.
+- Sizes: the big icons mostly looked 48 px, some 32 px (seen in the contact sheet, not measured).
+- Time, measured: ICON_BIG, then ICON_SMALL2 only if that gave none, then the class icons, plus making the WPF images: 11 to 18 ms for 32 windows; the slowest single message took 3.3 ms. In a first pass that sent all three messages to every window, one message to Task Manager took 35 ms. The shell: 89 to 126 ms for the first image in a process (the shell starting up), then 1 to 37 ms each.
+
 ## How the overlay is built (To do 3 step B)
 - `Overlay` (src/OmniTab): one WPF window, made once at startup on the primary monitor, at (0, 0), so its DPI scale never changes when it's placed there. Other monitors come in To do 5.
 - Not activating: WS_EX_NOACTIVATE and WS_EX_TOOLWINDOW, ShowActivated=false, and WM_MOUSEACTIVATE answered with MA_NOACTIVATE. Topmost.
 - Placed with SetWindowPos in physical pixels, centred in the primary monitor's work area. Placed again after WPF's Show(), which also puts it above the taskbar.
 - `TileLayout` (Core) works in physical pixels; WPF's elements get pixels / scale, where the scale comes from GetDpiForWindow.
-- Window sizes: DWMWA_EXTENDED_FRAME_BOUNDS, the visible frame without the invisible resize borders. For a minimized window, the restored size from GetWindowPlacement. A window minimized from maximized therefore gets its restored shape, not the maximized one. The restored size also includes the invisible resize borders (about 7 px a side at 100 %), so the shape is a little off. Both left as is; step C reads thumbnail sizes anyway.
+- ~~Window sizes: DWMWA_EXTENDED_FRAME_BOUNDS, the visible frame without the invisible resize borders. For a minimized window, the restored size from GetWindowPlacement. A window minimized from maximized therefore gets its restored shape, not the maximized one. The restored size also includes the invisible resize borders (about 7 px a side at 100 %), so the shape is a little off. Both left as is; step C reads thumbnail sizes anyway.~~ Replaced in step C: the thumbnail's source size (above).
 - Selection colour: WPF's `SystemColors.AccentColorLight2` (new in .NET 9), the accent shade WinUI uses on dark backgrounds. Read at every Alt+Tab.
 - Panel colour: #202020 at 90 %. Measured with a throwaway harness on the real overlay: exactly 10 % of the screen behind shows through, but white text behind it is still faintly readable, which acrylic's blur would hide (To do 7). 80 % was tried first and was too distracting.
 - Shown 100 ms after Alt+Tab by a DispatcherTimer. Hidden before the switch, so it isn't over the window coming to the front.
 - Measured with 5 and 28 made-up windows at 150 %: the panel was centred, 28 tiles fitted in 5 rows, and the window in front kept the focus.
 
+## Thumbnails and icons (To do 3 step C)
+- `Overlay.Prepare` registers a DWM thumbnail per window while the panel is still hidden, and lays the tiles out by the thumbnails' source sizes. `Dismiss` hides the panel, then unregisters them. The grey slot stays under each thumbnail: it shows where DWM couldn't make one.
+- `IconReader`: WM_GETICON (ICON_BIG, then ICON_SMALL2; SendMessageTimeout, 50 ms, SMTO_ABORTIFHUNG; a thread that times out isn't asked again for its other windows in the same Alt+Tab), then the class icons, then for a Store app its icon from the shell by its app ID. Read in `Reveal`, so a quick Alt+Tab doesn't read them. 16 DIP, left of the title; the place stays empty without an icon, so titles line up.
+- Measured with the real overlay over the owner's 33 windows at 150 % (a throwaway program linking the real files; Calculator open, and a WPF test window minimized from maximized): Prepare 4 to 7 ms, Reveal (icons and the first drawing) 22 ms; the first time in the process 20 ms and 133 ms. Again after the review's fixes, without Calculator (32 windows): Prepare 4 to 6 ms, Reveal 7 ms; the first time 19 and 47 ms. Every window had a thumbnail; minimized ones showed their last image, the one minimized from maximized was monitor-shaped. Calculator had its icon.
+- A window started minimized, never drawn (measured, a WPF and a WinForms test window): DWM gives a source size of 300x179 for both, not their restored sizes (960x600 and 1350x450). So its tile has a normal shape but not its own. Left as is: the window's own size can't be told apart from this default.
+- Seen in the screenshot, not built: the WPF test window had no icon at all (none from the window, the class or an app ID); the program file's icon would cover it, but none of the owner's real windows needed it. A tiny window (48x48 px) is scaled up to fill its tile.
+- Not covered: windows on other monitors at other scales (To do 5), a hung program (its icon is skipped by SMTO_ABORTIFHUNG; general knowledge, untested). Whether SHGetPropertyStoreForWindow can block on a hung program is untested (general knowledge says it reads the window's properties without a message).
+
 ## Sources
+- DwmQueryThumbnailSourceSize: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmquerythumbnailsourcesize
+- WM_GETICON: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-geticon
+- SHGetPropertyStoreForWindow: https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetpropertystoreforwindow
+- IShellItemImageFactory::GetImage: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishellitemimagefactory-getimage
 - DwmRegisterThumbnail: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail
 - DwmExtendFrameIntoClientArea: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmextendframeintoclientarea
 - Rounded corners: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners

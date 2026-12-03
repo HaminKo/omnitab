@@ -27,7 +27,6 @@ internal static class NativeMethods
     public const int SW_RESTORE = 9;
     public const uint GA_ROOTOWNER = 3;
     public const long WS_EX_NOACTIVATE = 0x08000000;
-    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWCP_ROUND = 2;
     public const uint WM_MOUSEACTIVATE = 0x0021;
@@ -36,6 +35,22 @@ internal static class NativeMethods
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_SHOWWINDOW = 0x0040;
     public const uint MONITOR_DEFAULTTOPRIMARY = 1;
+    public const uint WM_GETICON = 0x007F;
+    public const nint ICON_BIG = 1;
+    public const nint ICON_SMALL2 = 2;
+    public const uint SMTO_ABORTIFHUNG = 0x0002;
+    public const int GCLP_HICON = -14;
+    public const int GCLP_HICONSM = -34;
+    public const uint DWM_TNP_RECTDESTINATION = 0x01;
+    public const uint DWM_TNP_OPACITY = 0x04;
+    public const uint DWM_TNP_VISIBLE = 0x08;
+    public const uint DWM_TNP_SOURCECLIENTAREAONLY = 0x10;
+    public const ushort VT_LPWSTR = 31;
+    public const int SIIGBF_ICONONLY = 0x04;
+    public const uint DIB_RGB_COLORS = 0;
+
+    // The app ID (AppUserModelID) that the taskbar groups a window by.
+    public static readonly PROPERTYKEY PKEY_AppUserModel_ID = new() { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
 
     public delegate bool EnumWindowsProc(nint hwnd, nint lParam);
 
@@ -56,14 +71,93 @@ internal static class NativeMethods
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    public struct WINDOWPLACEMENT
+    public struct SIZE
     {
-        public int length;
-        public uint flags;
-        public uint showCmd;
-        public POINT ptMinPosition;
-        public POINT ptMaxPosition;
-        public RECT rcNormalPosition;
+        public int cx;
+        public int cy;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct DWM_THUMBNAIL_PROPERTIES
+    {
+        public uint dwFlags;
+        public RECT rcDestination;
+        public RECT rcSource;
+        public byte opacity;
+        public int fVisible;
+        public int fSourceClientAreaOnly;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROPERTYKEY
+    {
+        public Guid fmtid;
+        public uint pid;
+    }
+
+    // A PROPVARIANT with only the parts OmniTab reads: the type, and the pointer for a string.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PROPVARIANT
+    {
+        public ushort vt;
+        public ushort wReserved1;
+        public ushort wReserved2;
+        public ushort wReserved3;
+        public nint pointer;
+        public nint pointer2;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAP
+    {
+        public int bmType;
+        public int bmWidth;
+        public int bmHeight;
+        public int bmWidthBytes;
+        public ushort bmPlanes;
+        public ushort bmBitsPixel;
+        public nint bmBits;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public int biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    // Only the first methods, which OmniTab calls; the order must match the interface's.
+    [ComImport]
+    [Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IPropertyStore
+    {
+        [PreserveSig]
+        int GetCount(out uint cProps);
+
+        [PreserveSig]
+        int GetAt(uint iProp, out PROPERTYKEY pkey);
+
+        [PreserveSig]
+        int GetValue(in PROPERTYKEY key, out PROPVARIANT pv);
+    }
+
+    [ComImport]
+    [Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IShellItemImageFactory
+    {
+        [PreserveSig]
+        int GetImage(SIZE size, int flags, out nint phbm);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -216,17 +310,60 @@ internal static class NativeMethods
     public static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 
     [DllImport("dwmapi.dll")]
-    public static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
-
-    [DllImport("dwmapi.dll")]
     public static extern int DwmSetWindowAttribute(nint hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmExtendFrameIntoClientArea(nint hwnd, ref MARGINS pMarInset);
 
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmRegisterThumbnail(nint hwndDestination, nint hwndSource, out nint phThumbnailId);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmUnregisterThumbnail(nint hThumbnailId);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmUpdateThumbnailProperties(nint hThumbnailId, ref DWM_THUMBNAIL_PROPERTIES ptnProperties);
+
+    // The source window's visible frame, without the invisible resize borders; for a
+    // minimized window, the size of its last image (docs/research/overlay.md).
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmQueryThumbnailSourceSize(nint hThumbnail, out SIZE pSize);
+
+    // Returns 0 when the window didn't answer in time, or its program hangs.
     [DllImport("user32.dll")]
+    public static extern nint SendMessageTimeoutW(
+        nint hWnd, uint Msg, nint wParam, nint lParam, uint fuFlags, uint uTimeout, out nint lpdwResult);
+
+    [DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")]
+    public static extern nint GetClassLongPtr(nint hWnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetDC(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern int ReleaseDC(nint hWnd, nint hDC);
+
+    [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static extern bool GetWindowPlacement(nint hWnd, ref WINDOWPLACEMENT lpwndpl);
+    public static extern bool DeleteObject(nint ho);
+
+    [DllImport("gdi32.dll")]
+    public static extern int GetObjectW(nint h, int c, out BITMAP pv);
+
+    [DllImport("gdi32.dll")]
+    public static extern int GetDIBits(
+        nint hdc, nint hbm, uint start, uint cLines, byte[] lpvBits, ref BITMAPINFOHEADER lpbmi, uint usage);
+
+    [DllImport("shell32.dll")]
+    public static extern int SHGetPropertyStoreForWindow(
+        nint hwnd, in Guid riid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore ppv);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHCreateItemFromParsingName(
+        string pszPath, nint pbc, in Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv);
+
+    [DllImport("ole32.dll")]
+    public static extern int PropVariantClear(ref PROPVARIANT pvar);
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     public static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);

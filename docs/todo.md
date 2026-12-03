@@ -1,7 +1,7 @@
 ## Where we are
-- Now: To do 3, step C (icons and live thumbnails)
+- Now: To do 3, step D (clicking a tile, Up/Down by row)
 - Next: To do 4, 5, 6, 7
-- Updated: 2026-12-02
+- Updated: 2026-12-03
 
 ## To do
 Next number: 9. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.

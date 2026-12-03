@@ -13,8 +13,9 @@ namespace OmniTab;
 
 /// <summary>
 /// The switcher's panel on the primary monitor: a topmost window that never takes the
-/// focus, with one tile per window and a border around the selected one. A normal window
-/// with its DWM frame extended over it, so it's see-through (docs/research/overlay.md).
+/// focus, with one tile per window (its icon, title and live thumbnail) and a border around
+/// the selected one. A normal window with its DWM frame extended over it, so it's
+/// see-through (docs/research/overlay.md).
 /// </summary>
 internal sealed class Overlay : Window
 {
@@ -23,6 +24,8 @@ internal sealed class Overlay : Window
 
     // In device-independent pixels (1/96 inch), which WPF scales to the monitor.
     private const double TitleFontSize = 13;
+    private const double IconSize = 16;
+    private const double IconGap = 8;
     private const double SelectionThickness = 3;
     private const double TileCornerRadius = 8;
     private const double SlotCornerRadius = 4;
@@ -35,6 +38,11 @@ internal sealed class Overlay : Window
     private readonly nint _hwnd;
     private readonly Canvas _canvas = new() { Background = PanelBrush };
     private readonly List<Border> _tiles = [];
+    private readonly List<Image> _icons = [];
+
+    // One per tile, 0 where DWM couldn't make one.
+    private readonly List<nint> _thumbnails = [];
+    private IReadOnlyList<WindowInfo> _windows = [];
     private PixelRect _placement;
     private Brush _selectionBrush = Brushes.White;
     private int _selected = -1;
@@ -69,22 +77,34 @@ internal sealed class Overlay : Window
     }
 
     /// <summary>
-    /// Lays out one tile per window and places the panel, still hidden. False when there's
-    /// nothing to show.
+    /// Lays out one tile per window with its live thumbnail and places the panel, still
+    /// hidden. False when there's nothing to show.
     /// </summary>
-    /// <param name="titles">The windows' titles, in the switcher's order.</param>
-    /// <param name="sizes">The windows' sizes, in the same order.</param>
+    /// <param name="windows">The windows, in the switcher's order.</param>
     /// <param name="selected">The selected window's place in the list.</param>
-    public bool Prepare(IReadOnlyList<string> titles, IReadOnlyList<PixelSize> sizes, int selected)
+    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected)
     {
+        ReleaseThumbnails();
         _canvas.Children.Clear();
         _tiles.Clear();
+        _icons.Clear();
         _selected = -1;
+        _windows = windows;
 
         // Without the monitor, no switcher on screen; Alt+Tab still switches.
         if (PrimaryWorkArea() is not PixelRect work)
         {
             return false;
+        }
+
+        // Made while the panel is hidden, as their sizes give the tiles their shapes: the
+        // visible frame, or a minimized window's last image (docs/research/overlay.md).
+        List<PixelSize> sizes = new(windows.Count);
+        foreach (WindowInfo window in windows)
+        {
+            (nint thumbnail, PixelSize size) = MakeThumbnail(window.Handle);
+            _thumbnails.Add(thumbnail);
+            sizes.Add(size);
         }
 
         double scale = GetDpiForWindow(_hwnd) / 96.0;
@@ -99,7 +119,8 @@ internal sealed class Overlay : Window
         _selectionBrush = Frozen(SystemColors.AccentColorLight2);
         for (int i = 0; i < layout.Tiles.Count; i++)
         {
-            AddTile(layout.Tiles[i], titles[i], scale);
+            AddTile(layout.Tiles[i], windows[i].Title, scale);
+            ShowThumbnail(_thumbnails[i], layout.Tiles[i].Thumbnail);
         }
 
         _canvas.Width = layout.Panel.Width / scale;
@@ -117,13 +138,31 @@ internal sealed class Overlay : Window
         return true;
     }
 
-    /// <summary>Shows the prepared panel on top of every window, without taking the focus.</summary>
+    /// <summary>
+    /// Reads the windows' icons and shows the prepared panel on top of every window, without
+    /// taking the focus. The icons wait until now, so a quick Alt+Tab doesn't read them.
+    /// </summary>
     public void Reveal()
     {
+        int iconPixels = (int)Math.Round(IconSize * GetDpiForWindow(_hwnd) / 96.0);
+        HashSet<uint> slowThreads = [];
+        for (int i = 0; i < _icons.Count; i++)
+        {
+            _icons[i].Source = IconReader.Read(_windows[i].Handle, iconPixels, slowThreads);
+        }
+
         Show();
 
         // In pixels, and to the top of the topmost windows, above the taskbar.
         Place(SWP_SHOWWINDOW);
+    }
+
+    /// <summary>Hides the panel and lets go of its thumbnails.</summary>
+    public void Dismiss()
+    {
+        // Hidden first, so the tiles don't show empty for a moment.
+        Hide();
+        ReleaseThumbnails();
     }
 
     /// <summary>Moves the selection border to the tile at this place in the list.</summary>
@@ -170,6 +209,59 @@ internal sealed class Overlay : Window
         element.Height = rect.Height / scale;
     }
 
+    // The thumbnail and its source's size; 0 and 0 x 0 when DWM can't make one, e.g. as the
+    // window just closed.
+    private (nint Thumbnail, PixelSize Size) MakeThumbnail(nint window)
+    {
+        if (DwmRegisterThumbnail(_hwnd, window, out nint thumbnail) != 0)
+        {
+            return (0, default);
+        }
+
+        if (DwmQueryThumbnailSourceSize(thumbnail, out SIZE size) != 0)
+        {
+            DwmUnregisterThumbnail(thumbnail);
+            return (0, default);
+        }
+
+        return (thumbnail, new PixelSize(size.cx, size.cy));
+    }
+
+    // In the overlay's client area, which is the whole window, in pixels. DWM draws the
+    // thumbnail on top of the overlay's own content.
+    private static void ShowThumbnail(nint thumbnail, PixelRect rect)
+    {
+        if (thumbnail == 0)
+        {
+            return;
+        }
+
+        DWM_THUMBNAIL_PROPERTIES properties = new()
+        {
+            dwFlags = DWM_TNP_RECTDESTINATION | DWM_TNP_OPACITY | DWM_TNP_VISIBLE | DWM_TNP_SOURCECLIENTAREAONLY,
+            rcDestination = new RECT { Left = rect.X, Top = rect.Y, Right = rect.Right, Bottom = rect.Bottom },
+            opacity = 255,
+            fVisible = 1,
+
+            // The whole window with its title bar, as in Windows' switcher.
+            fSourceClientAreaOnly = 0,
+        };
+        DwmUpdateThumbnailProperties(thumbnail, ref properties);
+    }
+
+    private void ReleaseThumbnails()
+    {
+        foreach (nint thumbnail in _thumbnails)
+        {
+            if (thumbnail != 0)
+            {
+                DwmUnregisterThumbnail(thumbnail);
+            }
+        }
+
+        _thumbnails.Clear();
+    }
+
     private void Place(uint flags)
     {
         SetWindowPos(_hwnd, HWND_TOPMOST, _placement.X, _placement.Y, _placement.Width, _placement.Height, SWP_NOACTIVATE | flags);
@@ -190,6 +282,18 @@ internal sealed class Overlay : Window
         _canvas.Children.Add(border);
         _tiles.Add(border);
 
+        // The icon's place is kept when it has none, so the titles line up.
+        Image icon = new()
+        {
+            Width = IconSize,
+            Height = IconSize,
+            Margin = new Thickness(0, 0, IconGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+        DockPanel.SetDock(icon, Dock.Left);
+        _icons.Add(icon);
+
         TextBlock text = new()
         {
             Text = title,
@@ -198,11 +302,14 @@ internal sealed class Overlay : Window
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Border titleRow = new() { Child = text };
+        DockPanel titleRow = new();
+        titleRow.Children.Add(icon);
+        titleRow.Children.Add(text);
         PlaceOnCanvas(titleRow, tile.Title, scale);
         _canvas.Children.Add(titleRow);
 
-        // Where step C puts the live thumbnail; until then, the window's shape.
+        // Under the live thumbnail: shows where DWM couldn't make one, or the window has
+        // see-through parts.
         Rectangle shape = new() { Fill = SlotBrush, RadiusX = SlotCornerRadius, RadiusY = SlotCornerRadius };
         PlaceOnCanvas(shape, tile.Thumbnail, scale);
         _canvas.Children.Add(shape);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -54,7 +53,9 @@ public partial class App : Application
         revealTimer.Tick += (_, _) =>
         {
             revealTimer.Stop();
+            Stopwatch timer = Stopwatch.StartNew();
             overlay.Reveal();
+            Console.WriteLine($"    Switcher shown: icons read and the panel drawn in {timer.ElapsedMilliseconds} ms.");
         };
         _overlay = overlay;
         _revealTimer = revealTimer;
@@ -162,7 +163,7 @@ public partial class App : Application
     private void CloseOverlay()
     {
         _revealTimer?.Stop();
-        _overlay?.Hide();
+        _overlay?.Dismiss();
     }
 
     private void SwitchToSelected()
@@ -216,10 +217,7 @@ public partial class App : Application
         _list = _mru.Arrange(windows);
         bool frontIsFirst = _list.Count > 0 && new WindowFilter(windows).TileOf(front) == _list[0].Handle;
         _selection = new Selection(_list.Count, frontIsFirst, backward);
-        if (_overlay != null && _overlay.Prepare(
-                _list.Select(window => window.Title).ToList(),
-                _list.Select(window => WindowReader.ReadSize(window.Handle)).ToList(),
-                _selection.Index))
+        if (_overlay != null && _overlay.Prepare(_list, _selection.Index))
         {
             _revealTimer?.Start();
         }
@@ -229,7 +227,7 @@ public partial class App : Application
         Console.WriteLine();
         Console.WriteLine(
             $"--- {DateTime.Now:HH:mm:ss} {(backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {_list.Count} windows, used last first "
-            + $"({windows.Count} top-level windows read and the switcher laid out in {timer.ElapsedMilliseconds} ms)");
+            + $"({windows.Count} top-level windows read, thumbnails made and the switcher laid out in {timer.ElapsedMilliseconds} ms)");
         if (_list.Count > 0 && !frontIsFirst)
         {
             Console.WriteLine("    The window in front has no tile.");
