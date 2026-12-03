@@ -103,9 +103,9 @@ public sealed class KeyRulesTests
     [DataRow(Tab, false, SwitchCommand.Forward)]
     [DataRow(Tab, true, SwitchCommand.Back)]
     [DataRow(VirtualKeys.Left, false, SwitchCommand.Back)]
-    [DataRow(VirtualKeys.Up, false, SwitchCommand.Back)]
     [DataRow(VirtualKeys.Right, false, SwitchCommand.Forward)]
-    [DataRow(VirtualKeys.Down, false, SwitchCommand.Forward)]
+    [DataRow(VirtualKeys.Up, false, SwitchCommand.Up)]
+    [DataRow(VirtualKeys.Down, false, SwitchCommand.Down)]
     public void TabAndTheArrowsMoveTheSelection(int key, bool shift, SwitchCommand expected)
     {
         KeyRules rules = Switching();
@@ -158,16 +158,70 @@ public sealed class KeyRulesTests
     }
 
     [TestMethod]
-    public void OtherKeysPassWhileSwitching()
+    public void OtherKeysAreSwallowedWhileSwitching()
     {
         KeyRules rules = Switching();
 
-        Assert.AreEqual(Passed(), Down(rules, F4));
-        Assert.AreEqual(Passed(), Up(rules, F4));
-        Assert.AreEqual(Passed(), Down(rules, LetterA));
-        Assert.AreEqual(Passed(), Up(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, F4));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, F4));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, LetterA));
         Assert.AreEqual(Passed(), Down(rules, LeftAlt));
         Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    [DataRow(VirtualKeys.LeftShift)]
+    [DataRow(VirtualKeys.RightShift)]
+    [DataRow(VirtualKeys.LeftControl)]
+    [DataRow(VirtualKeys.RightControl)]
+    [DataRow(VirtualKeys.LeftWindows)]
+    [DataRow(VirtualKeys.RightWindows)]
+    public void ModifiersPassWhileSwitching(int key)
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Passed(), Down(rules, key));
+        Assert.AreEqual(Passed(), Up(rules, key));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void AKeyPressedWhileSwitchingStaysSwallowedAfterAltsRelease()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA));
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA, alt: false));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, LetterA, alt: false));
+        Assert.AreEqual(Passed(), Down(rules, LetterA, alt: false));
+    }
+
+    [TestMethod]
+    public void AfterAClickTabWithAltHeldOpensAgain()
+    {
+        KeyRules rules = Switching();
+
+        rules.EndSwitch();
+
+        Assert.IsFalse(rules.IsSwitching);
+        Assert.AreEqual(Passed(), Down(rules, LetterA));
+        Assert.AreEqual(Passed(), Up(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Tab));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+    }
+
+    [TestMethod]
+    public void AltsReleaseAfterAClickDoesNothing()
+    {
+        KeyRules rules = Switching();
+
+        rules.EndSwitch();
+
+        Assert.AreEqual(Passed(), Up(rules, LeftAlt, alt: false));
+        Assert.AreEqual(Nothing, rules.OnAltCheck(altDown: false));
     }
 
     [TestMethod]
@@ -301,7 +355,8 @@ public sealed class KeyRulesTests
         int[] keys =
         [
             VirtualKeys.LeftAlt, VirtualKeys.RightAlt, VirtualKeys.Shift, VirtualKeys.Control, Tab, Escape,
-            VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, LetterA, F4,
+            VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, LetterA, F4, VirtualKeys.LeftWindows,
+            VirtualKeys.LeftShift, VirtualKeys.RightControl,
         ];
         Random random = new(seed);
         KeyRules rules = new();
@@ -314,11 +369,17 @@ public sealed class KeyRulesTests
         {
             int key = keys[random.Next(keys.Length)];
 
-            // Now and then an Alt check, or a key the hook doesn't see (lock screen).
+            // Now and then an Alt check, a click on a tile, or a key the hook doesn't see (lock screen).
             int roll = random.Next(20);
             if (roll == 0)
             {
                 rules.OnAltCheck(held.Contains(VirtualKeys.LeftAlt) || held.Contains(VirtualKeys.RightAlt));
+                continue;
+            }
+
+            if (roll == 2)
+            {
+                rules.EndSwitch();
                 continue;
             }
 
@@ -343,8 +404,8 @@ public sealed class KeyRulesTests
                 key,
                 isDown,
                 AltDown: held.Contains(VirtualKeys.LeftAlt) || held.Contains(VirtualKeys.RightAlt),
-                ShiftDown: held.Contains(VirtualKeys.Shift),
-                CtrlDown: held.Contains(VirtualKeys.Control)));
+                ShiftDown: held.Contains(VirtualKeys.Shift) || held.Contains(VirtualKeys.LeftShift),
+                CtrlDown: held.Contains(VirtualKeys.Control) || held.Contains(VirtualKeys.RightControl)));
 
             if (key is VirtualKeys.LeftAlt or VirtualKeys.RightAlt)
             {

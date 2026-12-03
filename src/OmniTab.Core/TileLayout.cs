@@ -12,6 +12,12 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
     public int Right => X + Width;
 
     public int Bottom => Y + Height;
+
+    /// <summary>Whether the point is inside; the right and bottom edges are outside.</summary>
+    public bool Contains(int x, int y)
+    {
+        return x >= X && x < Right && y >= Y && y < Bottom;
+    }
 }
 
 /// <summary>The fixed sizes of the switcher's panel, in physical pixels.</summary>
@@ -112,6 +118,70 @@ public sealed class TileLayout
         }
 
         return Place(windows, height, maxPanel, metrics);
+    }
+
+    /// <summary>
+    /// The tile in the row above whose centre is nearest this tile's, the left one of two
+    /// as near; the tile itself in the top row.
+    /// </summary>
+    public int TileAbove(int index)
+    {
+        return NearestInRow(index, -1);
+    }
+
+    /// <summary>
+    /// The tile in the row below whose centre is nearest this tile's, the left one of two
+    /// as near; the tile itself in the bottom row.
+    /// </summary>
+    public int TileBelow(int index)
+    {
+        return NearestInRow(index, 1);
+    }
+
+    /// <summary>The tile at this point of the panel, in pixels; -1 between tiles and outside.</summary>
+    public int TileAt(int x, int y)
+    {
+        for (int i = 0; i < Tiles.Count; i++)
+        {
+            if (Tiles[i].Bounds.Contains(x, y))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private int NearestInRow(int index, int rowStep)
+    {
+        if (index < 0 || index >= Tiles.Count)
+        {
+            return index;
+        }
+
+        int row = Tiles[index].Row + rowStep;
+        int centre = DoubleCentre(Tiles[index].Bounds);
+        int nearest = index;
+        int nearestDistance = int.MaxValue;
+
+        // Left to right, so of two as near the left one stays.
+        for (int i = 0; i < Tiles.Count; i++)
+        {
+            int distance = Math.Abs(DoubleCentre(Tiles[i].Bounds) - centre);
+            if (Tiles[i].Row == row && distance < nearestDistance)
+            {
+                nearest = i;
+                nearestDistance = distance;
+            }
+        }
+
+        return nearest;
+    }
+
+    // Twice the horizontal centre, so it stays a whole number.
+    private static int DoubleCentre(PixelRect rect)
+    {
+        return 2 * rect.X + rect.Width;
     }
 
     private static bool Fits(IReadOnlyList<PixelSize> windows, int height, PixelSize maxPanel, TileMetrics metrics)

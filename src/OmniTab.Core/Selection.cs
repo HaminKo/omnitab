@@ -47,6 +47,15 @@ public sealed class Selection
         Move(-1);
     }
 
+    /// <summary>Selects the window at this place in the list; nothing changes for a place outside it.</summary>
+    public void MoveTo(int index)
+    {
+        if (index >= 0 && index < _count)
+        {
+            Index = index;
+        }
+    }
+
     private void Move(int step)
     {
         if (_count > 0)

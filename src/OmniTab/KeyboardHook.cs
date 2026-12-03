@@ -28,6 +28,8 @@ internal sealed class KeyboardHook : IDisposable
     private const uint WM_APP_REMOVE_FOR_TEST = WM_APP;
     private const uint WM_APP_STALL_FOR_TEST = WM_APP + 1;
 
+    private const uint WM_APP_END_SWITCH = WM_APP + 2;
+
     // Windows removes a hook at its 11th timeout (docs/research/alt-tab.md), so one more.
     private const int KeysToStall = 12;
 
@@ -86,6 +88,16 @@ internal sealed class KeyboardHook : IDisposable
         }
     }
 
+    /// <summary>
+    /// The switch ended without the keyboard (a click on a tile), so the next Tab with Alt
+    /// held opens the switcher again. Keys the hook handles before this message arrives
+    /// still count as switching; the app ignores their commands.
+    /// </summary>
+    public void EndSwitch()
+    {
+        PostThreadMessageW(_threadId, WM_APP_END_SWITCH, 0, 0);
+    }
+
     /// <summary>For testing: removes the hook the way Windows would, without notice.</summary>
     public void RemoveForTest()
     {
@@ -142,6 +154,9 @@ internal sealed class KeyboardHook : IDisposable
                         break;
                     case WM_APP_STALL_FOR_TEST:
                         _keysToStall = KeysToStall;
+                        break;
+                    case WM_APP_END_SWITCH:
+                        _rules.EndSwitch();
                         break;
                 }
             }

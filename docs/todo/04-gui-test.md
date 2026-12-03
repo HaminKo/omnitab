@@ -10,7 +10,7 @@ Unit tests don't see the screen. A test opens the overlay, moves the selection, 
 - The similar .NET project named in docs/local.md: src/GuiTest.
 
 ## Approach
-- `src/GuiTest`, a console program; no extra NuGet package. UI Automation reads the overlay; messages posted to OmniTab's own hidden window stand in for the keys (open, next, previous, pick, cancel).
+- `src/GuiTest`, a console program; no extra NuGet package. UI Automation reads the overlay; messages posted to OmniTab's own hidden window stand in for the keys (open, next, previous, up, down, pick, cancel). A click on a tile (`Overlay.TileClicked`, To do 3 step D) needs its own way in.
 - The app's `--gui-test`: no keyboard hook, its own single-instance lock, so it runs beside the user's copy. `--settings PATH` points to the temp folder.
 - The test opens its own windows as switch targets and never switches to the user's.
 - WPF windows aren't one window per control: check the automation ids and what posted messages can reach (untested).

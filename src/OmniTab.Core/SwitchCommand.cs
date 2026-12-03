@@ -18,6 +18,12 @@ public enum SwitchCommand
     /// <summary>Select the window before.</summary>
     Back,
 
+    /// <summary>Select the tile in the row above.</summary>
+    Up,
+
+    /// <summary>Select the tile in the row below.</summary>
+    Down,
+
     /// <summary>Alt was released: switch to the selected window.</summary>
     Switch,
 

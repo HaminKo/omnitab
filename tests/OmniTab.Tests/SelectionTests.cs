@@ -83,5 +83,22 @@ public sealed class SelectionTests
         Assert.AreEqual(-1, selection.Index);
         selection.MoveBack();
         Assert.AreEqual(-1, selection.Index);
+        selection.MoveTo(0);
+        Assert.AreEqual(-1, selection.Index);
+    }
+
+    [TestMethod]
+    public void MoveToSelectsAPlaceInTheListAndIgnoresOthers()
+    {
+        Selection selection = new(5);
+
+        selection.MoveTo(3);
+        Assert.AreEqual(3, selection.Index);
+        selection.MoveTo(5);
+        Assert.AreEqual(3, selection.Index);
+        selection.MoveTo(-1);
+        Assert.AreEqual(3, selection.Index);
+        selection.MoveTo(0);
+        Assert.AreEqual(0, selection.Index);
     }
 }

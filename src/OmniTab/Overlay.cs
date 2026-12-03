@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -15,7 +16,7 @@ namespace OmniTab;
 /// The switcher's panel on the primary monitor: a topmost window that never takes the
 /// focus, with one tile per window (its icon, title and live thumbnail) and a border around
 /// the selected one. A normal window with its DWM frame extended over it, so it's
-/// see-through (docs/research/overlay.md).
+/// see-through (docs/research/overlay.md). A click on a tile raises <see cref="TileClicked"/>.
 /// </summary>
 internal sealed class Overlay : Window
 {
@@ -33,6 +34,7 @@ internal sealed class Overlay : Window
     // 90 %: at 80 % the text of the window behind showed through clearly enough to distract.
     private static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xE6, 0x20, 0x20, 0x20));
     private static readonly Brush SelectedTileBrush = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+    private static readonly Brush HoveredTileBrush = Frozen(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF));
     private static readonly Brush SlotBrush = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
 
     private readonly nint _hwnd;
@@ -44,8 +46,13 @@ internal sealed class Overlay : Window
     private readonly List<nint> _thumbnails = [];
     private IReadOnlyList<WindowInfo> _windows = [];
     private PixelRect _placement;
+    private double _scale = 1;
     private Brush _selectionBrush = Brushes.White;
     private int _selected = -1;
+
+    // The tile under the mouse, and the tile the left mouse button went down on; -1 for none.
+    private int _hoveredTile = -1;
+    private int _pressedTile = -1;
 
     public Overlay()
     {
@@ -74,7 +81,25 @@ internal sealed class Overlay : Window
         MARGINS whole = new() { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(_hwnd, ref whole);
         source.AddHook(WndProc);
+
+        // On the panel, as the tile's border is under its title and thumbnail.
+        _canvas.MouseLeftButtonDown += OnMouseDown;
+        _canvas.MouseLeftButtonUp += OnMouseUp;
+        _canvas.MouseMove += (_, e) => Hover(TileUnder(e));
+
+        // A release off the panel isn't seen, so a press is forgotten when the mouse leaves.
+        _canvas.MouseLeave += (_, _) =>
+        {
+            _pressedTile = -1;
+            Hover(-1);
+        };
     }
+
+    /// <summary>A tile was clicked: its place in the list.</summary>
+    public event Action<int>? TileClicked;
+
+    /// <summary>The prepared panel's tiles, for moving the selection by row; null when there's no panel.</summary>
+    public TileLayout? Layout { get; private set; }
 
     /// <summary>
     /// Lays out one tile per window with its live thumbnail and places the panel, still
@@ -89,7 +114,10 @@ internal sealed class Overlay : Window
         _tiles.Clear();
         _icons.Clear();
         _selected = -1;
+        _hoveredTile = -1;
+        _pressedTile = -1;
         _windows = windows;
+        Layout = null;
 
         // Without the monitor, no switcher on screen; Alt+Tab still switches.
         if (PrimaryWorkArea() is not PixelRect work)
@@ -114,6 +142,9 @@ internal sealed class Overlay : Window
         {
             return false;
         }
+
+        Layout = layout;
+        _scale = scale;
 
         // Read each time, so a changed accent colour shows at the next Alt+Tab.
         _selectionBrush = Frozen(SystemColors.AccentColorLight2);
@@ -163,23 +194,17 @@ internal sealed class Overlay : Window
         // Hidden first, so the tiles don't show empty for a moment.
         Hide();
         ReleaseThumbnails();
+        _hoveredTile = -1;
+        _pressedTile = -1;
     }
 
     /// <summary>Moves the selection border to the tile at this place in the list.</summary>
     public void Select(int index)
     {
-        if (_selected >= 0 && _selected < _tiles.Count)
-        {
-            _tiles[_selected].BorderBrush = Brushes.Transparent;
-            _tiles[_selected].Background = Brushes.Transparent;
-        }
-
+        int before = _selected;
         _selected = index;
-        if (_selected >= 0 && _selected < _tiles.Count)
-        {
-            _tiles[_selected].BorderBrush = _selectionBrush;
-            _tiles[_selected].Background = SelectedTileBrush;
-        }
+        Paint(before);
+        Paint(_selected);
     }
 
     private static Brush Frozen(Color color)
@@ -313,6 +338,61 @@ internal sealed class Overlay : Window
         Rectangle shape = new() { Fill = SlotBrush, RadiusX = SlotCornerRadius, RadiusY = SlotCornerRadius };
         PlaceOnCanvas(shape, tile.Thumbnail, scale);
         _canvas.Children.Add(shape);
+    }
+
+    // A click is a press and a release on the same tile. It switches at the release: at the
+    // press, the window coming to the front would get the release without its press.
+    private void OnMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _pressedTile = TileUnder(e);
+    }
+
+    private void OnMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        int tile = TileUnder(e);
+        bool clicked = tile >= 0 && tile == _pressedTile;
+        _pressedTile = -1;
+        if (clicked)
+        {
+            TileClicked?.Invoke(tile);
+        }
+    }
+
+    // A lighter background under the mouse; the selection doesn't move.
+    private void Hover(int index)
+    {
+        if (index == _hoveredTile)
+        {
+            return;
+        }
+
+        int before = _hoveredTile;
+        _hoveredTile = index;
+        Paint(before);
+        Paint(_hoveredTile);
+    }
+
+    // The selected tile has the accent border and the lightest background; the selection
+    // wins over the mouse.
+    private void Paint(int index)
+    {
+        if (index < 0 || index >= _tiles.Count)
+        {
+            return;
+        }
+
+        bool selected = index == _selected;
+        _tiles[index].BorderBrush = selected ? _selectionBrush : Brushes.Transparent;
+        _tiles[index].Background = selected ? SelectedTileBrush
+            : index == _hoveredTile ? HoveredTileBrush
+            : Brushes.Transparent;
+    }
+
+    // The panel fills the window, so its points times the scale are the layout's pixels.
+    private int TileUnder(MouseEventArgs e)
+    {
+        Point point = e.GetPosition(_canvas);
+        return Layout?.TileAt((int)(point.X * _scale), (int)(point.Y * _scale)) ?? -1;
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)

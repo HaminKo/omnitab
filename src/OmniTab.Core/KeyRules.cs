@@ -28,7 +28,9 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// without Win32 calls, so the rules that keep the keyboard safe can be unit-tested:
 /// Alt is never swallowed, and every other key goes one way from its press to its
 /// release (swallowed or passed on, never mixed), so no program and no key state in
-/// Windows sees a press without its release.
+/// Windows sees a press without its release. While switching, every key but the
+/// modifiers is swallowed; switching ends with Alt's release (or the timer's Alt check
+/// when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
 /// </summary>
 public sealed class KeyRules
 {
@@ -78,10 +80,22 @@ public sealed class KeyRules
         }
 
         // A swallowed key stays swallowed while held, also after the switcher closed.
+        bool wasSwitching = IsSwitching;
         SwitchCommand command = CommandFor(key);
-        bool swallow = command != SwitchCommand.None || _swallowedKeys.Contains(key.VirtualKey);
+        bool swallow = command != SwitchCommand.None
+            || _swallowedKeys.Contains(key.VirtualKey)
+            || (wasSwitching && !IsModifier(key.VirtualKey));
         (swallow ? _swallowedKeys : _passedKeys).Add(key.VirtualKey);
         return new KeyResult(swallow, command);
+    }
+
+    /// <summary>
+    /// The switcher was closed without the keyboard: a click on a tile switched. So the
+    /// next Tab with Alt still held opens it again, and other keys reach the program in front.
+    /// </summary>
+    public void EndSwitch()
+    {
+        IsSwitching = false;
     }
 
     /// <summary>
@@ -111,9 +125,18 @@ public sealed class KeyRules
         return virtualKey is VirtualKeys.Alt or VirtualKeys.LeftAlt or VirtualKeys.RightAlt;
     }
 
-    // Only Tab, the arrows and Esc do something while switching; every other key goes on
-    // to the program in front (docs/decisions.md). Ctrl+Alt+Tab stays Windows' own, and so
-    // does Alt+Tab with an Alt press the hook didn't see: Windows' switcher may be open then.
+    // Passed on while switching: OmniTab reads Shift and Ctrl from Windows' key state, and a
+    // modifier still held when the switch ends must work in the next shortcut.
+    private static bool IsModifier(int virtualKey)
+    {
+        return virtualKey is VirtualKeys.Shift or VirtualKeys.LeftShift or VirtualKeys.RightShift
+            or VirtualKeys.Control or VirtualKeys.LeftControl or VirtualKeys.RightControl
+            or VirtualKeys.LeftWindows or VirtualKeys.RightWindows;
+    }
+
+    // Only Tab, the arrows and Esc do something while switching. Ctrl+Alt+Tab stays
+    // Windows' own, and so does Alt+Tab with an Alt press the hook didn't see: Windows'
+    // switcher may be open then.
     private SwitchCommand CommandFor(KeyEvent key)
     {
         if (!IsSwitching)
@@ -130,8 +153,10 @@ public sealed class KeyRules
         return key.VirtualKey switch
         {
             VirtualKeys.Tab => key.ShiftDown ? SwitchCommand.Back : SwitchCommand.Forward,
-            VirtualKeys.Left or VirtualKeys.Up => SwitchCommand.Back,
-            VirtualKeys.Right or VirtualKeys.Down => SwitchCommand.Forward,
+            VirtualKeys.Left => SwitchCommand.Back,
+            VirtualKeys.Right => SwitchCommand.Forward,
+            VirtualKeys.Up => SwitchCommand.Up,
+            VirtualKeys.Down => SwitchCommand.Down,
             VirtualKeys.Escape => Close(SwitchCommand.Cancel),
             _ => SwitchCommand.None,
         };

@@ -2,6 +2,14 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-03: While switching, every key but the modifiers is swallowed
+- While OmniTab's switcher is open, the hook swallows every key except Alt, Shift, Ctrl and the Windows keys, each from its press to its release. So Alt+F4 or Alt+letters no longer act on the window behind the panel, as in Windows' own switcher. Replaces the 2026-12-02 decision below.
+- Why the modifiers pass: OmniTab reads Shift and Ctrl from Windows' key state, and a modifier still held when the switch ends must work in the next shortcut (Ctrl+C right after switching).
+- Why it's safe: the switching state ends with Alt's release, or within half a second by the timer's Alt check if the hook missed it, and Esc always ends it. So keys can only be swallowed while Alt is held.
+- Cost: shortcuts pressed during a switch (Alt+F4, Alt+Space) do nothing, and neither do the lock, media and volume keys.
+- Decided by: the owner accepted Claude's suggestion (To do 3, step D).
+- Rejected: keeping only Tab, the arrows and Esc swallowed (the keys acted on a window hidden behind the panel); also passing Print Screen (with Alt held it captures the window in front, not the panel).
+
 ## 2026-12-02: The overlay is a normal window with an extended DWM frame
 - The overlay is semi-transparent dark (90 % #202020): a normal WPF window whose DWM frame is extended over the whole window, with a transparent WPF background. 80 % was tried first: white text behind it showed through clearly enough to distract.
 - Reason: in the test of window types (docs/research/overlay.md), all three candidates showed live thumbnails and rounded corners, so the opaque fallback isn't needed. Of the two see-through types, this one keeps DWM's own drawing, which To do 7's acrylic or Mica needs. A layered window doesn't, and it copies every frame through the CPU (general knowledge, not measured).
@@ -46,6 +54,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 - Rejected: reinstalling on a timer while not switching (the to-do's first idea).
 
 ## 2026-12-02: While switching, other keys still reach the program in front
+- Replaced 2026-12-03 by "While switching, every key but the modifiers is swallowed" (above).
 - Only Tab, the arrows and Esc are swallowed while switching. So Alt+F4 in the middle of a switch closes the window in front, unlike in Windows' switcher.
 - Reason: every key the hook swallows is one more way to leave the keyboard dead if OmniTab gets stuck. Looked at again in To do 3, when the overlay exists.
 - Decided by: the owner accepted Claude's suggestion.

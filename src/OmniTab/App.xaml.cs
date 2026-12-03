@@ -49,6 +49,7 @@ public partial class App : Application
         _foregroundWatcher = new ForegroundWatcher(_mru.MoveToFront);
 
         Overlay overlay = new();
+        overlay.TileClicked += OnTileClicked;
         DispatcherTimer revealTimer = new() { Interval = RevealDelay };
         revealTimer.Tick += (_, _) =>
         {
@@ -70,8 +71,8 @@ public partial class App : Application
         new Thread(ReadTestCommands) { IsBackground = true, Name = "Console test commands" }.Start();
 
         Console.WriteLine("OmniTab: Alt+Tab shows the switcher on the primary monitor and prints the window list.");
-        Console.WriteLine("Tab, Shift+Tab and the arrows move the selection,");
-        Console.WriteLine("Esc cancels, and releasing Alt switches to the selected window. Ctrl+C ends OmniTab.");
+        Console.WriteLine("Tab, Shift+Tab and the arrows move the selection (Up and Down by row), Esc cancels,");
+        Console.WriteLine("and releasing Alt or clicking a tile switches to that window. Ctrl+C ends OmniTab.");
         Console.WriteLine(TestCommandsHelp);
     }
 
@@ -133,19 +134,23 @@ public partial class App : Application
         {
             case SwitchCommand.Forward:
                 _selection.MoveForward();
-                _overlay?.Select(_selection.Index);
-                Console.WriteLine($"> {Describe(_selection.Index)}");
+                ShowSelection(_selection.Index);
                 break;
             case SwitchCommand.Back:
                 _selection.MoveBack();
-                _overlay?.Select(_selection.Index);
-                Console.WriteLine($"> {Describe(_selection.Index)}");
+                ShowSelection(_selection.Index);
+                break;
+            case SwitchCommand.Up:
+                // Without a panel there are no rows, and nothing moves.
+                _selection.MoveTo(_overlay?.Layout?.TileAbove(_selection.Index) ?? _selection.Index);
+                ShowSelection(_selection.Index);
+                break;
+            case SwitchCommand.Down:
+                _selection.MoveTo(_overlay?.Layout?.TileBelow(_selection.Index) ?? _selection.Index);
+                ShowSelection(_selection.Index);
                 break;
             case SwitchCommand.Switch:
-                // Hidden first, so it isn't over the window coming to the front.
-                CloseOverlay();
-                SwitchToSelected();
-                _selection = null;
+                SwitchAndClose("Alt released");
                 break;
             case SwitchCommand.Cancel:
                 CloseOverlay();
@@ -160,17 +165,44 @@ public partial class App : Application
         }
     }
 
+    private void OnTileClicked(int index)
+    {
+        if (_selection == null)
+        {
+            return;
+        }
+
+        // Alt is still held, so the hook still thinks the switcher is open.
+        _keyboardHook?.EndSwitch();
+        _selection.MoveTo(index);
+        SwitchAndClose("Click");
+    }
+
+    private void ShowSelection(int index)
+    {
+        _overlay?.Select(index);
+        Console.WriteLine($"> {Describe(index)}");
+    }
+
+    private void SwitchAndClose(string cause)
+    {
+        // Hidden first, so it isn't over the window coming to the front.
+        CloseOverlay();
+        SwitchToSelected(cause);
+        _selection = null;
+    }
+
     private void CloseOverlay()
     {
         _revealTimer?.Stop();
         _overlay?.Dismiss();
     }
 
-    private void SwitchToSelected()
+    private void SwitchToSelected(string cause)
     {
         if (_selection is not { Index: >= 0 } selection)
         {
-            Console.WriteLine("Alt released: no windows to switch to.");
+            Console.WriteLine($"{cause}: no windows to switch to.");
             return;
         }
 
@@ -192,7 +224,7 @@ public partial class App : Application
         };
         string restored = switched.WasMinimized ? ", restore from minimized started" : "";
         Console.WriteLine(
-            $"Alt released: switch to {Describe(selection.Index).TrimStart()}: {result}{restored} ({switched.Milliseconds} ms)");
+            $"{cause}: switch to {Describe(selection.Index).TrimStart()}: {result}{restored} ({switched.Milliseconds} ms)");
     }
 
     private static string DescribeWindow(nint hwnd)

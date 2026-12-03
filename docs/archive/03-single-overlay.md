@@ -52,4 +52,9 @@ Four steps, one chat each; switching comes first, so it's tested alone while the
   - `IconReader`, called in `Reveal`: WM_GETICON with a time limit, then the class icon, then a Store app's icon from the shell.
 
   No unit test (all Win32; To do 4's GUI test). For D: `Dismiss` (not `Hide`) closes the switcher. The owner's test: all passed.
-- [ ] D: Clicking a tile, and Up/Down by row. After a click the hook must be told the switch ended, or Tab with Alt still held does nothing. A click while Alt is held may leave the new window seeing a lone Alt release (menu letters): test. Look again at "other keys reach the program in front while switching" (docs/decisions.md) now that the overlay exists. README update.
+- [x] D (2026-12-03): Clicking a tile, Up/Down by row, and hover. Built:
+  - Core: `TileLayout.TileAbove`/`TileBelow` (nearest centre in the next row, the left one of a tie, no wrap) and `TileAt`; `Selection.MoveTo`; `SwitchCommand.Up`/`Down`; `KeyRules.EndSwitch`.
+  - While switching, every key but Alt, Shift, Ctrl and the Windows keys is swallowed (owner, docs/decisions.md).
+  - `Overlay`: a press and release on one tile raises `TileClicked`; a light background under the mouse (the owner asked during the test). `App` tells the hook the switch ended (`KeyboardHook.EndSwitch`, a posted message), then switches as on Alt's release.
+
+  The owner's test: all passed. After a click with Alt held, Notepad shows no menu letters, so no harmless key is sent after a click (docs/research/alt-tab.md). Untouched review notes: a Tab within a millisecond of a click is swallowed (no person is that fast); Alt+Shift+Tab passes Shift with nothing between Alt and Shift (To do 2's test: no language switch).

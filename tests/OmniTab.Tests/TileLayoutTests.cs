@@ -137,6 +137,68 @@ public sealed class TileLayoutTests
         Assert.AreEqual(36, metrics.MinThumbnailHeight);
     }
 
+    [TestMethod]
+    public void UpAndDownGoToTheNearestTileInTheNextRow()
+    {
+        // Four tiles above two centred ones, which sit under the second and third.
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 6), MaxPanel, Metrics);
+        CollectionAssert.AreEqual(new[] { 0, 0, 0, 0, 1, 1 }, layout.Tiles.Select(tile => tile.Row).ToArray());
+
+        Assert.AreEqual(4, layout.TileBelow(0));
+        Assert.AreEqual(4, layout.TileBelow(1));
+        Assert.AreEqual(5, layout.TileBelow(2));
+        Assert.AreEqual(5, layout.TileBelow(3));
+        Assert.AreEqual(1, layout.TileAbove(4));
+        Assert.AreEqual(2, layout.TileAbove(5));
+    }
+
+    [TestMethod]
+    public void OfTwoTilesAsNearUpTakesTheLeftOne()
+    {
+        // The fifth tile is centred under the gap between the second and third.
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 5), MaxPanel, Metrics);
+
+        Assert.AreEqual(1, layout.TileAbove(4));
+    }
+
+    [TestMethod]
+    public void UpAndDownStayAtTheTopAndBottomRows()
+    {
+        TileLayout twoRows = TileLayout.Arrange(Repeat(Ordinary, 6), MaxPanel, Metrics);
+        TileLayout oneRow = TileLayout.Arrange(Repeat(Ordinary, 3), MaxPanel, Metrics);
+
+        Assert.AreEqual(2, twoRows.TileAbove(2));
+        Assert.AreEqual(5, twoRows.TileBelow(5));
+        Assert.AreEqual(1, oneRow.TileAbove(1));
+        Assert.AreEqual(1, oneRow.TileBelow(1));
+        Assert.AreEqual(-1, oneRow.TileBelow(-1));
+    }
+
+    [TestMethod]
+    public void TileAtFindsTheTileUnderAPoint()
+    {
+        // Row 0 from x 16 in steps of 344 (336 + gap 8); row 1 from x 360 at y 272.
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 6), MaxPanel, Metrics);
+
+        Assert.AreEqual(0, layout.TileAt(16, 16));
+        Assert.AreEqual(0, layout.TileAt(351, 263));
+        Assert.AreEqual(1, layout.TileAt(360, 100));
+        Assert.AreEqual(4, layout.TileAt(360, 272));
+        Assert.AreEqual(5, layout.TileAt(1039, 519));
+    }
+
+    [TestMethod]
+    public void TileAtFindsNothingInTheGapsAndThePadding()
+    {
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 6), MaxPanel, Metrics);
+
+        Assert.AreEqual(-1, layout.TileAt(0, 0));
+        Assert.AreEqual(-1, layout.TileAt(352, 100));
+        Assert.AreEqual(-1, layout.TileAt(100, 266));
+        Assert.AreEqual(-1, layout.TileAt(100, 300));
+        Assert.AreEqual(-1, layout.TileAt(1040, 300));
+    }
+
     private static List<PixelSize> Repeat(PixelSize size, int count)
     {
         return Enumerable.Repeat(size, count).ToList();
