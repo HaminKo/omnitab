@@ -40,7 +40,13 @@ Measured 2026-12-01 on the owner's PC (Windows 11 build 26300) with a read-only 
 - Holding Alt with Task Manager running as administrator in front: the owner found the tests good, but didn't report whether it caused reinstalls (at most one per Alt press by design). Alt+Tab there stays Windows' own.
 - OmniTab ended with Stop-Process while switching: Alt isn't stuck, Alt+Tab is Windows' own again.
 
+## Switching to the chosen window
+- Before testing, the spec said SetForegroundWindow alone is unreliable (Windows' rules on which program may change the window in front). Microsoft: Windows allows SetForegroundWindow again "if the user presses the ALT key"; while switching, the user always has.
+- OmniTab tries three ways, each only if the one before failed, and prints which worked (To do 3, step A): SetForegroundWindow; again after a harmless key press; with AttachThreadInput (skipped when the program in front hangs). A minimized window gets ShowWindowAsync(SW_RESTORE) first.
+- Tested by the owner (2026-12-02): on releasing Alt, SetForegroundWindow alone worked every time: ordinary, Store-app (Calculator), minimized (came back maximized), full-screen, Task Manager running as administrator (minimized; it came back), and 20 fast Alt+Tabs in a row. The two fallbacks were never needed. Not yet tested: a click on a tile (To do 3, step D), where Alt may not be held.
+
 ## Sources
 - https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc
 - https://devblogs.microsoft.com/oldnewthing/20071008-00/?p=24863 (Raymond Chen, 2007-10-08)
 - https://learn.microsoft.com/en-us/archive/blogs/alejacma/global-hooks-getting-lost-on-windows-7 (Microsoft support blog, 2010-10-14)
+- https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-locksetforegroundwindow (the Alt key and SetForegroundWindow)

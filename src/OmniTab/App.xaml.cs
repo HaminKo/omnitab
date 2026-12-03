@@ -13,7 +13,7 @@ public partial class App : Application
     // One copy per sign-in: two keyboard hooks would fight over Alt+Tab.
     private const string InstanceLockName = @"Local\OmniTab";
 
-    // Until To do 3, which removes the console.
+    // Until To do 6, which removes the console.
     private const string TestCommandsHelp =
         "Test commands (type, then Enter): unhook = remove the keyboard hook the way Windows would;\n"
         + "stall = make the hook miss Windows' 1-second limit at the next 12 key presses and releases (1.2 s each).";
@@ -49,11 +49,11 @@ public partial class App : Application
             command => dispatcher.InvokeAsync(() => OnCommand(command)),
             installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
 
-        // Until To do 3 makes OmniTab a program without a console.
+        // Until To do 6 makes OmniTab a program without a console.
         new Thread(ReadTestCommands) { IsBackground = true, Name = "Console test commands" }.Start();
 
         Console.WriteLine("OmniTab: Alt+Tab prints the window list. Tab, Shift+Tab and the arrows move the selection,");
-        Console.WriteLine("Esc cancels, and releasing Alt prints the window it would switch to. Ctrl+C ends OmniTab.");
+        Console.WriteLine("Esc cancels, and releasing Alt switches to the selected window. Ctrl+C ends OmniTab.");
         Console.WriteLine(TestCommandsHelp);
     }
 
@@ -122,7 +122,7 @@ public partial class App : Application
                 Console.WriteLine($"> {Describe(_selection.Index)}");
                 break;
             case SwitchCommand.Switch:
-                Console.WriteLine($"Alt released: would switch to {Describe(_selection.Index).TrimStart()}");
+                SwitchToSelected();
                 _selection = null;
                 break;
             case SwitchCommand.Cancel:
@@ -134,6 +134,42 @@ public partial class App : Application
                 _selection = null;
                 break;
         }
+    }
+
+    private void SwitchToSelected()
+    {
+        if (_selection is not { Index: >= 0 } selection)
+        {
+            Console.WriteLine("Alt released: no windows to switch to.");
+            return;
+        }
+
+        WindowInfo target = _list[selection.Index];
+        SwitchResult switched = WindowSwitcher.SwitchTo(target.Handle);
+        if (switched.Way is SwitchWay.Direct or SwitchWay.HarmlessKey or SwitchWay.AttachThreadInput)
+        {
+            // Without waiting for Windows' event, so a fast next Alt+Tab has it first already.
+            _mru.MoveToFront(target.Handle);
+        }
+
+        string result = switched.Way switch
+        {
+            SwitchWay.Direct => "SetForegroundWindow worked",
+            SwitchWay.HarmlessKey => "worked after a harmless key press",
+            SwitchWay.AttachThreadInput => "worked only with AttachThreadInput",
+            SwitchWay.Failed => $"FAILED; in front: {DescribeWindow(NativeMethods.GetForegroundWindow())}",
+            _ => "the window was closed meanwhile",
+        };
+        string restored = switched.WasMinimized ? ", restore from minimized started" : "";
+        Console.WriteLine(
+            $"Alt released: switch to {Describe(selection.Index).TrimStart()}: {result}{restored} ({switched.Milliseconds} ms)");
+    }
+
+    private static string DescribeWindow(nint hwnd)
+    {
+        return hwnd == 0 ? "no window"
+            : $"{NativeMethods.ReadText((buffer, size) => NativeMethods.GetWindowTextW(hwnd, buffer, size))}"
+                + $"  [{NativeMethods.ReadText((buffer, size) => NativeMethods.GetClassNameW(hwnd, buffer, size))}]";
     }
 
     private void Open(bool backward)

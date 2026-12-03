@@ -24,7 +24,7 @@ internal sealed class KeyboardHook : IDisposable
     // In dwExtraInfo of the keys OmniTab sends itself, so its own hook lets them pass ("Omni").
     private const nuint OwnInputMarker = 0x4F6D6E69;
 
-    // Temporary test commands until To do 3 (the console's "unhook" and "stall").
+    // Temporary test commands until To do 6 (the console's "unhook" and "stall").
     private const uint WM_APP_REMOVE_FOR_TEST = WM_APP;
     private const uint WM_APP_STALL_FOR_TEST = WM_APP + 1;
 
@@ -224,8 +224,8 @@ internal sealed class KeyboardHook : IDisposable
     // between, which opens its menu (Notepad shows its menu key letters). A harmless key
     // while Alt is held prevents that. It comes after the key being handled now, so before
     // Alt's release. Blocked without notice when the program in front runs as administrator,
-    // but then the hook sees no keys there anyway.
-    private static void SendHarmlessKey()
+    // but then the hook sees no keys there anyway. WindowSwitcher sends it too.
+    public static void SendHarmlessKey()
     {
         SendInput((uint)HarmlessKeyPressAndRelease.Length, HarmlessKeyPressAndRelease, Marshal.SizeOf<INPUT>());
     }

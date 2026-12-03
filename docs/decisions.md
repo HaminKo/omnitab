@@ -2,6 +2,22 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-02: A console program until To do 6, not To do 3
+- OmniTab keeps its console until the tray icon exists (To do 6); then it becomes a WinExe. The test commands `unhook` and `stall` stay until then.
+- Reason: without a console and before the tray icon, nothing shows that OmniTab runs and only Stop-Process ends it; the console also shows, live, which way each switch worked (To do 3), without a log file.
+- Decided by: the owner accepted Claude's suggestion (To do 3 planning).
+- Rejected: WinExe in To do 3 (the earlier plan, below) with a log file for the console's lines.
+
+## 2026-12-02: Up and Down move by row in the switcher's grid
+- With the overlay's rows of tiles, Up and Down go to the tile above or below, as in Windows 11; Left, Right and Tab go back and forward.
+- Reason: To do 2 made Up = back and Down = forward only because there was no grid yet.
+- Decided by: the owner accepted Claude's suggestion (To do 3 planning; built in step D).
+
+## 2026-12-02: An opaque dark overlay if only that shows thumbnails
+- If the test of the three window types (To do 3, step B) shows live thumbnails only on an opaque window, the overlay is opaque dark for now, and see-through is tried again with acrylic or Mica in To do 7.
+- Reason: live thumbnails matter more than the see-through background.
+- Decided by: the owner accepted Claude's suggestion (To do 3 planning).
+
 ## 2026-12-02: OmniTab's switcher opens only on an Alt press its hook saw
 - Alt+Tab opens OmniTab's switcher only if the hook saw that Alt go down; otherwise Tab goes on to Windows until Alt is released and pressed again.
 - Reason: the hook is installed again while Alt is held (that's how a removed hook is noticed), when Windows' own switcher is likely open; without this rule the next Tab would open OmniTab's too, and from To do 3 on both would switch. Also covers Alt pressed in a window running as administrator, where Windows' switcher opens and then the hook sees the next Tabs.
@@ -61,6 +77,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 - Rejected: version 4.0.2 that `dotnet new mstest` writes (older); the separate MSTest.TestFramework and MSTest.TestAdapter packages (leave out the coverage package, but are three references instead of one).
 
 ## 2026-12-01: A console program until To do 3
+- Replaced 2026-12-02: until To do 6 (above).
 - Reason: To do 2 prints its window list in a console. Until then it prints one line and exits, so it can't leave a hidden process behind.
 - Decided by: the owner accepted Claude's suggestion.
 - Rejected: WinExe from the start, showing nothing at all (you couldn't see that it ran, and To do 2 would change it back).

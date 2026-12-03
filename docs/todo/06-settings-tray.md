@@ -14,7 +14,8 @@ OmniTab runs as a tray app that remembers its settings and can start with Window
 - Settings file: written to a temporary file first, then swapped in; a missing, broken or newer file means defaults, never a crash.
 - Pause removes the hook completely, not just ignores it. The icon shows the paused state.
 - Start with Windows: the Run key, for the exe that is running. Task Manager can turn the entry off separately; show the tick as Windows really has it.
-- Single instance: the lock exists from To do 2 (a second copy says so in the console and exits); from To do 3 on there is no console, so only the tray hint is left.
+- OmniTab becomes a WinExe here, with the tray icon (docs/decisions.md): the console and its test commands `unhook` and `stall` go, and its lines (hook installed again, which way a switch worked) need another place, such as a log file in `%LOCALAPPDATA%\OmniTab`.
+- Single instance: the lock exists from To do 2 (a second copy says so in the console and exits); without the console only the tray hint is left.
 
 ## Ask the user
 - Stay paused after a restart? Suggested: no, pause lasts until OmniTab exits.
