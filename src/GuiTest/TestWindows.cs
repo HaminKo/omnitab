@@ -11,6 +11,8 @@ namespace GuiTest;
 /// never the user's. Wide (the widest shape a tile takes), so the panel has more than one
 /// row; off-screen, so they cover nothing of the user's. Window 3 has a dialog: one group,
 /// one tile. On a thread of their own, so they answer Windows while the test waits.
+/// For the screenshots they're on the primary monitor behind a <see cref="Backdrop"/>:
+/// Windows doesn't paint a window that is wholly off-screen, so its thumbnail stays white.
 /// </summary>
 internal sealed class TestWindows : IDisposable
 {
@@ -30,8 +32,10 @@ internal sealed class TestWindows : IDisposable
     private readonly Thread _thread;
     private readonly List<Form> _forms = [];
     private readonly List<nint> _handles = [];
+    private Backdrop? _backdrop;
 
-    public TestWindows()
+    /// <param name="behindBackdrop">For the screenshots: on the primary monitor, behind a backdrop.</param>
+    public TestWindows(bool behindBackdrop = false)
     {
         using ManualResetEventSlim ready = new();
         Exception? failed = null;
@@ -39,7 +43,7 @@ internal sealed class TestWindows : IDisposable
         {
             try
             {
-                Open();
+                Open(behindBackdrop);
             }
             catch (Exception e)
             {
@@ -89,6 +93,8 @@ internal sealed class TestWindows : IDisposable
                         form.Close();
                     }
 
+                    // Last, so the windows behind it never show.
+                    _backdrop?.Close();
                     Application.ExitThread();
                 });
             }
@@ -101,14 +107,25 @@ internal sealed class TestWindows : IDisposable
         _thread.Join(TimeSpan.FromSeconds(5));
     }
 
-    private void Open()
+    private void Open(bool behindBackdrop)
     {
-        // Right of all monitors, one under another.
         Rectangle screens = SystemInformation.VirtualScreen;
+        Rectangle work = Screen.PrimaryScreen?.WorkingArea ?? throw new InvalidOperationException("There's no primary monitor.");
+        if (behindBackdrop)
+        {
+            // First, so the windows never show over the user's.
+            _backdrop = new Backdrop(work);
+            _backdrop.Show();
+        }
+
         Size size = new(1000, 400);
         for (int number = 1; number <= Count; number++)
         {
-            Point place = new(screens.Right + 100, screens.Top + ((number - 1) * (size.Height + 20)));
+            // Off-screen: right of all monitors, one under another. Behind the backdrop:
+            // stacked on the primary monitor.
+            Point place = behindBackdrop
+                ? new(work.Left + (60 * number), work.Top + (80 * number))
+                : new(screens.Right + 100, screens.Top + ((number - 1) * (size.Height + 20)));
             TestForm window = new(TitleOf(number), Colors[number - 1], place, size, number.ToString());
             window.Show();
             _forms.Add(window);

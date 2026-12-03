@@ -15,6 +15,7 @@ namespace GuiTest;
 /// The GUI test, <c>dotnet run --project src/GuiTest</c>: starts OmniTab's test copy beside
 /// the user's, works its switcher over the test's own windows with posted commands, and
 /// checks what it shows. Exit code 0 when every check passed, 1 at the first that failed.
+/// With <c>-- screenshots [name]</c> it takes the screenshots instead (<see cref="Screenshots"/>).
 /// </summary>
 internal static class Program
 {
@@ -27,9 +28,12 @@ internal static class Program
         // Per-monitor aware, as OmniTab is: window rectangles, the monitors and UI Automation
         // all in physical pixels.
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        if (args.Length > 0)
+        bool screenshots = args.Length > 0 && args[0] == "screenshots";
+        List<string> names = !screenshots ? [] : args.Length > 1 ? [.. args[1..].Distinct()] : [.. Screenshots.Names];
+        if ((args.Length > 0 && !screenshots) || names.Any(name => !Screenshots.Names.Contains(name)))
         {
             Console.WriteLine("Usage: dotnet run --project src/GuiTest");
+            Console.WriteLine($"   or: dotnet run --project src/GuiTest -- screenshots [{string.Join(" | ", Screenshots.Names)}]");
             return 1;
         }
 
@@ -40,11 +44,18 @@ internal static class Program
         }
 
         Stopwatch watch = Stopwatch.StartNew();
-        using TestWindows windows = new();
+        using TestWindows windows = new(behindBackdrop: screenshots);
         using TestedApp app = new();
         try
         {
             WaitUntil("OmniTab's test copy starts and takes commands", () => app.CommandWindow() != 0, app.State, 10);
+            if (screenshots)
+            {
+                Screenshots.Take(app, windows, names);
+                Console.WriteLine($"Saved {names.Count} screenshot{(names.Count == 1 ? "" : "s")} in {watch.Elapsed.TotalSeconds:0.0} s, in {Screenshots.Folder}.");
+                return 0;
+            }
+
             OpenMoveAndCancel(app);
             OpenBackward(app);
             SwitchWithAlt(app, windows);
@@ -156,7 +167,7 @@ internal static class Program
     }
 
     // The place of test window n's tile.
-    private static int TileOf(TestedApp app, List<TileView> tiles, int number)
+    internal static int TileOf(TestedApp app, List<TileView> tiles, int number)
     {
         int index = tiles.FindIndex(tile => tile.Title == TestWindows.TitleOf(number));
         Check(index >= 0, $"test window {number} has a tile", app.State());
@@ -188,7 +199,7 @@ internal static class Program
     }
 
     // One tile per test window; window 3 and its dialog are one group with one tile.
-    private static List<TileView> WaitForTiles(TestedApp app)
+    internal static List<TileView> WaitForTiles(TestedApp app)
     {
         WaitUntil($"it shows {TestWindows.Count} tiles", () => app.Tiles().Count == TestWindows.Count, app.State);
         List<TileView> tiles = app.Tiles();
@@ -287,26 +298,26 @@ internal static class Program
         return (2 * (int)Math.Round(tile.Bounds.Left)) + (int)Math.Round(tile.Bounds.Width);
     }
 
-    private static void MoveAndCheck(TestedApp app, SwitchCommand command, int expected, string what)
+    internal static void MoveAndCheck(TestedApp app, SwitchCommand command, int expected, string what)
     {
         app.Send(command);
         CheckSelected(app, expected, what);
     }
 
-    private static void CheckSelected(TestedApp app, int expected, string what)
+    internal static void CheckSelected(TestedApp app, int expected, string what)
     {
         WaitUntil(what, () => SelectedIndex(app) == expected, () => $"expected tile {expected + 1}; {app.State()}");
     }
 
     // The selected tile's place; -1 when none or more than one is selected.
-    private static int SelectedIndex(TestedApp app)
+    internal static int SelectedIndex(TestedApp app)
     {
         List<TileView> selected = app.Tiles().Where(tile => tile.IsSelected).ToList();
         return selected.Count == 1 ? selected[0].Index : -1;
     }
 
     // Neither the test's windows nor OmniTab's test copy are in front.
-    private static void CheckFrontNotTaken(TestedApp app, string what)
+    internal static void CheckFrontNotTaken(TestedApp app, string what)
     {
         uint process = ProcessOf(GetForegroundWindow());
         Check(process != (uint)Environment.ProcessId && process != app.ProcessId, what, $"in front: {DescribeFront(app)}");

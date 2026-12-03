@@ -2,6 +2,12 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-03: Screenshots over a backdrop of the test's on the primary monitor
+- `dotnet run --project src/GuiTest -- screenshots` puts a light backdrop of the test's (topmost, never takes the front) over the primary monitor's work area, with the test's windows behind it, and saves the panel with a margin. It saves only when the panel lies over the backdrop.
+- Reason: the panel is see-through, so without the backdrop the owner's windows would show in the pictures; and the test's windows must be on a monitor, as off-screen windows aren't painted (docs/research/gui-testing.md). The owner's windows on that monitor are hidden for about 3 s; the window in front keeps the keyboard.
+- Decided by: the owner ("go with your suggestions", To do 4 step C).
+- Rejected: a backdrop only behind the panel (the test's windows would show over the owner's); off-screen test windows (white thumbnails); a picture of the panel's own content with PrintWindow (no DWM thumbnails, no see-through; not tried).
+
 ## 2026-12-03: The GUI test clicks with a message; the test copy's panel ignores the mouse
 - The GUI test clicks a tile by posting `WM_APP + 2` with the tile's place to the test copy's command window, which raises the same `TileClicked` as a real click. The test copy's panel ignores the real mouse (its canvas isn't hit-test visible), so the owner's clicks during a run pick nothing.
 - Reason: mouse messages posted to the WPF panel reached it only depending on where the real cursor was: 2 of 4 probe runs went wrong (one picked the wrong tile, one never arrived; docs/research/gui-testing.md). A real click (SendInput) would move the owner's mouse.

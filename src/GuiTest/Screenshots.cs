@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+using OmniTab.Core;
+using static GuiTest.Checks;
+using static GuiTest.NativeMethods;
+
+namespace GuiTest;
+
+/// <summary>
+/// The screenshots, <c>dotnet run --project src/GuiTest -- screenshots [name]</c>: the
+/// switcher over the test's windows and backdrop, each cropped to the panel with a margin of
+/// backdrop and saved as a PNG in the temp folder. For Claude to see a change to the look.
+/// </summary>
+internal static class Screenshots
+{
+    /// <summary>The screens, in the order they're taken.</summary>
+    public static readonly IReadOnlyList<string> Names = ["switcher", "minimized"];
+
+    // Of backdrop around the panel, in pixels, so its rounded corners show.
+    private const int Margin = 16;
+
+    // The test window minimized and selected in "minimized".
+    private const int Minimized = 4;
+
+    // A margin for the panel to be drawn after it shows: without any wait the pictures were
+    // the same (3 runs, docs/research/gui-testing.md).
+    private static readonly TimeSpan Drawn = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Where they're saved: %TEMP%\omnitab-gui, never the repo.</summary>
+    public static string Folder { get; } = Path.Combine(Path.GetTempPath(), "omnitab-gui");
+
+    /// <summary>Takes the named screens, in the order of <see cref="Names"/>.</summary>
+    public static void Take(TestedApp app, TestWindows windows, IReadOnlyCollection<string> names)
+    {
+        Directory.CreateDirectory(Folder);
+        foreach (string name in Names)
+        {
+            if (!names.Contains(name))
+            {
+                continue;
+            }
+
+            if (name == "minimized")
+            {
+                nint window = windows.Handles[Minimized - 1];
+                ShowWindowAsync(window, SW_SHOWMINNOACTIVE);
+                WaitUntil($"test window {Minimized} is minimized", () => IsIconic(window), () => "it isn't");
+            }
+
+            app.Send(SwitchCommand.OpenForward);
+            WaitUntil($"\"{name}\": Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+            List<TileView> tiles = Program.WaitForTiles(app);
+            if (name == "minimized")
+            {
+                int target = Program.TileOf(app, tiles, Minimized);
+                while (Program.SelectedIndex(app) != target)
+                {
+                    Program.MoveAndCheck(app, SwitchCommand.Forward, (Program.SelectedIndex(app) + 1) % tiles.Count, "Tab selects the next tile");
+                }
+            }
+            else
+            {
+                Program.CheckSelected(app, 0, "tile 1 is selected");
+            }
+
+            Thread.Sleep(Drawn);
+            Save(app, name);
+            app.Send(SwitchCommand.Cancel);
+            WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
+            Program.CheckFrontNotTaken(app, "the window in front is still the same");
+        }
+    }
+
+    // The panel and a margin around it, as the screen shows them. Only over the backdrop:
+    // elsewhere the user's windows would show through the panel.
+    private static void Save(TestedApp app, string name)
+    {
+        bool found = GetWindowRect(app.Switcher(), out RECT panel);
+        Rectangle box = Rectangle.FromLTRB(panel.Left - Margin, panel.Top - Margin, panel.Right + Margin, panel.Bottom + Margin);
+        Rectangle backdrop = Screen.PrimaryScreen?.WorkingArea ?? Rectangle.Empty;
+        Check(
+            found && backdrop.Contains(box),
+            "the panel and its margin are over the backdrop",
+            found ? $"panel and margin {box}; backdrop {backdrop}" : "the panel's window is gone");
+        using Bitmap picture = new(box.Width, box.Height, PixelFormat.Format24bppRgb);
+        using (Graphics graphics = Graphics.FromImage(picture))
+        {
+            graphics.CopyFromScreen(box.Location, Point.Empty, box.Size);
+        }
+
+        string path = Path.Combine(Folder, name + ".png");
+        picture.Save(path, ImageFormat.Png);
+        Console.WriteLine($"saved {path} ({box.Width} x {box.Height} px, {new FileInfo(path).Length / 1024} KB)");
+    }
+}
