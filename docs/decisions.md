@@ -2,6 +2,21 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-03: The display modes are read from the settings file from To do 5 on
+- OmniTab reads `%APPDATA%\OmniTab\settings.json` at start, and again at the console command `reload`: `{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "onlyWindowsOnThisMonitor": false }`. A missing or broken file means the defaults: all monitors, all windows. To do 6 adds writing it and the tray menu. The GUI test's copy never reads it; the test gives it its mode.
+- Reason: the modes need a way to be chosen before the tray menu, and the file is what To do 6 builds on.
+- Decided by: the owner accepted Claude's suggestion (To do 5 planning).
+- Rejected: console commands such as `mode active` (quicker to type, but thrown away in To do 6).
+
+## 2026-12-03: How the modes behave (To do 5)
+- Every panel is centred on its own monitor, at most 90 % of its work area, laid out for its own scale. A click on any panel's tile switches.
+- Window filter on: each monitor's panel lists its own windows. The selection is on the mouse's monitor and moves with the mouse while Alt is held; each monitor keeps its own selection for that switch, starting on its most recent window (the one before the window in front, if that's there). The other panels show no selection. A monitor without windows says "No windows on this monitor"; releasing Alt there does nothing. A quick Alt+Tab goes to the previous window on the mouse's monitor.
+- Up and Down follow the rows of the panel on the mouse's monitor, or of the only panel.
+- Active monitor only: the panel stays where it opened when the mouse moves to another monitor. "Foreground" means the monitor of the window in front; when that has no tile (the desktop, the taskbar), the mouse's monitor.
+- Cost: with the filter on, a quick Alt+Tab no longer flips between the last two windows when they are on different monitors.
+- Decided by: the owner accepted Claude's suggestions (To do 5 planning).
+- Rejected: moving the active-only panel with the mouse (it would be built again in the middle of a switch).
+
 ## 2026-12-03: Screenshots over a backdrop of the test's on the primary monitor
 - `dotnet run --project src/GuiTest -- screenshots` puts a light backdrop of the test's (topmost, never takes the front) over the primary monitor's work area, with the test's windows behind it, and saves the panel with a margin. It saves only when the panel lies over the backdrop.
 - Reason: the panel is see-through, so without the backdrop the owner's windows would show in the pictures; and the test's windows must be on a monitor, as off-screen windows aren't painted (docs/research/gui-testing.md). The owner's windows on that monitor are hidden for about 3 s; the window in front keeps the keyboard.

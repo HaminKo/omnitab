@@ -13,6 +13,7 @@ namespace GuiTest;
 /// one tile. On a thread of their own, so they answer Windows while the test waits.
 /// For the screenshots they're on the primary monitor behind a <see cref="Backdrop"/>:
 /// Windows doesn't paint a window that is wholly off-screen, so its thumbnail stays white.
+/// A screenshot of another monitor's panel needs a backdrop there too.
 /// </summary>
 internal sealed class TestWindows : IDisposable
 {
@@ -32,10 +33,13 @@ internal sealed class TestWindows : IDisposable
     private readonly Thread _thread;
     private readonly List<Form> _forms = [];
     private readonly List<nint> _handles = [];
-    private Backdrop? _backdrop;
+    private readonly List<Backdrop> _backdrops = [];
 
-    /// <param name="behindBackdrop">For the screenshots: on the primary monitor, behind a backdrop.</param>
-    public TestWindows(bool behindBackdrop = false)
+    /// <param name="backdrops">
+    /// For the screenshots: the work areas to cover with a backdrop, the primary monitor's
+    /// first, where the windows go behind it. None: the windows are off-screen.
+    /// </param>
+    public TestWindows(IReadOnlyList<Rectangle> backdrops)
     {
         using ManualResetEventSlim ready = new();
         Exception? failed = null;
@@ -43,7 +47,7 @@ internal sealed class TestWindows : IDisposable
         {
             try
             {
-                Open(behindBackdrop);
+                Open(backdrops);
             }
             catch (Exception e)
             {
@@ -93,8 +97,12 @@ internal sealed class TestWindows : IDisposable
                         form.Close();
                     }
 
-                    // Last, so the windows behind it never show.
-                    _backdrop?.Close();
+                    // Last, so the windows behind them never show.
+                    foreach (Backdrop backdrop in _backdrops)
+                    {
+                        backdrop.Close();
+                    }
+
                     Application.ExitThread();
                 });
             }
@@ -107,15 +115,18 @@ internal sealed class TestWindows : IDisposable
         _thread.Join(TimeSpan.FromSeconds(5));
     }
 
-    private void Open(bool behindBackdrop)
+    private void Open(IReadOnlyList<Rectangle> backdrops)
     {
         Rectangle screens = SystemInformation.VirtualScreen;
-        Rectangle work = Screen.PrimaryScreen?.WorkingArea ?? throw new InvalidOperationException("There's no primary monitor.");
-        if (behindBackdrop)
+        bool behindBackdrop = backdrops.Count > 0;
+        Rectangle work = behindBackdrop ? backdrops[0] : Rectangle.Empty;
+
+        // First, so the windows never show over the user's.
+        foreach (Rectangle area in backdrops)
         {
-            // First, so the windows never show over the user's.
-            _backdrop = new Backdrop(work);
-            _backdrop.Show();
+            Backdrop backdrop = new(area);
+            backdrop.Show();
+            _backdrops.Add(backdrop);
         }
 
         Size size = new(1000, 400);

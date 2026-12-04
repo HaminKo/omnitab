@@ -5,7 +5,7 @@ using System.Windows.Forms;
 namespace GuiTest;
 
 /// <summary>
-/// For the screenshots: a light window of the test's over the primary monitor's work area,
+/// For the screenshots: a light window of the test's over a monitor's work area,
 /// on top of the user's windows and the test's, below the switcher. What shows through the
 /// semi-transparent panel is then always this, never the user's windows; its rows of text
 /// show how much shows through. It never takes the front, and as a tool window it gets no

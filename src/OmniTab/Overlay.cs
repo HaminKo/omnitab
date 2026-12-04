@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -14,15 +13,18 @@ using static OmniTab.NativeMethods;
 namespace OmniTab;
 
 /// <summary>
-/// The switcher's panel on the primary monitor: a topmost window that never takes the
-/// focus, with one tile per window (its icon, title and live thumbnail) and a border around
-/// the selected one. A normal window with its DWM frame extended over it, so it's
-/// see-through (docs/research/overlay.md). A click on a tile raises <see cref="TileClicked"/>.
+/// The switcher's panel on one monitor: a topmost window that never takes the focus, with
+/// one tile per window (its icon, title and live thumbnail) and a border around the selected
+/// one. A normal window with its DWM frame extended over it, so it's see-through
+/// (docs/research/overlay.md). A click on a tile raises <see cref="TileClicked"/>.
 /// </summary>
 internal sealed class Overlay : Window
 {
     // The panel takes at most this share of the monitor's work area, each way.
     private const double MaxShare = 0.9;
+
+    // The hidden window's size before its first Prepare, in pixels.
+    private const int ParkedSize = 100;
 
     // In device-independent pixels (1/96 inch), which WPF scales to the monitor.
     private const double TitleFontSize = 13;
@@ -38,6 +40,7 @@ internal sealed class Overlay : Window
     private static readonly Brush HoveredTileBrush = Frozen(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF));
     private static readonly Brush SlotBrush = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
 
+    private readonly MonitorInfo _monitor;
     private readonly nint _hwnd;
     private readonly Canvas _canvas = new() { Background = PanelBrush };
     private readonly List<Border> _tiles = [];
@@ -49,9 +52,7 @@ internal sealed class Overlay : Window
 
     // One per tile, 0 where DWM couldn't make one.
     private readonly List<nint> _thumbnails = [];
-    private IReadOnlyList<WindowInfo> _windows = [];
     private PixelRect _placement;
-    private double _scale = 1;
     private Brush _selectionBrush = Brushes.White;
     private int _selected = -1;
 
@@ -59,8 +60,10 @@ internal sealed class Overlay : Window
     private int _hoveredTile = -1;
     private int _pressedTile = -1;
 
-    public Overlay()
+    /// <param name="monitor">The monitor it shows on, for as long as it lives.</param>
+    public Overlay(MonitorInfo monitor)
     {
+        _monitor = monitor;
         Title = "OmniTab switcher";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -70,7 +73,7 @@ internal sealed class Overlay : Window
         Background = Brushes.Transparent;
         Content = _canvas;
 
-        // Made on the primary monitor, so its scale doesn't change when it's placed there.
+        // Made at the primary monitor's corner, then moved to its own monitor below.
         Left = 0;
         Top = 0;
 
@@ -86,6 +89,12 @@ internal sealed class Overlay : Window
         MARGINS whole = new() { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(_hwnd, ref whole);
         source.AddHook(WndProc);
+
+        // On its monitor while still hidden. Windows gives it that monitor's scale at once,
+        // but WPF takes it only when it's first shown (docs/research/overlay.md); FitToScale
+        // covers the difference.
+        _placement = new PixelRect(monitor.WorkArea.X, monitor.WorkArea.Y, ParkedSize, ParkedSize);
+        Place(0);
 
         // On the panel, as the tile's border is under its title and thumbnail.
         _canvas.MouseLeftButtonDown += OnMouseDown;
@@ -117,6 +126,21 @@ internal sealed class Overlay : Window
     /// <summary>The prepared panel's tiles, for moving the selection by row; null when there's no panel.</summary>
     public TileLayout? Layout { get; private set; }
 
+    /// <summary>The monitor it shows on.</summary>
+    public MonitorInfo Monitor => _monitor;
+
+    /// <summary>
+    /// The scale WPF draws the window at: its monitor's, except before a new panel is first
+    /// shown on a monitor at another scale than the primary's.
+    /// </summary>
+    public double DrawScale => VisualTreeHelper.GetDpi(this).PixelsPerDip;
+
+    /// <summary>The size icons are read at for a monitor at this scale, in pixels.</summary>
+    public static int IconPixels(double scale)
+    {
+        return (int)Math.Round(IconSize * scale);
+    }
+
     /// <summary>
     /// Lays out one tile per window with its live thumbnail and places the panel, still
     /// hidden. False when there's nothing to show.
@@ -133,15 +157,9 @@ internal sealed class Overlay : Window
         _selected = -1;
         _hoveredTile = -1;
         _pressedTile = -1;
-        _windows = windows;
         Layout = null;
 
-        // Without the monitor, no switcher on screen; Alt+Tab still switches.
-        if (PrimaryWorkArea() is not PixelRect work)
-        {
-            return false;
-        }
-
+        PixelRect work = _monitor.WorkArea;
         // Made while the panel is hidden, as their sizes give the tiles their shapes: the
         // visible frame, or a minimized window's last image (docs/research/overlay.md).
         List<PixelSize> sizes = new(windows.Count);
@@ -152,7 +170,7 @@ internal sealed class Overlay : Window
             sizes.Add(size);
         }
 
-        double scale = GetDpiForWindow(_hwnd) / 96.0;
+        double scale = _monitor.Scale;
         PixelSize maxPanel = new((int)(work.Width * MaxShare), (int)(work.Height * MaxShare));
         TileLayout layout = TileLayout.Arrange(sizes, maxPanel, TileMetrics.ForScale(scale));
         if (layout.Tiles.Count == 0)
@@ -161,7 +179,6 @@ internal sealed class Overlay : Window
         }
 
         Layout = layout;
-        _scale = scale;
 
         // Read each time, so a changed accent colour shows at the next Alt+Tab.
         _selectionBrush = Frozen(SystemColors.AccentColorLight2);
@@ -173,8 +190,7 @@ internal sealed class Overlay : Window
 
         _canvas.Width = layout.Panel.Width / scale;
         _canvas.Height = layout.Panel.Height / scale;
-        Width = _canvas.Width;
-        Height = _canvas.Height;
+        FitToScale(DrawScale);
         // Centred; a panel larger than the work area (hundreds of windows) starts at its top-left.
         _placement = new PixelRect(
             work.X + Math.Max(0, (work.Width - layout.Panel.Width) / 2),
@@ -186,17 +202,13 @@ internal sealed class Overlay : Window
         return true;
     }
 
-    /// <summary>
-    /// Reads the windows' icons and shows the prepared panel on top of every window, without
-    /// taking the focus. The icons wait until now, so a quick Alt+Tab doesn't read them.
-    /// </summary>
-    public void Reveal()
+    /// <summary>Shows the prepared panel on top of every window, without taking the focus.</summary>
+    /// <param name="icons">The windows' icons, in the list's order; null where a window has none.</param>
+    public void Reveal(IReadOnlyList<ImageSource?> icons)
     {
-        int iconPixels = (int)Math.Round(IconSize * GetDpiForWindow(_hwnd) / 96.0);
-        HashSet<uint> slowThreads = [];
-        for (int i = 0; i < _icons.Count; i++)
+        for (int i = 0; i < _icons.Count && i < icons.Count; i++)
         {
-            _icons[i].Source = IconReader.Read(_windows[i].Handle, iconPixels, slowThreads);
+            _icons[i].Source = icons[i];
         }
 
         Show();
@@ -241,18 +253,6 @@ internal sealed class Overlay : Window
         SolidColorBrush brush = new(color);
         brush.Freeze();
         return brush;
-    }
-
-    private static PixelRect? PrimaryWorkArea()
-    {
-        MONITORINFO info = new() { cbSize = Marshal.SizeOf<MONITORINFO>() };
-        if (!GetMonitorInfoW(MonitorFromPoint(new POINT(), MONITOR_DEFAULTTOPRIMARY), ref info))
-        {
-            return null;
-        }
-
-        RECT work = info.rcWork;
-        return new PixelRect(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top);
     }
 
     private static void PlaceOnCanvas(FrameworkElement element, PixelRect rect, double scale)
@@ -314,6 +314,29 @@ internal sealed class Overlay : Window
         }
 
         _thumbnails.Clear();
+    }
+
+    // WPF draws at the scale Windows gave the window. The canvas is laid out at the
+    // monitor's scale, and stretched by the difference if the two differ, so the panel
+    // has the layout's size in pixels either way. The window's size follows.
+    private void FitToScale(double drawScale)
+    {
+        double stretch = _monitor.Scale / drawScale;
+        _canvas.LayoutTransform = stretch == 1 ? Transform.Identity : new ScaleTransform(stretch, stretch);
+        if (Layout != null)
+        {
+            Width = Layout.Panel.Width / drawScale;
+            Height = Layout.Panel.Height / drawScale;
+        }
+    }
+
+    // WPF took a new scale: at the first showing on a monitor at another scale than the
+    // primary's. WPF also resizes the window for it, so it's placed again after.
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        FitToScale(newDpi.PixelsPerDip);
+        Dispatcher.InvokeAsync(() => Place(0));
     }
 
     private void Place(uint flags)
@@ -420,11 +443,12 @@ internal sealed class Overlay : Window
         AutomationProperties.SetItemStatus(_titles[index], selected ? GuiTestContract.SelectedStatus : "");
     }
 
-    // The panel fills the window, so its points times the scale are the layout's pixels.
+    // The canvas is laid out at the monitor's scale, so its points times that scale are the
+    // layout's pixels.
     private int TileUnder(MouseEventArgs e)
     {
         Point point = e.GetPosition(_canvas);
-        return Layout?.TileAt((int)(point.X * _scale), (int)(point.Y * _scale)) ?? -1;
+        return Layout?.TileAt((int)(point.X * _monitor.Scale), (int)(point.Y * _monitor.Scale)) ?? -1;
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)

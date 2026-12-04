@@ -19,8 +19,13 @@ namespace GuiTest;
 /// </summary>
 internal static class Screenshots
 {
-    /// <summary>The screens, in the order they're taken.</summary>
-    public static readonly IReadOnlyList<string> Names = ["switcher", "minimized"];
+    /// <summary>
+    /// The screens, in the order they're taken. "scale": the panel on a monitor at another
+    /// scale than the primary's, first, so it's that panel's first showing (the one WPF lays
+    /// out at the primary's scale, docs/research/overlay.md); skipped without such a monitor.
+    /// "switcher" and "minimized": the primary monitor's panel.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
@@ -35,6 +40,21 @@ internal static class Screenshots
     /// <summary>Where they're saved: %TEMP%\omnitab-gui, never the repo.</summary>
     public static string Folder { get; } = Path.Combine(Path.GetTempPath(), "omnitab-gui");
 
+    /// <summary>
+    /// The work areas the named screens need a backdrop on: the primary monitor's, where the
+    /// test's windows are, and for "scale" that monitor's.
+    /// </summary>
+    public static List<Rectangle> BackdropAreas(IReadOnlyCollection<string> names)
+    {
+        List<Rectangle> areas = [(Screen.PrimaryScreen ?? throw new InvalidOperationException("There's no primary monitor.")).WorkingArea];
+        if (names.Contains("scale") && OtherScale() is Screen other)
+        {
+            areas.Add(other.WorkingArea);
+        }
+
+        return areas;
+    }
+
     /// <summary>Takes the named screens, in the order of <see cref="Names"/>.</summary>
     public static void Take(TestedApp app, TestWindows windows, IReadOnlyCollection<string> names)
     {
@@ -43,6 +63,13 @@ internal static class Screenshots
         {
             if (!names.Contains(name))
             {
+                continue;
+            }
+
+            Screen? screen = name == "scale" ? OtherScale() : Screen.PrimaryScreen;
+            if (screen == null)
+            {
+                Console.WriteLine($"\"{name}\" skipped: no monitor has another scale than the primary's.");
                 continue;
             }
 
@@ -70,20 +97,33 @@ internal static class Screenshots
             }
 
             Thread.Sleep(Drawn);
-            Save(app, name);
+            Save(app, name, screen);
             app.Send(SwitchCommand.Cancel);
             WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
             Program.CheckFrontNotTaken(app, "the window in front is still the same");
         }
     }
 
-    // The panel and a margin around it, as the screen shows them. Only over the backdrop:
-    // elsewhere the user's windows would show through the panel.
-    private static void Save(TestedApp app, string name)
+    // The first monitor whose scale isn't the primary's; null when they all have the same.
+    private static Screen? OtherScale()
     {
-        bool found = GetWindowRect(app.Switcher(), out RECT panel);
+        Screen? primary = Screen.PrimaryScreen;
+        return primary == null ? null : Screen.AllScreens.FirstOrDefault(screen => DpiOf(screen) != DpiOf(primary));
+    }
+
+    private static uint DpiOf(Screen screen)
+    {
+        POINT middle = new() { X = screen.Bounds.X + (screen.Bounds.Width / 2), Y = screen.Bounds.Y + (screen.Bounds.Height / 2) };
+        return GetDpiForMonitor(MonitorFromPoint(middle, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, out uint dpi, out _) == 0 ? dpi : 0;
+    }
+
+    // The monitor's panel and a margin around it, as the screen shows them. Only over the
+    // backdrop: elsewhere the user's windows would show through the panel.
+    private static void Save(TestedApp app, string name, Screen screen)
+    {
+        bool found = GetWindowRect(app.SwitcherOn(screen), out RECT panel);
         Rectangle box = Rectangle.FromLTRB(panel.Left - Margin, panel.Top - Margin, panel.Right + Margin, panel.Bottom + Margin);
-        Rectangle backdrop = Screen.PrimaryScreen?.WorkingArea ?? Rectangle.Empty;
+        Rectangle backdrop = screen.WorkingArea;
         Check(
             found && backdrop.Contains(box),
             "the panel and its margin are over the backdrop",

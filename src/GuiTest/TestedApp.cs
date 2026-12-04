@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Forms;
 using OmniTab;
 using OmniTab.Core;
 using static GuiTest.NativeMethods;
@@ -25,7 +26,7 @@ internal sealed record TileView(int Index, string Title, Rect Bounds, bool IsSel
 /// </summary>
 internal sealed class TestedApp : IDisposable
 {
-    // Overlay.cs's title for the switcher's window.
+    // Overlay.cs's title for the switcher's windows, one per monitor.
     private const string SwitcherTitle = "OmniTab switcher";
 
     private const int KeptLines = 30;
@@ -105,16 +106,15 @@ internal sealed class TestedApp : IDisposable
         }
     }
 
-    /// <summary>The switcher's window, shown or not; 0 before it's made.</summary>
-    public nint Switcher()
+    /// <summary>The switcher's windows, one per monitor, shown or not; none before they're made.</summary>
+    public List<nint> Switchers()
     {
-        nint found = 0;
+        List<nint> found = [];
         EnumWindows((hwnd, _) =>
         {
             if (ProcessOf(hwnd) == ProcessId && TitleOf(hwnd) == SwitcherTitle)
             {
-                found = hwnd;
-                return false;
+                found.Add(hwnd);
             }
 
             return true;
@@ -122,19 +122,53 @@ internal sealed class TestedApp : IDisposable
         return found;
     }
 
-    public bool IsSwitcherShown()
+    public List<nint> ShownSwitchers()
     {
-        nint switcher = Switcher();
-        return switcher != 0 && IsWindowVisible(switcher);
+        return Switchers().Where(IsWindowVisible).ToList();
+    }
+
+    /// <summary>The switcher's window on the primary monitor, shown or not; 0 when there's none.</summary>
+    public nint Switcher()
+    {
+        return SwitcherOn(Screen.PrimaryScreen);
     }
 
     /// <summary>
-    /// The shown switcher's tiles in the list's order, read through UI Automation from the
-    /// titles' automation ids; none while it's hidden.
+    /// The switcher's window on this monitor, shown or not: the one whose middle is on it (a
+    /// hidden one stays on its monitor: in its corner before it's first shown, centred after);
+    /// 0 when there's none.
     /// </summary>
+    public nint SwitcherOn(Screen? screen)
+    {
+        return screen == null ? 0 : Switchers().FirstOrDefault(panel =>
+            GetWindowRect(panel, out RECT rect)
+            && screen.Bounds.Contains((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2));
+    }
+
+    /// <summary>The switcher's window on the monitor the mouse is on; 0 when there's none.</summary>
+    public nint SwitcherUnderCursor()
+    {
+        return SwitcherOn(Screen.FromPoint(Cursor.Position));
+    }
+
+    /// <summary>True while any panel shows.</summary>
+    public bool IsSwitcherShown()
+    {
+        return ShownSwitchers().Count > 0;
+    }
+
+    /// <summary>The primary monitor's panel's tiles (<see cref="Tiles(nint)"/>).</summary>
     public List<TileView> Tiles()
     {
-        nint switcher = Switcher();
+        return Tiles(Switcher());
+    }
+
+    /// <summary>
+    /// A shown panel's tiles in the list's order, read through UI Automation from the titles'
+    /// automation ids; none while it's hidden.
+    /// </summary>
+    public List<TileView> Tiles(nint switcher)
+    {
         if (switcher == 0 || !IsWindowVisible(switcher))
         {
             return [];
@@ -165,14 +199,17 @@ internal sealed class TestedApp : IDisposable
             return $"OmniTab's test copy ended with exit code {_process.ExitCode}";
         }
 
-        if (!IsSwitcherShown())
+        int shown = ShownSwitchers().Count;
+        if (shown == 0)
         {
             return "the switcher is hidden";
         }
 
+        string panels = $"{shown} panels shown on {Screen.AllScreens.Length} monitors";
         List<TileView> tiles = Tiles();
-        return tiles.Count == 0 ? "the switcher shows no tiles"
-            : "tiles: " + string.Join(", ", tiles.Select(tile => $"{tile.Index + 1} \"{tile.Title}\"{(tile.IsSelected ? " (selected)" : "")}"));
+        return tiles.Count == 0 ? $"{panels}; the primary monitor's shows no tiles"
+            : $"{panels}; the primary monitor's tiles: "
+                + string.Join(", ", tiles.Select(tile => $"{tile.Index + 1} \"{tile.Title}\"{(tile.IsSelected ? " (selected)" : "")}"));
     }
 
     /// <summary>

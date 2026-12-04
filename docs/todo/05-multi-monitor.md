@@ -18,10 +18,23 @@ Likely split: step A one overlay per monitor with a shared selection; step B act
 - From To do 3 step B's review: the one overlay is made once, at (0, 0) of the primary monitor then, and reads its scale with GetDpiForWindow before it's moved. If another monitor with a different scale becomes primary while OmniTab runs, the move then changes the window's DPI under the layout. The rule above (overlays made again) fixes it; or read the target monitor's DPI before laying out.
 
 ## Ask the user
-- All monitors + filter on, and the cursor's monitor has no windows: suggested: that overlay says "No windows on this monitor", and releasing Alt does nothing.
-- The cursor moves to another monitor while Alt is held, filter on: suggested: the selection jumps to that monitor's most recent window.
-- Filter on and a quick tap of Alt+Tab: suggested: the previous window on the cursor's monitor.
-- Up and down arrows when rows differ per monitor: suggested: they follow the rows on the cursor's monitor.
+Answered 2026-12-03 (the owner took every suggestion; docs/decisions.md, "How the modes behave" and "The display modes are read from the settings file"):
+- All monitors + filter on, and the cursor's monitor has no windows: that overlay (and every empty one) says "No windows on this monitor", and releasing Alt does nothing.
+- The cursor moves to another monitor while Alt is held, filter on: the selection moves to that monitor, starting on its most recent window; each monitor keeps its own selection for the switch; the other panels show none.
+- Filter on and a quick tap of Alt+Tab: the previous window on the cursor's monitor.
+- Up and down arrows when rows differ per monitor: they follow the rows on the cursor's monitor, or of the only panel.
+- Active monitor only, the cursor moves to another monitor: the panel stays where it opened.
+- Choosing the mode: `%APPDATA%\OmniTab\settings.json`, read at start and by the console command `reload`.
+
+## Progress
+- [x] Step A (done 2026-12-04): a panel on every monitor, the same list and selection.
+  - Built: MonitorInfo (Core), MonitorReader, Overlays (one Overlay per monitor, made again at an Alt+Tab when the monitor list differs; icons read once at the largest scale, shared). Up/Down follow the rows of the mouse's monitor's panel.
+  - Windows gives a hidden window its new monitor's DPI at once, WPF only at Show(): each panel is laid out at its monitor's scale and stretched until WPF catches up (docs/research/overlay.md). No limit on panels: the time to open stays inside the 100 ms delay.
+  - GUI test: a centred panel per monitor with the same tiles and selection; the `scale` screenshot.
+  - For step B: Overlays decides nothing yet; which monitors get a panel goes into Core, and Overlays shows only those.
+- [ ] Step B: the settings file and "active monitor only" (cursor / foreground). Core: settings reading and which monitors get a panel, unit-tested; `reload`. The GUI test gives its copy the mode by a message and checks the one panel's monitor. (~250 lines)
+- [ ] Step C: the window filter. WindowInfo gets its monitor; Core: a list and selection per monitor, unit-tested for every mode and filter, empty monitors included; the cursor's monitor checked every 50 ms while open; the "No windows on this monitor" panel. GUI test: test windows off-screen next to different monitors. (~300 lines)
+- [ ] Step D: monitors plugged in and out. A display change closes an open switcher; the GUI test sends a fake one. Also: a monitor that fails to read at an Alt+Tab makes the panels again twice (without it, then with it); fine to leave if no case is seen. (~80 lines)
 
 ## Test
 - Claude: unit tests for every mode and filter combination, empty monitors included; the GUI test on all monitors; screenshots of each.

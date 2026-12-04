@@ -40,7 +40,7 @@ Setup: the same throwaway program read the icons of the switcher's windows on th
 - Time, measured: ICON_BIG, then ICON_SMALL2 only if that gave none, then the class icons, plus making the WPF images: 11 to 18 ms for 32 windows; the slowest single message took 3.3 ms. In a first pass that sent all three messages to every window, one message to Task Manager took 35 ms. The shell: 89 to 126 ms for the first image in a process (the shell starting up), then 1 to 37 ms each.
 
 ## How the overlay is built (To do 3 step B)
-- `Overlay` (src/OmniTab): one WPF window, made once at startup on the primary monitor, at (0, 0), so its DPI scale never changes when it's placed there. Other monitors come in To do 5.
+- ~~`Overlay` (src/OmniTab): one WPF window, made once at startup on the primary monitor, at (0, 0), so its DPI scale never changes when it's placed there. Other monitors come in To do 5.~~ Replaced in To do 5 step A: one per monitor (below, "One panel per monitor").
 - Not activating: WS_EX_NOACTIVATE and WS_EX_TOOLWINDOW, ShowActivated=false, and WM_MOUSEACTIVATE answered with MA_NOACTIVATE. Topmost.
 - Placed with SetWindowPos in physical pixels, centred in the primary monitor's work area. Placed again after WPF's Show(), which also puts it above the taskbar.
 - `TileLayout` (Core) works in physical pixels; WPF's elements get pixels / scale, where the scale comes from GetDpiForWindow.
@@ -58,6 +58,36 @@ Setup: the same throwaway program read the icons of the switcher's windows on th
 - Seen in the screenshot, not built: the WPF test window had no icon at all (none from the window, the class or an app ID); the program file's icon would cover it, but none of the owner's real windows needed it. A tiny window (48x48 px) is scaled up to fill its tile.
 - Not covered: windows on other monitors at other scales (To do 5), a hung program (its icon is skipped by SMTO_ABORTIFHUNG; general knowledge, untested). Whether SHGetPropertyStoreForWindow can block on a hung program is untested (general knowledge says it reads the window's properties without a message).
 
+## Putting an overlay on another monitor (measured 2026-12-03, To do 5 step A)
+Setup: a throwaway WPF program (PerMonitorV2) like the overlay (no border, not activating, topmost). First run: all three monitors at 150 %. Later the same day the right monitor was 1920x1080 at 100 % again (docs/local.md), and the probe ran again with it as the target.
+- A window made at (0, 0) of the primary, moved to another monitor with SetWindowPos while hidden, then shown with WPF's Show(): it stays where SetWindowPos put it, also at negative coordinates. WPF's Left and Top follow the move (pixels divided by its scale). So WPF doesn't move the overlay back.
+- **Windows changes a hidden window's scale at once, WPF only at Show().** Moved while hidden from the primary (150 %) to the 100 % monitor: WM_DPICHANGED (96) arrives during SetWindowPos, GetDpiForWindow says 96 from then on, and the window takes the suggested size (300x150 became 200x100). But WPF's own scale (VisualTreeHelper.GetDpi) stays 1.50 until Show(), where WPF raises its DpiChanged (1.50 to 1.00) before Show() returns. After that the window keeps 1.00 while hidden.
+- A WPF Window whose Left and Top are set before its handle is made lands on the target monitor (GetDpiForWindow 96 at once), but WPF's scale is also 1.50 until Show(). An HwndSource made at a pixel position has WPF's scale 1.00 from the start.
+- With the real overlay files and the owner's 39 windows on three monitors (one at 100 %), the first Alt+Tab after the panels were made laid out the 100 % panel at WPF's stale 1.50; after Reveal its scale was 1.00, so `OnDpiChanged` had refitted it. Later Alt+Tabs: 1.00 from the start.
+- So the overlay stays a WPF Window: it lays out at the monitor's scale and stretches the canvas by monitor scale / WPF's scale (`FitToScale`), which is 1 except for the first showing of a new panel on a monitor at another scale than the primary's. The screenshots' `scale` picture checks how that first showing looks.
+
+## One panel per monitor (To do 5 step A)
+- `Overlays` (src/OmniTab) keeps one `Overlay` per monitor, made at start. At each Alt+Tab it reads the monitors again (`MonitorReader`: EnumDisplayMonitors, GetMonitorInfo, GetDpiForMonitor; 1.7 ms) and makes the panels again when anything differs: a monitor plugged in or out, its place, work area or scale, or another primary. So a panel never changes monitor or scale while it lives, except at its first showing (above).
+- Each `Overlay` is made at (0, 0) and moved, still hidden, to its monitor's work area. It lays out with its monitor's scale (`TileMetrics.ForScale`) and centres in that work area.
+- Icons are read once per Alt+Tab, at the largest monitor scale's size, and shared by all panels; WPF shrinks them on a monitor at a smaller scale (in the 100 % screenshot they look fine).
+- Up and Down follow the rows of the panel on the mouse's monitor (`Overlays.Rows`), else of the first panel with tiles.
+- A click on any panel's tile switches (they all show the same list).
+
+## Time to open on three monitors (measured 2026-12-03, To do 5 step A)
+A throwaway program linking the real files (Overlays, Overlay, MonitorReader, IconReader, WindowReader), the owner's 39 windows, three monitors (two at 150 %, one at 100 %), five Alt+Tabs in a row, each panel shown about 150 ms:
+- Reading the monitors: 1.7 ms. Making the three panels at start: 405 ms (the first WPF windows in the process).
+- First Alt+Tab: reading the windows 10 ms, Prepare (117 thumbnails, three layouts) 41 ms, Reveal (39 icons read once, three panels drawn) 317 ms, Dismiss 12 ms.
+- Next four: reading 1 to 2 ms, Prepare 17 to 24 ms, Reveal 52 to 64 ms, Dismiss 13 to 19 ms.
+- One panel (To do 3, 32 windows): Prepare 4 to 6 ms, Reveal 7 ms. So three panels cost about 4x for Prepare and 8x for Reveal; Prepare stays well inside the 100 ms before the panels show. No limit on panels or thumbnails is needed at this size.
+
+## Notifications cover the panel (measured 2026-12-04, after To do 5 step A)
+The owner saw Windows' notifications (toasts) show above the switcher's panel.
+- Measured with GetWindowBand (user32, undocumented): the toast window (class `Windows.UI.Core.CoreWindow`, title `New notification`, process ShellExperienceHost) and Notification Center are in z-order band 4, the touch keyboard's host (TextInputHost) in 3, Start and Search in 6. Every topmost window EnumWindows lists, the taskbar included, is in band 1: the band of every window a normal program makes, OmniTab's panels too.
+- A higher band's windows are always above a lower band's, so no `SetWindowPos(HWND_TOPMOST)` or raising again puts the panel above a toast. Windows' own Alt+Tab uses a band only Windows can use.
+- The numbers match the `ZBID` list in community sources (1 desktop, 2 UI Access, 3 input host, 4 notifications, 6 Start); Microsoft doesn't document the bands.
+- The only higher band a third-party program can get is UI Access (band 2): `uiAccess="true"` in the manifest, the exe signed with a certificate this PC trusts, and the exe in a secure folder (Program Files or System32). Community sources put that band near the top, above the input host's; above the notifications' is likely, not measured. UI Access also lets a program's hotkeys work while an elevated window is in front (AutoHotkey users' reports, not measured here).
+- Not chosen: moving or hiding the toast window while the switcher shows. It's Windows' window, other tools may move it too, and a crash in between would leave it moved.
+
 ## Sources
 - DwmQueryThumbnailSourceSize: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmquerythumbnailsourcesize
 - WM_GETICON: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-geticon
@@ -67,3 +97,6 @@ Setup: the same throwaway program read the icons of the switcher's windows on th
 - DwmExtendFrameIntoClientArea: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmextendframeintoclientarea
 - Rounded corners: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners
 - System backdrops: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type
+- UI Access requirements (Microsoft Q&A): https://learn.microsoft.com/en-us/answers/a/1105706
+- Z-order bands (community): https://www.dev.to/alia5/overlay-windowsstore-apps-uwp-without-code-signing-2h89
+- UI Access and elevated windows (community): https://deadlydog.github.io/Prevent-Admin-apps-from-blocking-AutoHotkey-by-using-UI-Access/

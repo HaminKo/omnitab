@@ -27,7 +27,7 @@ public partial class App : Application
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
     private GuiTestWindow? _guiTestWindow;
-    private Overlay? _overlay;
+    private Overlays? _overlays;
     private DispatcherTimer? _revealTimer;
 
     // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
@@ -63,17 +63,17 @@ public partial class App : Application
         _testProcess = testProcess;
         _foregroundWatcher = new ForegroundWatcher(_mru.MoveToFront);
 
-        Overlay overlay = new() { IgnoresMouse = testProcess != 0 };
-        overlay.TileClicked += OnTileClicked;
+        Overlays overlays = new(ignoresMouse: testProcess != 0);
+        overlays.TileClicked += OnTileClicked;
         DispatcherTimer revealTimer = new() { Interval = RevealDelay };
         revealTimer.Tick += (_, _) =>
         {
             revealTimer.Stop();
             Stopwatch timer = Stopwatch.StartNew();
-            overlay.Reveal();
-            Console.WriteLine($"    Switcher shown: icons read and the panel drawn in {timer.ElapsedMilliseconds} ms.");
+            overlays.Reveal();
+            Console.WriteLine($"    Switcher shown: icons read and the panels drawn in {timer.ElapsedMilliseconds} ms.");
         };
-        _overlay = overlay;
+        _overlays = overlays;
         _revealTimer = revealTimer;
 
         // The hook's thread only posts; the commands run here, one after another.
@@ -92,7 +92,7 @@ public partial class App : Application
             // and the mouse the user's.
             _guiTestWindow = new GuiTestWindow(
                 command => dispatcher.InvokeAsync(() => OnCommand(command)),
-                tile => dispatcher.InvokeAsync(() => overlay.ClickTile(tile)));
+                tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)));
             Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
             return;
         }
@@ -104,7 +104,7 @@ public partial class App : Application
         // Until To do 6 makes OmniTab a program without a console.
         new Thread(ReadTestCommands) { IsBackground = true, Name = "Console test commands" }.Start();
 
-        Console.WriteLine("OmniTab: Alt+Tab shows the switcher on the primary monitor and prints the window list.");
+        Console.WriteLine("OmniTab: Alt+Tab shows the switcher on every monitor and prints the window list.");
         Console.WriteLine("Tab, Shift+Tab and the arrows move the selection (Up and Down by row), Esc cancels,");
         Console.WriteLine("and releasing Alt or clicking a tile switches to that window. Ctrl+C ends OmniTab.");
         Console.WriteLine(TestCommandsHelp);
@@ -212,12 +212,12 @@ public partial class App : Application
                 ShowSelection(_selection.Index);
                 break;
             case SwitchCommand.Up:
-                // Without a panel there are no rows, and nothing moves.
-                _selection.MoveTo(_overlay?.Layout?.TileAbove(_selection.Index) ?? _selection.Index);
+                // By the rows of the panel on the mouse's monitor; without a panel nothing moves.
+                _selection.MoveTo(_overlays?.Rows?.TileAbove(_selection.Index) ?? _selection.Index);
                 ShowSelection(_selection.Index);
                 break;
             case SwitchCommand.Down:
-                _selection.MoveTo(_overlay?.Layout?.TileBelow(_selection.Index) ?? _selection.Index);
+                _selection.MoveTo(_overlays?.Rows?.TileBelow(_selection.Index) ?? _selection.Index);
                 ShowSelection(_selection.Index);
                 break;
             case SwitchCommand.Switch:
@@ -251,7 +251,7 @@ public partial class App : Application
 
     private void ShowSelection(int index)
     {
-        _overlay?.Select(index);
+        _overlays?.Select(index);
         Console.WriteLine($"> {Describe(index)}");
     }
 
@@ -266,7 +266,7 @@ public partial class App : Application
     private void CloseOverlay()
     {
         _revealTimer?.Stop();
-        _overlay?.Dismiss();
+        _overlays?.Dismiss();
     }
 
     private void SwitchToSelected(string cause)
@@ -320,7 +320,7 @@ public partial class App : Application
         _list = _mru.Arrange(windows);
         bool frontIsFirst = _list.Count > 0 && new WindowFilter(windows).TileOf(front) == _list[0].Handle;
         _selection = new Selection(_list.Count, frontIsFirst, backward);
-        if (_overlay != null && _overlay.Prepare(_list, _selection.Index))
+        if (_overlays != null && _overlays.Prepare(_list, _selection.Index))
         {
             _revealTimer?.Start();
         }
@@ -330,7 +330,7 @@ public partial class App : Application
         Console.WriteLine();
         Console.WriteLine(
             $"--- {DateTime.Now:HH:mm:ss} {(backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {_list.Count} windows, used last first "
-            + $"({windows.Count} top-level windows read, thumbnails made and the switcher laid out in {timer.ElapsedMilliseconds} ms)");
+            + $"({windows.Count} top-level windows read, thumbnails made and {_overlays?.Count ?? 0} panels laid out in {timer.ElapsedMilliseconds} ms)");
         if (_list.Count > 0 && !frontIsFirst)
         {
             Console.WriteLine("    The window in front has no tile.");

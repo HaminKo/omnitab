@@ -44,7 +44,7 @@ internal static class Program
         }
 
         Stopwatch watch = Stopwatch.StartNew();
-        using TestWindows windows = new(behindBackdrop: screenshots);
+        using TestWindows windows = new(screenshots ? Screenshots.BackdropAreas(names) : []);
         using TestedApp app = new();
         try
         {
@@ -85,7 +85,7 @@ internal static class Program
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         List<TileView> tiles = WaitForTiles(app);
-        CheckCentred(app, tiles);
+        CheckEveryMonitor(app, tiles);
         CheckSelected(app, 0, "the first tile is selected, as the window in front (the user's) has no tile");
 
         int last = tiles.Count - 1;
@@ -93,7 +93,7 @@ internal static class Program
         MoveAndCheck(app, SwitchCommand.Back, 0, "Shift+Tab selects the one before");
         MoveAndCheck(app, SwitchCommand.Back, last, "Shift+Tab on the first tile selects the last");
         MoveAndCheck(app, SwitchCommand.Forward, 0, "Tab on the last tile selects the first");
-        MoveByRows(app, tiles);
+        MoveByRows(app);
 
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
@@ -211,30 +211,58 @@ internal static class Program
         return tiles;
     }
 
-    // In the middle of the primary monitor's work area, and the tiles within the panel.
-    private static void CheckCentred(TestedApp app, List<TileView> tiles)
+    // A panel on every monitor, in the middle of its work area, with the same tiles in the same
+    // order as the primary monitor's.
+    private static void CheckEveryMonitor(TestedApp app, List<TileView> tiles)
     {
-        GetWindowRect(app.Switcher(), out RECT panel);
-        Rectangle work = Screen.PrimaryScreen?.WorkingArea ?? Rectangle.Empty;
+        Screen[] screens = Screen.AllScreens;
+        WaitUntil($"a panel shows on each of the {screens.Length} monitors", () => app.ShownSwitchers().Count == screens.Length, app.State);
+        List<string> titles = tiles.Select(tile => tile.Title).ToList();
+        foreach (Screen screen in screens)
+        {
+            string where = screen.Primary ? "the primary monitor" : $"the monitor at {screen.Bounds.X},{screen.Bounds.Y}";
+            nint panel = app.SwitcherOn(screen);
+            Check(panel != 0 && IsWindowVisible(panel), $"a panel shows on {where}", app.State());
+            List<TileView> own = app.Tiles(panel);
+            Check(
+                own.Select(tile => tile.Title).SequenceEqual(titles),
+                "with the primary monitor's tiles in the same order",
+                $"titles: {string.Join(", ", own.Select(tile => tile.Title))}");
+            CheckCentred(app, panel, own, screen.WorkingArea);
+        }
+    }
+
+    // In the middle of its monitor's work area, and the tiles within the panel.
+    private static void CheckCentred(TestedApp app, nint switcher, List<TileView> tiles, Rectangle work)
+    {
+        GetWindowRect(switcher, out RECT panel);
         int left = panel.Left - work.Left;
         int right = work.Right - panel.Right;
         int top = panel.Top - work.Top;
         int bottom = work.Bottom - panel.Bottom;
         Check(
             left >= 0 && right >= 0 && top >= 0 && bottom >= 0 && Math.Abs(left - right) <= 1 && Math.Abs(top - bottom) <= 1,
-            "the panel is in the middle of the primary monitor's work area",
+            "in the middle of that monitor's work area",
             $"panel {panel.Left},{panel.Top} to {panel.Right},{panel.Bottom}; work area {work.Left},{work.Top} to {work.Right},{work.Bottom}");
 
         bool inside = tiles.All(tile => tile.Bounds.Left >= panel.Left && tile.Bounds.Right <= panel.Right
             && tile.Bounds.Top >= panel.Top && tile.Bounds.Bottom <= panel.Bottom);
-        Check(inside, "the tiles' titles are within the panel", app.State());
+        Check(inside, "its tiles' titles are within the panel", app.State());
     }
 
-    // Down to the bottom row and once more there, then Up to the top row and once more.
-    private static void MoveByRows(TestedApp app, List<TileView> tiles)
+    // Down to the bottom row and once more there, then Up to the top row and once more, by the
+    // rows of the panel on the mouse's monitor, as OmniTab moves. Read again at each step, in
+    // case the user moves the mouse to another monitor; one moved between the reading and
+    // OmniTab's move can still make a check fail. With one row there (a very wide monitor),
+    // only "changes nothing" is checked.
+    private static void MoveByRows(TestedApp app)
     {
-        int rows = tiles.Select(Top).Distinct().Count();
-        Check(rows > 1, "the tiles fill more than one row, so Up and Down can be checked", $"{rows} row on this monitor");
+        int rows = app.Tiles(app.SwitcherUnderCursor()).Select(Top).Distinct().Count();
+        Check(rows > 0, "the panel on the mouse's monitor shows tiles, for Up and Down", app.State());
+        if (rows == 1)
+        {
+            Console.WriteLine($"note  the panel on the mouse's monitor has {rows} row: Up and Down are only checked to change nothing");
+        }
 
         int current = SelectedIndex(app);
         Check(current >= 0, "one tile is selected before Up and Down", app.State());
@@ -242,6 +270,7 @@ internal static class Program
         {
             while (true)
             {
+                List<TileView> tiles = app.Tiles(app.SwitcherUnderCursor());
                 int expected = TileInRow(tiles, current, step);
                 if (expected == current)
                 {
@@ -306,14 +335,28 @@ internal static class Program
 
     internal static void CheckSelected(TestedApp app, int expected, string what)
     {
-        WaitUntil(what, () => SelectedIndex(app) == expected, () => $"expected tile {expected + 1}; {app.State()}");
+        WaitUntil(
+            what,
+            () => SelectedIndex(app) == expected,
+            () => $"expected tile {expected + 1} on every panel; selected: {string.Join(", ", SelectedPerPanel(app).Select(index => index + 1))}; {app.State()}");
     }
 
-    // The selected tile's place; -1 when none or more than one is selected.
+    // The selected tile's place, the same on every shown panel; -1 when none shows, or a
+    // panel has none or more than one selected, or the panels differ.
     internal static int SelectedIndex(TestedApp app)
     {
-        List<TileView> selected = app.Tiles().Where(tile => tile.IsSelected).ToList();
-        return selected.Count == 1 ? selected[0].Index : -1;
+        List<int> selected = SelectedPerPanel(app).Distinct().ToList();
+        return selected.Count == 1 ? selected[0] : -1;
+    }
+
+    // Each shown panel's selected tile; -1 for a panel with none or more than one.
+    private static List<int> SelectedPerPanel(TestedApp app)
+    {
+        return app.ShownSwitchers().Select(panel =>
+        {
+            List<TileView> selected = app.Tiles(panel).Where(tile => tile.IsSelected).ToList();
+            return selected.Count == 1 ? selected[0].Index : -1;
+        }).ToList();
     }
 
     // Neither the test's windows nor OmniTab's test copy are in front.
