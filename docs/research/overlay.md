@@ -80,13 +80,22 @@ A throwaway program linking the real files (Overlays, Overlay, MonitorReader, Ic
 - Next four: reading 1 to 2 ms, Prepare 17 to 24 ms, Reveal 52 to 64 ms, Dismiss 13 to 19 ms.
 - One panel (To do 3, 32 windows): Prepare 4 to 6 ms, Reveal 7 ms. So three panels cost about 4x for Prepare and 8x for Reveal; Prepare stays well inside the 100 ms before the panels show. No limit on panels or thumbnails is needed at this size.
 
-## Notifications cover the panel (measured 2026-12-04, after To do 5 step A)
-The owner saw Windows' notifications (toasts) show above the switcher's panel.
+## Notifications above the panel (measured 2026-12-04, after To do 5 step A)
+~~The owner saw Windows' notifications (toasts) show above the switcher's panel.~~ Wrong: what showed above it were the popups of the owner's own notification hook, normal always-on-top windows; that hook's Windows toast goes only into the notification center (no banner). See "The notification hook's popups" below. What follows stays true for Windows' own toast banners, which no case has shown above the switcher yet.
 - Measured with GetWindowBand (user32, undocumented): the toast window (class `Windows.UI.Core.CoreWindow`, title `New notification`, process ShellExperienceHost) and Notification Center are in z-order band 4, the touch keyboard's host (TextInputHost) in 3, Start and Search in 6. Every topmost window EnumWindows lists, the taskbar included, is in band 1: the band of every window a normal program makes, OmniTab's panels too.
 - A higher band's windows are always above a lower band's, so no `SetWindowPos(HWND_TOPMOST)` or raising again puts the panel above a toast. Windows' own Alt+Tab uses a band only Windows can use.
 - The numbers match the `ZBID` list in community sources (1 desktop, 2 UI Access, 3 input host, 4 notifications, 6 Start); Microsoft doesn't document the bands.
 - The only higher band a third-party program can get is UI Access (band 2): `uiAccess="true"` in the manifest, the exe signed with a certificate this PC trusts, and the exe in a secure folder (Program Files or System32). Community sources put that band near the top, above the input host's; above the notifications' is likely, not measured. UI Access also lets a program's hotkeys work while an elevated window is in front (AutoHotkey users' reports, not measured here).
 - Not chosen: moving or hiding the toast window while the switcher shows. It's Windows' window, other tools may move it too, and a crash in between would leave it moved.
+
+## The notification hook's popups (measured 2026-12-04)
+The owner's notification hook (a Claude Code hook, path in docs/local.md) shows a popup on the other monitors: an always-on-top window that never takes focus, and every 500 ms puts itself back on top if a window that isn't always-on-top lies above it.
+- That check never lifts it above the panels: they are always-on-top too (a stand-in with the same check, 20 s, the GUI test's panels opened 4 times: 0 lifts).
+- A popup shown before Alt+Tab is under every panel, each time (the same stand-in, 4 openings).
+- A popup shown while a panel shows goes above it, as a newly shown always-on-top window goes above all others (the stand-in, and the hook's own popup class).
+- Fixed in the hook, not in OmniTab (decisions.md, 2026-12-04): right after showing, a popup puts itself just below the lowest shown panel, with one SetWindowPos that takes the panel as the window to go after. With the hook's own popup class: above 1 of 2 panels after showing, below both after the move. It finds the panels by their title "OmniTab switcher".
+- Not measured: whether the popup can be seen above the panel for a moment between showing and moving down.
+- Owner's test (2026-12-04): a test popup fired while Alt+Tab was held showed under the panels; works.
 
 ## Sources
 - DwmQueryThumbnailSourceSize: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmquerythumbnailsourcesize

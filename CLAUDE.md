@@ -52,6 +52,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Screenshots: the test's windows on the primary monitor behind a backdrop of the test's; a picture only of a panel over a backdrop.
 - Display modes come from %APPDATA%\OmniTab\settings.json (read at start and by `reload`) until To do 6's tray menu; the GUI test's copy never reads it.
 - Window filter on: the selection follows the mouse's monitor, and each monitor keeps its own selection.
+- Panels stay normal always-on-top windows (no UI Access); the owner's notification popups step under them by the title "OmniTab switcher", so keep that title.
 - Publish: a self-contained single-file exe.
 - Private repo for now, maybe public later.
 

@@ -2,6 +2,12 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-04: The owner's notification popups go under the switcher by themselves; OmniTab stays a normal window
+- The owner's notification hook puts a new popup just below the switcher's panels while they show, finding them by their title "OmniTab switcher". OmniTab doesn't change: its panels stay normal always-on-top windows, and they keep that title.
+- Reason: what covered the switcher were the hook's popups shown while Alt was held (measured; docs/research/overlay.md). One SetWindowPos in the hook fixes that; nothing in OmniTab can, short of UI Access.
+- Decided by: the owner ("maybe it's better to change the notification tool instead"), after Claude measured the cause.
+- Rejected: UI Access for OmniTab (a higher z-order band, so above Windows' toast banners too). It needs a code-signing certificate this PC trusts and a copy in Program Files, for a case the hook fix already covers. Briefly written as To do 11 and dropped before it was committed, so number 11 is still free.
+
 ## 2026-12-03: The display modes are read from the settings file from To do 5 on
 - OmniTab reads `%APPDATA%\OmniTab\settings.json` at start, and again at the console command `reload`: `{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "onlyWindowsOnThisMonitor": false }`. A missing or broken file means the defaults: all monitors, all windows. To do 6 adds writing it and the tray menu. The GUI test's copy never reads it; the test gives it its mode.
 - Reason: the modes need a way to be chosen before the tray menu, and the file is what To do 6 builds on.
