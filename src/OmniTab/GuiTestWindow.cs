@@ -31,8 +31,33 @@ public static class GuiTestContract
     /// </summary>
     public const int ClickMessage = 0x8002;
 
+    /// <summary>
+    /// WM_APP + 3, posted to that window with settings as wParam (<see cref="ToMessage"/>):
+    /// the test copy uses them from the next Alt+Tab on. It never reads the settings file.
+    /// </summary>
+    public const int SettingsMessage = 0x8003;
+
     /// <summary>The ItemStatus of the selected tile's title; the others have none.</summary>
     public const string SelectedStatus = "selected";
+
+    /// <summary>The settings as <see cref="SettingsMessage"/>'s wParam: one bit for each.</summary>
+    public static nint ToMessage(Settings settings)
+    {
+        return (settings.Monitors == MonitorMode.Active ? 1 : 0)
+            | (settings.ActiveMonitor == ActiveMonitorMode.Foreground ? 2 : 0)
+            | (settings.OnlyWindowsOnThisMonitor ? 4 : 0);
+    }
+
+    /// <summary>The settings in <see cref="SettingsMessage"/>'s wParam.</summary>
+    public static Settings FromMessage(nint wParam)
+    {
+        return new Settings
+        {
+            Monitors = (wParam & 1) != 0 ? MonitorMode.Active : MonitorMode.All,
+            ActiveMonitor = (wParam & 2) != 0 ? ActiveMonitorMode.Foreground : ActiveMonitorMode.Cursor,
+            OnlyWindowsOnThisMonitor = (wParam & 4) != 0,
+        };
+    }
 
     /// <summary>The automation id of the title of the tile at this place in the list.</summary>
     public static string TileId(int index)
@@ -44,20 +69,23 @@ public static class GuiTestContract
 /// <summary>
 /// The test copy's hidden message-only window: the GUI test posts the switcher's commands
 /// and clicks to it instead of pressing keys and clicking, which would reach the window in
-/// front and move the user's mouse.
+/// front and move the user's mouse; and the settings, instead of the user's file.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
     private readonly Action<SwitchCommand> _onCommand;
     private readonly Action<int> _onClick;
+    private readonly Action<Settings> _onSettings;
     private readonly HwndSource _source;
 
     /// <param name="onCommand">Runs a posted command.</param>
     /// <param name="onClick">Clicks the tile at this place in the list.</param>
-    public GuiTestWindow(Action<SwitchCommand> onCommand, Action<int> onClick)
+    /// <param name="onSettings">Uses these settings.</param>
+    public GuiTestWindow(Action<SwitchCommand> onCommand, Action<int> onClick, Action<Settings> onSettings)
     {
         _onCommand = onCommand;
         _onClick = onClick;
+        _onSettings = onSettings;
         _source = new HwndSource(new HwndSourceParameters(GuiTestContract.WindowTitle)
         {
             ParentWindow = HWND_MESSAGE,
@@ -82,6 +110,11 @@ internal sealed class GuiTestWindow : IDisposable
         {
             handled = true;
             _onClick((int)wParam);
+        }
+        else if (msg == GuiTestContract.SettingsMessage)
+        {
+            handled = true;
+            _onSettings(GuiTestContract.FromMessage(wParam));
         }
 
         return 0;

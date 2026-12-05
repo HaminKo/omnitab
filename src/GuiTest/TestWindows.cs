@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using static GuiTest.NativeMethods;
 
 namespace GuiTest;
 
@@ -81,6 +83,75 @@ internal sealed class TestWindows : IDisposable
     public static string TitleOf(int number)
     {
         return $"OmniTab test window {number}";
+    }
+
+    /// <summary>
+    /// Moves window number n off-screen next to this monitor, so that Windows counts it as on
+    /// that monitor, the nearest; <paramref name="before"/> is its place before, for
+    /// <see cref="MoveTo"/>. False, and back in its place, when no side of the monitor has room
+    /// off-screen with that monitor the nearest; <paramref name="tried"/> then says what each
+    /// side gave.
+    /// </summary>
+    public bool MoveNextTo(int number, Screen screen, out Point before, out string tried)
+    {
+        List<string> sideResults = [];
+        Form form = _forms[number - 1];
+        Point place = form.Invoke(() => form.Location);
+        Size size = form.Invoke(() => form.Size);
+        before = place;
+
+        // In the middle of a side, as next to a corner another monitor can be nearer (one
+        // whose edge is a pixel further, measured). Room for twice its size: a window that
+        // takes the monitor's scale can grow.
+        const int gap = 100;
+        Size room = new(2 * size.Width, 2 * size.Height);
+        Rectangle bounds = screen.Bounds;
+        int left = bounds.Left + ((bounds.Width - room.Width) / 2);
+        int top = bounds.Top + ((bounds.Height - room.Height) / 2);
+        Point[] sides =
+        [
+            new(bounds.Right + gap, top),
+            new(left, bounds.Bottom + gap),
+            new(bounds.Left - gap - room.Width, top),
+            new(left, bounds.Top - gap - room.Height),
+        ];
+        foreach (Point side in sides)
+        {
+            if (Screen.AllScreens.Any(other => other.Bounds.IntersectsWith(new Rectangle(side, room))))
+            {
+                sideResults.Add($"{side.X},{side.Y}: on a monitor");
+                continue;
+            }
+
+            MoveTo(number, side);
+            if (!GetWindowRect(_handles[number - 1], out RECT moved))
+            {
+                sideResults.Add($"{side.X},{side.Y}: its place couldn't be read");
+                continue;
+            }
+
+            Rectangle now = Rectangle.FromLTRB(moved.Left, moved.Top, moved.Right, moved.Bottom);
+            Screen nearest = Screen.FromHandle(_handles[number - 1]);
+            if (!Screen.AllScreens.Any(other => other.Bounds.IntersectsWith(now)) && nearest.DeviceName == screen.DeviceName)
+            {
+                tried = "";
+                return true;
+            }
+
+            sideResults.Add($"{side.X},{side.Y}: went to {now.Left},{now.Top} to {now.Right},{now.Bottom}, nearest {nearest.DeviceName}");
+        }
+
+        MoveTo(number, place);
+        tried = $"{screen.DeviceName} {screen.Bounds}; monitors: {string.Join(", ", Screen.AllScreens.Select(other => $"{other.DeviceName} {other.Bounds}"))}; "
+            + string.Join("; ", sideResults);
+        return false;
+    }
+
+    /// <summary>Moves window number n so its top-left corner is here.</summary>
+    public void MoveTo(int number, Point place)
+    {
+        Form form = _forms[number - 1];
+        form.Invoke(() => form.Location = place);
     }
 
     public void Dispose()

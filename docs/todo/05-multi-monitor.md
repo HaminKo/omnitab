@@ -32,7 +32,12 @@ Answered 2026-12-03 (the owner took every suggestion; docs/decisions.md, "How th
   - Windows gives a hidden window its new monitor's DPI at once, WPF only at Show(): each panel is laid out at its monitor's scale and stretched until WPF catches up (docs/research/overlay.md). No limit on panels: the time to open stays inside the 100 ms delay.
   - GUI test: a centred panel per monitor with the same tiles and selection; the `scale` screenshot.
   - For step B: Overlays decides nothing yet; which monitors get a panel goes into Core, and Overlays shows only those.
-- [ ] Step B: the settings file and "active monitor only" (cursor / foreground). Core: settings reading and which monitors get a panel, unit-tested; `reload`. The GUI test gives its copy the mode by a message and checks the one panel's monitor. (~250 lines)
+- [x] Step B (done 2026-12-05): the settings file and "active monitor only" (cursor / foreground).
+  - Built: Settings (Core; System.Text.Json, keys and values in any case, comments; a misspelt key or bad value makes the file broken: the defaults, the reason printed), PanelMonitors.Choose (Core: unknown monitors fall back to the mouse's, then the primary), SettingsFile, `reload` (used from the next Alt+Tab on). Overlays prepares only the chosen panels (`_used`); Rows, Select and Reveal use only those.
+  - The window in front's monitor: MonitorFromWindow (nearest) of that window itself, only when it has a tile.
+  - `onlyWindowsOnThisMonitor` is read but only prints "comes in step C".
+  - User docs: docs/guide.md (the file format and `reload`); the README links to it.
+  - GUI test: SettingsMessage (one bit per setting); one panel on the right monitor for cursor and foreground. TestWindows.MoveNextTo puts a test window off-screen in the middle of a monitor's side (next to a corner another monitor can be nearer; docs/research/gui-testing.md): step C can reuse it.
 - [ ] Step C: the window filter. WindowInfo gets its monitor; Core: a list and selection per monitor, unit-tested for every mode and filter, empty monitors included; the cursor's monitor checked every 50 ms while open; the "No windows on this monitor" panel. GUI test: test windows off-screen next to different monitors. (~300 lines)
 - [ ] Step D: monitors plugged in and out. A display change closes an open switcher; the GUI test sends a fake one. Also: a monitor that fails to read at an Alt+Tab makes the panels again twice (without it, then with it); fine to leave if no case is seen. (~80 lines)
 

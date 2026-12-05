@@ -80,6 +80,15 @@ internal sealed class TestedApp : IDisposable
     }
 
     /// <summary>
+    /// Posts settings to the test copy's command window, used from the next Alt+Tab on. The
+    /// copy never reads the user's settings file.
+    /// </summary>
+    public void Send(Settings settings)
+    {
+        Post(GuiTestContract.SettingsMessage, GuiTestContract.ToMessage(settings), $"the settings \"{settings.Describe()}\"");
+    }
+
+    /// <summary>
     /// Posts a click on the tile at this place in the list to the test copy's command window.
     /// A real click would move the user's mouse, and posted mouse messages reach the switcher
     /// only now and then (docs/research/gui-testing.md).
@@ -140,9 +149,20 @@ internal sealed class TestedApp : IDisposable
     /// </summary>
     public nint SwitcherOn(Screen? screen)
     {
-        return screen == null ? 0 : Switchers().FirstOrDefault(panel =>
-            GetWindowRect(panel, out RECT rect)
-            && screen.Bounds.Contains((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2));
+        return screen == null ? 0 : Switchers().FirstOrDefault(panel => ScreenOf(panel)?.DeviceName == screen.DeviceName);
+    }
+
+    /// <summary>The monitor a switcher's window is on: the one its middle is on; null for none.</summary>
+    public static Screen? ScreenOf(nint panel)
+    {
+        if (!GetWindowRect(panel, out RECT rect))
+        {
+            return null;
+        }
+
+        int x = (rect.Left + rect.Right) / 2;
+        int y = (rect.Top + rect.Bottom) / 2;
+        return Screen.AllScreens.FirstOrDefault(screen => screen.Bounds.Contains(x, y));
     }
 
     /// <summary>The switcher's window on the monitor the mouse is on; 0 when there's none.</summary>
@@ -157,10 +177,20 @@ internal sealed class TestedApp : IDisposable
         return ShownSwitchers().Count > 0;
     }
 
-    /// <summary>The primary monitor's panel's tiles (<see cref="Tiles(nint)"/>).</summary>
+    /// <summary>
+    /// A shown panel's tiles (<see cref="Tiles(nint)"/>): the primary monitor's, else the
+    /// first shown; none while the switcher is hidden.
+    /// </summary>
     public List<TileView> Tiles()
     {
-        return Tiles(Switcher());
+        return Tiles(ShownPanel());
+    }
+
+    /// <summary>A shown panel: the primary monitor's, else the first shown; 0 while the switcher is hidden.</summary>
+    public nint ShownPanel()
+    {
+        nint primary = Switcher();
+        return primary != 0 && IsWindowVisible(primary) ? primary : ShownSwitchers().FirstOrDefault();
     }
 
     /// <summary>
@@ -206,9 +236,11 @@ internal sealed class TestedApp : IDisposable
         }
 
         string panels = $"{shown} panels shown on {Screen.AllScreens.Length} monitors";
-        List<TileView> tiles = Tiles();
-        return tiles.Count == 0 ? $"{panels}; the primary monitor's shows no tiles"
-            : $"{panels}; the primary monitor's tiles: "
+        nint panel = ShownPanel();
+        string where = ScreenOf(panel) is Screen screen ? Program.Where(screen) : "no monitor";
+        List<TileView> tiles = Tiles(panel);
+        return tiles.Count == 0 ? $"{panels}; the one on {where} shows no tiles"
+            : $"{panels}; the tiles of the one on {where}: "
                 + string.Join(", ", tiles.Select(tile => $"{tile.Index + 1} \"{tile.Title}\"{(tile.IsSelected ? " (selected)" : "")}"));
     }
 

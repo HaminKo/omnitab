@@ -1,7 +1,7 @@
 ## Where we are
-- Now: To do 5, step B (settings file, active monitor only)
+- Now: To do 5, step C (the window filter)
 - Next: To do 6, 7, 8, 10, 9
-- Updated: 2026-12-04
+- Updated: 2026-12-05
 
 ## To do
 Next number: 11. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.

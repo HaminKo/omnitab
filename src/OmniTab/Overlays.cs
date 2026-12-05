@@ -7,14 +7,18 @@ using OmniTab.Core;
 namespace OmniTab;
 
 /// <summary>
-/// The switcher's panels, one per monitor, all showing the same list and selection. Made at
-/// start, and made again at an Alt+Tab when the monitors changed: one plugged in or out,
-/// another scale or work area, another primary.
+/// The switcher's panels, one per monitor, all showing the same list and selection; in
+/// active-monitor mode only the active monitor's shows. Made at start, and made again at an
+/// Alt+Tab when the monitors changed: one plugged in or out, another scale or work area,
+/// another primary.
 /// </summary>
 internal sealed class Overlays
 {
     private readonly bool _ignoresMouse;
     private List<Overlay> _overlays = [];
+
+    // The panels this switch uses, chosen at Prepare.
+    private List<Overlay> _used = [];
     private IReadOnlyList<MonitorInfo> _monitors = [];
     private IReadOnlyList<WindowInfo> _windows = [];
 
@@ -28,30 +32,33 @@ internal sealed class Overlays
     /// <summary>A tile was clicked on any panel: its place in the list.</summary>
     public event Action<int>? TileClicked;
 
-    /// <summary>How many panels there are: one per monitor.</summary>
-    public int Count => _overlays.Count;
+    /// <summary>How many panels this switch uses: one per monitor, or the active monitor's.</summary>
+    public int Count => _used.Count;
 
     /// <summary>
-    /// The rows Up and Down follow: those of the panel on the mouse's monitor, else of the
-    /// first panel with tiles; null when no panel has any.
+    /// The rows Up and Down follow: those of this switch's panel on the mouse's monitor, else
+    /// of its first panel with tiles; null when no panel has any.
     /// </summary>
     public TileLayout? Rows
     {
         get
         {
             nint underCursor = MonitorReader.UnderCursor();
-            return _overlays.FirstOrDefault(overlay => overlay.Monitor.Handle == underCursor && overlay.Layout != null)?.Layout
-                ?? _overlays.FirstOrDefault(overlay => overlay.Layout != null)?.Layout;
+            return _used.FirstOrDefault(overlay => overlay.Monitor.Handle == underCursor && overlay.Layout != null)?.Layout
+                ?? _used.FirstOrDefault(overlay => overlay.Layout != null)?.Layout;
         }
     }
 
     /// <summary>
-    /// Lays out every monitor's panel, still hidden, after making the panels again if the
-    /// monitors changed. False when no panel has anything to show.
+    /// Lays out the panels the settings choose (<see cref="PanelMonitors"/>), still hidden,
+    /// after making the panels again if the monitors changed. False when no panel has
+    /// anything to show.
     /// </summary>
     /// <param name="windows">The windows, in the switcher's order.</param>
     /// <param name="selected">The selected window's place in the list.</param>
-    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected)
+    /// <param name="settings">The display mode.</param>
+    /// <param name="frontMonitor">The monitor of the window in front when it has a tile; else 0.</param>
+    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, Settings settings, nint frontMonitor)
     {
         IReadOnlyList<MonitorInfo> monitors = MonitorReader.ReadAll();
         if (!monitors.SequenceEqual(_monitors))
@@ -59,9 +66,11 @@ internal sealed class Overlays
             MakeFor(monitors);
         }
 
+        IReadOnlyList<MonitorInfo> chosen = PanelMonitors.Choose(_monitors, settings, MonitorReader.UnderCursor(), frontMonitor);
+        _used = _overlays.Where(overlay => chosen.Contains(overlay.Monitor)).ToList();
         _windows = windows;
         bool any = false;
-        foreach (Overlay overlay in _overlays)
+        foreach (Overlay overlay in _used)
         {
             any |= overlay.Prepare(windows, selected);
         }
@@ -75,7 +84,7 @@ internal sealed class Overlays
     /// </summary>
     public void Reveal()
     {
-        List<Overlay> prepared = _overlays.Where(overlay => overlay.Layout != null).ToList();
+        List<Overlay> prepared = _used.Where(overlay => overlay.Layout != null).ToList();
         if (prepared.Count == 0)
         {
             return;
@@ -101,10 +110,10 @@ internal sealed class Overlays
         }
     }
 
-    /// <summary>Moves the selection border to the tile at this place in the list, on every panel.</summary>
+    /// <summary>Moves the selection border to the tile at this place in the list, on this switch's panels.</summary>
     public void Select(int index)
     {
-        foreach (Overlay overlay in _overlays)
+        foreach (Overlay overlay in _used)
         {
             overlay.Select(index);
         }
@@ -134,6 +143,7 @@ internal sealed class Overlays
     {
         List<Overlay> old = _overlays;
         _overlays = monitors.Select(Make).ToList();
+        _used = [];
         _monitors = monitors;
         foreach (Overlay overlay in old)
         {

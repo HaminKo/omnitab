@@ -60,6 +60,7 @@ internal static class Program
             OpenBackward(app);
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
+            ActiveMonitorOnly(app, windows);
             Console.WriteLine($"Passed: {Passed} checks in {watch.Elapsed.TotalSeconds:0.0} s.");
             return 0;
         }
@@ -121,6 +122,21 @@ internal static class Program
     {
         const int number = 2;
         nint front = GetForegroundWindow();
+        BringToFront(app, windows, number);
+
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        List<TileView> tiles = WaitForTiles(app);
+        Check(tiles[0].Title == TestWindows.TitleOf(number), $"its first tile is test window {number}, the window in front", app.State());
+        CheckSelected(app, 1, "it starts on the second tile");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+        GiveFrontBack(app, front);
+    }
+
+    // Alt+Tab, Tab to test window n's tile and release Alt: that window comes to the front.
+    private static void BringToFront(TestedApp app, TestWindows windows, int number)
+    {
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows the switcher again", app.IsSwitcherShown, app.State);
         List<TileView> tiles = WaitForTiles(app);
@@ -136,15 +152,6 @@ internal static class Program
         app.Send(SwitchCommand.Switch);
         WaitUntil("releasing Alt hides the switcher", () => !app.IsSwitcherShown(), app.State);
         WaitForFront(app, windows.Handles[number - 1], $"and brings test window {number} to the front");
-
-        app.Send(SwitchCommand.OpenForward);
-        WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
-        tiles = WaitForTiles(app);
-        Check(tiles[0].Title == TestWindows.TitleOf(number), $"its first tile is test window {number}, the window in front", app.State());
-        CheckSelected(app, 1, "it starts on the second tile");
-        app.Send(SwitchCommand.Cancel);
-        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
-        GiveFrontBack(app, front);
     }
 
     // A click on a tile switches to its window and restores it from minimized.
@@ -164,6 +171,66 @@ internal static class Program
         WaitForFront(app, window, $"and brings test window {number} to the front");
         WaitUntil("and restores it from minimized", () => !IsIconic(window), () => "it's still minimized");
         GiveFrontBack(app, front);
+    }
+
+    // Active monitor only: one panel, on the mouse's monitor or on the monitor of the window in
+    // front. The test window in front is moved off-screen next to another monitor than the
+    // mouse's, so the two aren't confused. A check fails when the user moves the mouse to
+    // another monitor between the Alt+Tab and the check: run it again.
+    private static void ActiveMonitorOnly(TestedApp app, TestWindows windows)
+    {
+        app.Send(new Settings { Monitors = MonitorMode.Active });
+        OpenOnOneMonitor(app, MouseScreen, "with the active monitor the mouse's, Alt+Tab shows one panel, on the mouse's monitor");
+
+        Settings foreground = new() { Monitors = MonitorMode.Active, ActiveMonitor = ActiveMonitorMode.Foreground };
+        app.Send(foreground);
+        OpenOnOneMonitor(app, MouseScreen, "with it the window in front's, and that (the user's) without a tile: one panel, on the mouse's monitor");
+
+        const int number = 1;
+        Screen mouse = MouseScreen();
+        Screen target = Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName != mouse.DeviceName) ?? mouse;
+        Check(
+            windows.MoveNextTo(number, target, out Point before, out string tried),
+            $"test window {number} moves off-screen next to {Where(target)}",
+            $"no side of that monitor has room off-screen: {tried}");
+        nint front = GetForegroundWindow();
+        BringToFront(app, windows, number);
+        OpenOnOneMonitor(app, () => target, $"with test window {number} in front: one panel, on {Where(target)}");
+        if (target.DeviceName == mouse.DeviceName)
+        {
+            Console.WriteLine("note  one monitor: this check can't tell the window in front's monitor from the mouse's");
+        }
+
+        GiveFrontBack(app, front);
+        windows.MoveTo(number, before);
+        app.Send(new Settings());
+    }
+
+    // Alt+Tab shows exactly one panel, on this monitor, with a tile per test window; Esc hides it.
+    private static void OpenOnOneMonitor(TestedApp app, Func<Screen> expected, string what)
+    {
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil(
+            what,
+            () => app.ShownSwitchers() is [nint panel] && TestedApp.ScreenOf(panel)?.DeviceName == expected().DeviceName,
+            () => $"expected one on {Where(expected())}; {app.State()}");
+        WaitForTiles(app);
+
+        // Again: the panels of every monitor show one after another.
+        Check(app.ShownSwitchers().Count == 1, "and no other panel", app.State());
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+    }
+
+    private static Screen MouseScreen()
+    {
+        return Screen.FromPoint(Cursor.Position);
+    }
+
+    // A monitor in words.
+    internal static string Where(Screen screen)
+    {
+        return screen.Primary ? "the primary monitor" : $"the monitor at {screen.Bounds.X},{screen.Bounds.Y}";
     }
 
     // The place of test window n's tile.
@@ -220,7 +287,7 @@ internal static class Program
         List<string> titles = tiles.Select(tile => tile.Title).ToList();
         foreach (Screen screen in screens)
         {
-            string where = screen.Primary ? "the primary monitor" : $"the monitor at {screen.Bounds.X},{screen.Bounds.Y}";
+            string where = Where(screen);
             nint panel = app.SwitcherOn(screen);
             Check(panel != 0 && IsWindowVisible(panel), $"a panel shows on {where}", app.State());
             List<TileView> own = app.Tiles(panel);

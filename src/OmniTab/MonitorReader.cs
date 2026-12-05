@@ -30,6 +30,15 @@ internal static class MonitorReader
         return GetCursorPos(out POINT point) ? MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) : 0;
     }
 
+    /// <summary>
+    /// The monitor a window is on, or the nearest one: of several, the one with most of it;
+    /// for a minimized window, where it was before. 0 if Windows can't say.
+    /// </summary>
+    public static nint OfWindow(nint hwnd)
+    {
+        return hwnd == 0 ? 0 : MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    }
+
     private static MonitorInfo? Read(nint monitor)
     {
         MONITORINFO info = new() { cbSize = Marshal.SizeOf<MONITORINFO>() };

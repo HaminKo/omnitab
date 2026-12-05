@@ -19,10 +19,12 @@ public partial class App : Application
 
     // Until To do 6, which removes the console.
     private const string TestCommandsHelp =
-        "Test commands (type, then Enter): unhook = remove the keyboard hook the way Windows would;\n"
+        "Commands (type, then Enter): reload = read the settings file again, used from the next Alt+Tab on.\n"
+        + "Test commands: unhook = remove the keyboard hook the way Windows would;\n"
         + "stall = make the hook miss Windows' 1-second limit at the next 12 key presses and releases (1.2 s each).";
 
     private readonly MruOrder _mru = new();
+    private Settings _settings = new();
     private Mutex? _instanceLock;
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
@@ -92,10 +94,13 @@ public partial class App : Application
             // and the mouse the user's.
             _guiTestWindow = new GuiTestWindow(
                 command => dispatcher.InvokeAsync(() => OnCommand(command)),
-                tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)));
-            Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
+                tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)),
+                settings => dispatcher.InvokeAsync(() => UseSettings(settings, "Settings from the test")));
+            Console.WriteLine($"OmniTab's GUI test copy: commands and settings from the test, tiles only for process {testProcess}.");
             return;
         }
+
+        UseSettings(SettingsFile.Read(), "Settings");
 
         _keyboardHook = new KeyboardHook(
             command => dispatcher.InvokeAsync(() => OnCommand(command)),
@@ -104,7 +109,7 @@ public partial class App : Application
         // Until To do 6 makes OmniTab a program without a console.
         new Thread(ReadTestCommands) { IsBackground = true, Name = "Console test commands" }.Start();
 
-        Console.WriteLine("OmniTab: Alt+Tab shows the switcher on every monitor and prints the window list.");
+        Console.WriteLine("OmniTab: Alt+Tab shows the switcher and prints the window list.");
         Console.WriteLine("Tab, Shift+Tab and the arrows move the selection (Up and Down by row), Esc cancels,");
         Console.WriteLine("and releasing Alt or clicking a tile switches to that window. Ctrl+C ends OmniTab.");
         Console.WriteLine(TestCommandsHelp);
@@ -163,6 +168,9 @@ public partial class App : Application
         {
             switch (line.Trim().ToLowerInvariant())
             {
+                case "reload":
+                    Dispatcher.InvokeAsync(() => UseSettings(SettingsFile.Read(), "Settings from the next Alt+Tab on"));
+                    break;
                 case "unhook":
                     _keyboardHook?.RemoveForTest();
                     Console.WriteLine("Hook removed. Alt+Tab is Windows' own until OmniTab notices.");
@@ -177,6 +185,17 @@ public partial class App : Application
                     Console.WriteLine(TestCommandsHelp);
                     break;
             }
+        }
+    }
+
+    // Used from the next Alt+Tab on; an open switcher stays as it is.
+    private void UseSettings(Settings settings, string what)
+    {
+        _settings = settings;
+        Console.WriteLine($"{what}: {settings.Describe()}.");
+        if (settings.OnlyWindowsOnThisMonitor)
+        {
+            Console.WriteLine("    The window filter comes in To do 5 step C; until then every panel lists all windows.");
         }
     }
 
@@ -320,7 +339,10 @@ public partial class App : Application
         _list = _mru.Arrange(windows);
         bool frontIsFirst = _list.Count > 0 && new WindowFilter(windows).TileOf(front) == _list[0].Handle;
         _selection = new Selection(_list.Count, frontIsFirst, backward);
-        if (_overlays != null && _overlays.Prepare(_list, _selection.Index))
+
+        // The window in front itself (a dialog rather than its main window), if it has a tile.
+        nint frontMonitor = frontIsFirst ? MonitorReader.OfWindow(front) : 0;
+        if (_overlays != null && _overlays.Prepare(_list, _selection.Index, _settings, frontMonitor))
         {
             _revealTimer?.Start();
         }

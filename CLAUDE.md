@@ -19,7 +19,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Checks, run from the project folder (times measured 2026-12-01, skeleton only):
   - Fast, after edits: `dotnet build` (1.5 s; warnings are errors, except NuGet's security warnings).
   - Once per step, each its own call: `dotnet test` (2 s); `dotnet format --verify-no-changes` (5.5 s).
-  - Once per step, its own call: the GUI test, `dotnet run --project src/GuiTest` (~5 s with its build; exit 0). It runs beside the owner's OmniTab, but no build can while that one runs from src/OmniTab/bin, even without a code change (it locks the folder; docs/research/gui-testing.md): ask the owner to close it, or run an already built test with `--no-build`. Its panels show ~3 s in the middle of every monitor (a real click there picks nothing), and two of its own windows take the front for a moment each before the test gives it back. A check about the front can fail when another window takes or drops the front during the run (the owner working), and an Up/Down check when the mouse moves to another monitor: run it again. A UI change gets a step in it (src/GuiTest/Program.cs), in the same build step.
+  - Once per step, its own call: the GUI test, `dotnet run --project src/GuiTest` (~7 s with its build; exit 0). It runs beside the owner's OmniTab, but no build can while that one runs from src/OmniTab/bin, even without a code change (it locks the folder; docs/research/gui-testing.md): ask the owner to close it, or run an already built test with `--no-build`. Its panels show ~3 s in the middle of every monitor (a real click there picks nothing), and two of its own windows take the front for a moment each before the test gives it back. A check about the front can fail when another window takes or drops the front during the run (the owner working), and an Up/Down check when the mouse moves to another monitor: run it again. A UI change gets a step in it (src/GuiTest/Program.cs), in the same build step.
   - Screenshots, when a step changes the look: `dotnet run --project src/GuiTest -- screenshots` (all three, ~3 s; not at the same time as the GUI test), or one by name: `scale` (the panel on a monitor at another scale than the primary's, skipped without one), `switcher` or `minimized` (the primary's). Saved to `$env:TEMP\omnitab-gui` as PNGs, up to 1640 x 1220 px, about 2,700 tokens each (estimate). A backdrop covers the primary monitor meanwhile, and for `scale` that monitor too. Read only the ones the change affects.
 - Run: `dotnet run --project src/OmniTab`.
 - Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
@@ -58,6 +58,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 
 ## Project docs
 - README.md: the GitHub page.
+- docs/guide.md: for users: the settings file (until To do 6's tray menu).
 - docs/spec.md: the owner's full spec with agreed changes.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
