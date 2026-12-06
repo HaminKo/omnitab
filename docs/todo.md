@@ -4,7 +4,7 @@
 - Updated: 2026-12-06
 
 ## To do
-Next number: 12. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 13. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 - To do 6: Settings, tray menu, Start with Windows, Pause (medium; user 2026-12-01): docs/todo/06-settings-tray.md
@@ -17,6 +17,7 @@ Next number: 12. Numbers are permanent: never renumber or reuse one; to move a t
 
 ### Someday
 - To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md
+- To do 12: A settings window (medium; user 2026-12-06): docs/todo/12-settings-window.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files
