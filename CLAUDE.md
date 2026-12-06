@@ -50,7 +50,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - The GUI test drives OmniTab with posted messages, never real keystrokes or clicks; a click is a message to the test copy, whose panel ignores the mouse. The real Alt+Tab is on the user's test checklist.
 - The GUI test's copy (`--gui-test PID`) lists only the test's own windows.
 - Screenshots: the test's windows on the primary monitor behind a backdrop of the test's; a picture only of a panel over a backdrop.
-- Display modes are in %APPDATA%\OmniTab\settings.json, read at start. The GUI test's copy has the menu without a tray icon, and never reads or writes the owner's settings file or Run key.
+- Display modes: chosen in the tray menu, saved at each click in %APPDATA%\OmniTab\settings.json (a broken file kept as settings.broken.json), read at start. The GUI test's copy has the menu without a tray icon, and never reads or writes the owner's settings file or Run key.
 - Window filter on: the selection follows the mouse's monitor, and each monitor keeps its own selection.
 - Panels stay normal always-on-top windows (no UI Access); the owner's notification popups step under them by the title "OmniTab switcher", so keep that title.
 - Publish: a self-contained single-file exe.
@@ -58,7 +58,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 
 ## Project docs
 - README.md: the GitHub page.
-- docs/guide.md: for users: the settings file (until To do 6's tray menu).
+- docs/guide.md: for users: the settings in the tray menu and the settings file, the log.
 - docs/spec.md: the owner's full spec with agreed changes.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).

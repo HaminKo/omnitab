@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 6, step B (the settings in the tray menu)
+- Now: To do 6, step C (Start with Windows and Pause)
 - Next: To do 7, 8, 10, 9
 - Updated: 2026-12-06
 

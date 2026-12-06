@@ -114,8 +114,16 @@ public partial class App : Application
         _followTimer.Tick += (_, _) => FollowMouse();
         _reopenTimer = new DispatcherTimer { Interval = ReopenDelay };
         _reopenTimer.Tick += (_, _) => Reopen();
-        // After the click is done: shutting down disposes the menu.
-        TrayMenu menu = new(exit: () => Dispatcher.InvokeAsync(() => Shutdown()));
+
+        // Each copy its own file: the test copy never reads or writes the user's.
+        SettingsFile settingsFile = new(testProcess == 0 ? SettingsFile.UserPath : GuiTestContract.SettingsPath);
+        UseSettings(settingsFile.Read(out string report), report);
+
+        // Exit after the click is done: shutting down disposes the menu.
+        TrayMenu menu = new(
+            () => _settings,
+            settings => ChangeSettings(settingsFile, settings),
+            exit: () => Dispatcher.InvokeAsync(() => Shutdown()));
         _menu = menu;
 
         // The hook's thread only posts; the commands run here, one after another.
@@ -138,13 +146,11 @@ public partial class App : Application
             _guiTestWindow = new GuiTestWindow(
                 command => dispatcher.InvokeAsync(() => OnCommand(command)),
                 tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)),
-                settings => dispatcher.InvokeAsync(() => UseSettings(settings, "Settings from the test")),
+                settings => dispatcher.InvokeAsync(() => UseSettings(settings, "From the test, not saved.")),
                 item => dispatcher.InvokeAsync(() => menu.Click(item)));
-            Console.WriteLine($"OmniTab's GUI test copy: commands and settings from the test, tiles only for process {testProcess}.");
+            Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
             return;
         }
-
-        UseSettings(SettingsFile.Read(), "Settings");
 
         _keyboardHook = new KeyboardHook(
             command => dispatcher.InvokeAsync(() => OnCommand(command)),
@@ -210,11 +216,19 @@ public partial class App : Application
         }
     }
 
-    // Used from the next Alt+Tab on; an open switcher stays as it is.
-    private void UseSettings(Settings settings, string what)
+    // Used from the next Alt+Tab on; an open switcher stays as it is. Where they come from
+    // goes in the log with them.
+    private void UseSettings(Settings settings, string from)
     {
         _settings = settings;
-        Console.WriteLine($"{what}: {settings.Describe()}.");
+        Console.WriteLine($"Settings: {settings.Describe()}. {from}");
+    }
+
+    // A click in the menu: used, and saved for the next start.
+    private void ChangeSettings(SettingsFile file, Settings settings)
+    {
+        file.Save(settings, out string report);
+        UseSettings(settings, $"From the menu. {report}");
     }
 
     private static void OnReinstalled(bool installed)

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows.Interop;
 using OmniTab.Core;
 using static OmniTab.NativeMethods;
@@ -33,7 +34,8 @@ public static class GuiTestContract
 
     /// <summary>
     /// WM_APP + 3, posted to that window with settings as wParam (<see cref="ToMessage"/>):
-    /// the test copy uses them from the next Alt+Tab on. It never reads the settings file.
+    /// the test copy uses them from the next Alt+Tab on, without saving them in its
+    /// <see cref="SettingsPath"/>.
     /// </summary>
     public const int SettingsMessage = 0x8003;
 
@@ -57,6 +59,13 @@ public static class GuiTestContract
 
     /// <summary>The ItemStatus of the selected tile's title; the others have none.</summary>
     public const string SelectedStatus = "selected";
+
+    /// <summary>
+    /// The test copy's settings file, <c>%TEMP%\omnitab-gui\settings.json</c>, read at its start
+    /// and saved by its menu, as the user's copy does with the user's file, which the test copy
+    /// never reads or writes.
+    /// </summary>
+    public static string SettingsPath { get; } = Path.Combine(Path.GetTempPath(), "omnitab-gui", "settings.json");
 
     /// <summary>The settings as <see cref="SettingsMessage"/>'s wParam: one bit for each.</summary>
     public static nint ToMessage(Settings settings)
@@ -87,8 +96,8 @@ public static class GuiTestContract
 /// <summary>
 /// The test copy's hidden message-only window: the GUI test posts the switcher's commands
 /// and clicks to it instead of pressing keys and clicking, which would reach the window in
-/// front and move the user's mouse; the settings, instead of the user's file; and the
-/// clicks on the menu, which has no tray icon there.
+/// front and move the user's mouse; settings for a check; and the clicks on the menu, which
+/// has no tray icon there.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {

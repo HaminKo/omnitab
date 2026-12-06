@@ -88,5 +88,10 @@ The GUI test (src/GuiTest, To do 4) starts OmniTab's test copy and drives its sw
 - The test copy has the tray menu without the icon; `WM_APP + 4` with a `TrayMenuItem` as wParam clicks an item (`PerformClick` on the menu that isn't shown). The menu's Exit ends the test copy with exit code 0 (the last step of the test, 1 run). The whole test: 141 checks in 17.5 s on 4 monitors.
 - `dotnet run --project src/OmniTab` still waits for the WinExe and ends when it ends (checked once).
 
+## 2026-12-06: settings from the menu and a restart (measured, To do 6 step B)
+- The test copy reads and saves its own settings file, `%TEMP%\omnitab-gui\settings.json` (`GuiTestContract.SettingsPath`); the test deletes it before it starts its copy, so each run starts with the defaults. `SettingsMessage` still sets settings for a check, without saving them.
+- Checks: the menu's "The active monitor only" is in the file and gives one panel; after the menu's Exit the test starts a second copy, which still shows one panel; its "Every monitor" saves the defaults again. The restart: `TestedApp` is disposed and made again (`Main` holds it in a variable, disposed in `finally`).
+- The whole test: 156 checks in 11.8 s, and 154 in 13.2 s after the review's fixes, on 4 monitors (2 runs; the number of checks varied before too, not looked into).
+
 ## 2026-12-03: the GUI test while the owner works (measured, To do 4 step C)
 - 3 of 7 GUI test runs (not counting the one beside the screenshots) failed at a check about the front, each time while another program took or dropped it: "the window in front before the switch has the front again" with a short-lived Python window in front; "Esc leaves the window in front as it was" with test window 5 in front (inferred: a window in front closed, and Windows gave the front to the topmost normal window, the test's newest); "brings test window 2 to the front" with the owner's VS Code in front. The other 4 passed (52 checks, 3.2 to 3.7 s). This step didn't change the GUI test's own windows or checks, so these come from the activity, not the code; run it again.

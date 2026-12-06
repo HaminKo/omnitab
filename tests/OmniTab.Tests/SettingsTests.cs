@@ -75,6 +75,33 @@ public sealed class SettingsTests
     }
 
     [TestMethod]
+    [DataRow(MonitorMode.All, ActiveMonitorMode.Cursor, false)]
+    [DataRow(MonitorMode.All, ActiveMonitorMode.Cursor, true)]
+    [DataRow(MonitorMode.All, ActiveMonitorMode.Foreground, false)]
+    [DataRow(MonitorMode.All, ActiveMonitorMode.Foreground, true)]
+    [DataRow(MonitorMode.Active, ActiveMonitorMode.Cursor, false)]
+    [DataRow(MonitorMode.Active, ActiveMonitorMode.Cursor, true)]
+    [DataRow(MonitorMode.Active, ActiveMonitorMode.Foreground, false)]
+    [DataRow(MonitorMode.Active, ActiveMonitorMode.Foreground, true)]
+    public void WrittenSettingsReadBackTheSame(MonitorMode monitors, ActiveMonitorMode activeMonitor, bool onlyWindowsOnThisMonitor)
+    {
+        Settings settings = new() { Monitors = monitors, ActiveMonitor = activeMonitor, OnlyWindowsOnThisMonitor = onlyWindowsOnThisMonitor };
+
+        Assert.AreEqual(settings, Settings.Parse(settings.ToJson(), out string? problem));
+        Assert.IsNull(problem);
+    }
+
+    [TestMethod]
+    public void WritesEveryKeyAsTheGuideNamesIt()
+    {
+        string json = new Settings { Monitors = MonitorMode.Active, ActiveMonitor = ActiveMonitorMode.Foreground }.ToJson();
+
+        Assert.Contains("\"monitors\": \"active\"", json);
+        Assert.Contains("\"activeMonitor\": \"foreground\"", json);
+        Assert.Contains("\"onlyWindowsOnThisMonitor\": false", json);
+    }
+
+    [TestMethod]
     public void AMisspeltKeyIsNamed()
     {
         Settings.Parse("""{ "activeMonitors": "foreground" }""", out string? problem);

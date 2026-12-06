@@ -26,14 +26,17 @@ public enum ActiveMonitorMode
 /// <summary>
 /// OmniTab's settings, as in <c>%APPDATA%\OmniTab\settings.json</c>:
 /// <c>{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "onlyWindowsOnThisMonitor": false }</c>.
-/// A key left out keeps its default; a new <see cref="Settings"/> holds the defaults.
+/// A key left out keeps its default; a new <see cref="Settings"/> holds the defaults. Read and
+/// saved by <see cref="SettingsFile"/>.
 /// </summary>
 public sealed record Settings
 {
     // Kind to a file edited by hand: keys and values in any case, comments and trailing
     // commas. A misspelt key makes the file broken, so it doesn't quietly do nothing.
+    // Written with every key, one a line.
     private static readonly JsonSerializerOptions Options = new()
     {
+        WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
@@ -73,7 +76,13 @@ public sealed record Settings
         return new Settings();
     }
 
-    /// <summary>The settings in words, for the console.</summary>
+    /// <summary>The settings as the file holds them, every key written.</summary>
+    public string ToJson()
+    {
+        return JsonSerializer.Serialize(this, Options);
+    }
+
+    /// <summary>The settings in words, for the log.</summary>
     public string Describe()
     {
         string monitors = Monitors == MonitorMode.All ? "a panel on every monitor"

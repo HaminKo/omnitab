@@ -65,6 +65,38 @@ internal sealed class TestedApp : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Deletes the test copy's settings file in %TEMP%\omnitab-gui, never the user's. Not while
+    /// a test copy runs.
+    /// </summary>
+    public static void DeleteSettingsFile()
+    {
+        if (File.Exists(GuiTestContract.SettingsPath))
+        {
+            File.Delete(GuiTestContract.SettingsPath);
+        }
+    }
+
+    /// <summary>
+    /// The settings in the test copy's settings file; null while there's no file, it can't be
+    /// read (being saved) or it holds no settings.
+    /// </summary>
+    public static Settings? SavedSettings()
+    {
+        try
+        {
+            // Sharing delete: while it's open, the copy's save can still move its new file over it.
+            using FileStream file = new(GuiTestContract.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using StreamReader reader = new(file);
+            Settings settings = Settings.Parse(reader.ReadToEnd(), out string? problem);
+            return problem == null ? settings : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public uint ProcessId => (uint)_process.Id;
 
     /// <summary>The test copy's last console lines, for a failed check's message.</summary>
@@ -80,8 +112,8 @@ internal sealed class TestedApp : IDisposable
     }
 
     /// <summary>
-    /// Posts settings to the test copy's command window, used from the next Alt+Tab on. The
-    /// copy never reads the user's settings file.
+    /// Posts settings to the test copy's command window, used from the next Alt+Tab on and
+    /// not saved. Quicker than clicks on the menu for settings that change more than one thing.
     /// </summary>
     public void Send(Settings settings)
     {

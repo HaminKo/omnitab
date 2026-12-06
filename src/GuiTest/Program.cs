@@ -50,7 +50,10 @@ internal static class Program
 
         Stopwatch watch = Stopwatch.StartNew();
         using TestWindows windows = new(screenshots ? Screenshots.BackdropAreas(names) : []);
-        using TestedApp app = new();
+
+        // So the test copy starts with the defaults, whatever an earlier run left.
+        TestedApp.DeleteSettingsFile();
+        TestedApp app = new();
         try
         {
             WaitUntil("OmniTab's test copy starts and takes commands", () => app.CommandWindow() != 0, app.State, 10);
@@ -68,7 +71,11 @@ internal static class Program
             ClickMinimized(app, windows);
             ActiveMonitorOnly(app, windows);
             OnlyWindowsOnThisMonitor(app, windows);
+            SettingFromTheMenu(app);
             ExitFromMenu(app);
+            app.Dispose();
+            app = new TestedApp();
+            SettingReadAtStart(app);
             Console.WriteLine($"Passed: {Passed} checks in {watch.Elapsed.TotalSeconds:0.0} s.");
             return 0;
         }
@@ -86,6 +93,10 @@ internal static class Program
             }
 
             return 1;
+        }
+        finally
+        {
+            app.Dispose();
         }
     }
 
@@ -346,8 +357,32 @@ internal static class Program
         app.Send(new Settings());
     }
 
-    // The menu's Exit, as a click on it in the tray: the test copy ends, without an error. Last,
-    // as it ends the copy.
+    // A setting from the menu: saved in the test copy's own settings file, and used from the
+    // next Alt+Tab on. Its ticks aren't checked: the test copy's menu doesn't open.
+    private static void SettingFromTheMenu(TestedApp app)
+    {
+        app.Click(TrayMenuItem.ActiveMonitorOnly);
+        WaitUntil(
+            "the menu's \"The active monitor only\" is saved in the test copy's settings file",
+            () => TestedApp.SavedSettings()?.Monitors == MonitorMode.Active,
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        OpenOnOneMonitor(app, MouseScreen, "and Alt+Tab shows one panel, on the mouse's monitor");
+    }
+
+    // The test copy started again reads its settings file: still one panel. "Every monitor"
+    // from the menu then saves the defaults, for the next run.
+    private static void SettingReadAtStart(TestedApp app)
+    {
+        WaitUntil("OmniTab's test copy starts again", () => app.CommandWindow() != 0, app.State, 10);
+        OpenOnOneMonitor(app, MouseScreen, "it reads the setting from its file: Alt+Tab shows one panel, on the mouse's monitor");
+        app.Click(TrayMenuItem.EveryMonitor);
+        WaitUntil(
+            "the menu's \"Every monitor\" is saved",
+            () => TestedApp.SavedSettings() == new Settings(),
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+    }
+
+    // The menu's Exit, as a click on it in the tray: the test copy ends, without an error.
     private static void ExitFromMenu(TestedApp app)
     {
         app.Click(TrayMenuItem.Exit);

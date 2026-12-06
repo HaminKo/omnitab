@@ -2,6 +2,14 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: A menu click checks the settings file before it saves; one settings.broken.json (To do 6 step B)
+- Each save first reads settings.json as it is then. A broken file (no settings in it, e.g. a hand edit with a typo) is moved to settings.broken.json, in place of an older one, and then the new file is written (settings.json.tmp, moved over). A file that can't be read at all (another program holds it) isn't replaced: the click still changes the setting, and the skipped save is logged. A valid file is written over, so a hand edit made while OmniTab runs is lost at the next click, comments included (as decided before: a hand edit needs Exit and a new start).
+- Replaces part of the entry below ("The tray menu, Pause and Start with Windows"): "a file that was broken when read" becomes "a file that is broken when saved", which also covers one broken while OmniTab runs.
+- The file's code is in OmniTab.Core (SettingsFile), so unit tests run it in temporary folders.
+- Reason: no hand edit is lost to a typo, and nothing piles up; one extra read per click.
+- Decided by: the owner accepted Claude's suggestions (To do 6 step B planning).
+- Rejected: checking only at start (misses a file broken later); numbered broken copies (they pile up, and the newest is the one that matters).
+
 ## 2026-12-06: A tray program without a console; its lines go to a log file (To do 6)
 - OmniTab becomes a WinExe with a tray icon. What its console showed goes, unchanged, to `%LOCALAPPDATA%\OmniTab\omnitab.log` (window titles included). Each start moves the last log to omnitab.old.log, and so does a log past 1 MB, so the two stay near 2 MB. Written on the app's thread, never by the keyboard hook. The GUI test's copy keeps writing to its redirected output.
 - The console commands go with the console: `reload` (a hand-edited settings file needs Exit and a new start), and the test commands `unhook` and `stall`, so the hook's reinstall can no longer be tried by hand. Its code doesn't change in To do 6.

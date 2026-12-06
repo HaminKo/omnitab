@@ -2,29 +2,33 @@
 
 ## Settings
 
-Until the tray menu gets its settings, they are in `%APPDATA%\OmniTab\settings.json`. Without the file, the switcher shows on every monitor.
+Right-click OmniTab's tray icon to choose:
 
-To show it only on the monitor the mouse is on:
+- **Show the switcher on**: Every monitor, or The active monitor only.
+- **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the desktop or the taskbar is in front). Greyed out while the switcher shows on every monitor.
+- **Each monitor shows only its own windows**: each monitor's panel lists only the windows on that monitor.
+
+A choice works from the next Alt+Tab on. OmniTab keeps it for its next start, in its [settings file](#the-settings-file).
+
+With Each monitor shows only its own windows and a panel on every monitor, the selection is on the monitor the mouse is on. Move the mouse to another monitor while you hold Alt, and the selection moves to that monitor's panel; each monitor keeps its own selection until you let go. A monitor without windows says "No windows on this monitor", and letting go of Alt there does nothing. A quick Alt+Tab switches to the previous window on the mouse's monitor.
+
+### The settings file
+
+The menu saves the settings in `%APPDATA%\OmniTab\settings.json`:
 
 ```json
-{ "monitors": "active", "activeMonitor": "cursor" }
+{
+  "monitors": "active",
+  "activeMonitor": "cursor",
+  "onlyWindowsOnThisMonitor": false
+}
 ```
 
 - `monitors`: `all` (every monitor) or `active` (one monitor).
-- `activeMonitor`: which monitor is the active one: `cursor` (the monitor the mouse is on) or `foreground` (the monitor of the window in front; the mouse's when that's the desktop or the taskbar).
+- `activeMonitor`: which monitor is the active one: `cursor` (the monitor the mouse is on) or `foreground` (the monitor of the window in front).
 - `onlyWindowsOnThisMonitor`: `false` (every panel lists every window) or `true` (each monitor's panel lists only the windows on that monitor).
 
-With `onlyWindowsOnThisMonitor` and a panel on every monitor, the selection is on the monitor the mouse is on. Move the mouse to another monitor while you hold Alt, and the selection moves to that monitor's panel; each monitor keeps its own selection until you let go. A monitor without windows says "No windows on this monitor", and letting go of Alt there does nothing. A quick Alt+Tab switches to the previous window on the mouse's monitor.
-
-To show the switcher on every monitor, each with its own windows:
-
-```json
-{ "onlyWindowsOnThisMonitor": true }
-```
-
-A key you leave out keeps its default. If the file can't be read, OmniTab uses the defaults and says why in its [log](#log).
-
-OmniTab reads the file when it starts. After changing it, choose Exit in the tray icon's menu and start OmniTab again.
+You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each click in its menu writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next click in the menu keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
 
 ## Log
 
