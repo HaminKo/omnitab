@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The switcher's logic without Win32 calls (window filter, MRU order, selection),
-       so it can be unit-tested. -->
+       the settings file and Start with Windows (.NET's Registry), so it can be unit-tested. -->
 </Project>

@@ -18,7 +18,7 @@ OmniTab has no window of its own. To end it, right-click its tray icon and choos
 
 ## Settings
 
-Right-click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, and whether each monitor lists only its own windows. OmniTab remembers your choice: see [the guide](docs/guide.md#settings).
+Right-click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, and whether each monitor lists only its own windows. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again.
 
 ## Known limitation
 

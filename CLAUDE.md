@@ -51,8 +51,11 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - The GUI test's copy (`--gui-test PID`) lists only the test's own windows.
 - Screenshots: the test's windows on the primary monitor behind a backdrop of the test's; a picture only of a panel over a backdrop.
 - Display modes: chosen in the tray menu, saved at each click in %APPDATA%\OmniTab\settings.json (a broken file kept as settings.broken.json), read at start. The GUI test's copy has the menu without a tray icon, and never reads or writes the owner's settings file or Run key.
+- The tray menu stays open after a click on an item (left or right); Esc, a click elsewhere or Exit closes it.
 - Window filter on: the selection follows the mouse's monitor, and each monitor keeps its own selection.
 - Panels stay normal always-on-top windows (no UI Access); the owner's notification popups step under them by the title "OmniTab switcher", so keep that title.
+- Pause removes the hook and ignores switcher commands until it's clicked again.
+- Start with Windows' tick also reads Task Manager's StartupApproved value (odd first byte = off), and a click deletes that value.
 - Publish: a self-contained single-file exe.
 - Private repo for now, maybe public later.
 
@@ -63,7 +66,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
 - docs/decisions.md: decisions with reasons, newest first.
-- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet. gui-testing.md: the GUI test, what works and its times.
+- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps.
 
 ## Never in tracked files
 - Personal paths (the user folder, drive paths): they go in docs/local.md.

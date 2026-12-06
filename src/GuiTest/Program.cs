@@ -53,6 +53,8 @@ internal static class Program
 
         // So the test copy starts with the defaults, whatever an earlier run left.
         TestedApp.DeleteSettingsFile();
+        TestedApp.DeleteRegistryKey();
+        string windowsStartup = TestedApp.WindowsStartupValues();
         TestedApp app = new();
         try
         {
@@ -72,10 +74,16 @@ internal static class Program
             ActiveMonitorOnly(app, windows);
             OnlyWindowsOnThisMonitor(app, windows);
             SettingFromTheMenu(app);
+            StartWithWindows(app);
+            PauseAndGoOn(app);
             ExitFromMenu(app);
             app.Dispose();
             app = new TestedApp();
             SettingReadAtStart(app);
+            Check(
+                TestedApp.WindowsStartupValues() == windowsStartup,
+                "Windows' own Start with Windows for OmniTab is as it was before the test",
+                $"before: {windowsStartup}; now: {TestedApp.WindowsStartupValues()}");
             Console.WriteLine($"Passed: {Passed} checks in {watch.Elapsed.TotalSeconds:0.0} s.");
             return 0;
         }
@@ -97,6 +105,7 @@ internal static class Program
         finally
         {
             app.Dispose();
+            TestedApp.DeleteRegistryKey();
         }
     }
 
@@ -380,6 +389,45 @@ internal static class Program
             "the menu's \"Every monitor\" is saved",
             () => TestedApp.SavedSettings() == new Settings(),
             () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+    }
+
+    // Start with Windows from the menu, in the test copy's own registry key, never Windows'.
+    // Its tick isn't checked (the menu doesn't open), but what it reads: Autostart.IsOn.
+    private static void StartWithWindows(TestedApp app)
+    {
+        Autostart autostart = TestedApp.Autostart;
+        string Found() => $"the Run value is {TestedApp.RunValue() ?? "none"}, Startup apps' value {(TestedApp.StartupAppsValue() is byte[] bytes ? Convert.ToHexString(bytes) : "none")}";
+
+        app.Click(TrayMenuItem.StartWithWindows);
+        WaitUntil("the menu's Start with Windows writes the test copy's exe, in quotes, in its own Run key", () => autostart.IsOn, Found);
+
+        TestedApp.TurnOffInStartupApps();
+        Check(!autostart.IsOn, "Task Manager's \"turned off\" (01 in Startup apps' key) counts as off", Found());
+        app.Click(TrayMenuItem.StartWithWindows);
+        WaitUntil(
+            "a click after Task Manager turned it off turns it on again and deletes Startup apps' value",
+            () => autostart.IsOn && TestedApp.StartupAppsValue() == null,
+            Found);
+
+        app.Click(TrayMenuItem.StartWithWindows);
+        WaitUntil("a click turns it off: the Run value is deleted", () => TestedApp.RunValue() == null, Found);
+    }
+
+    // Pause OmniTab: Alt+Tab (in the test copy, the test's command) shows nothing until it's
+    // clicked again. That Windows' Alt+Tab works meanwhile is on the user's checklist: the test
+    // copy has no hook to remove.
+    private static void PauseAndGoOn(TestedApp app)
+    {
+        app.Click(TrayMenuItem.Pause);
+        app.Send(SwitchCommand.OpenForward);
+        Thread.Sleep(Settle);
+        Check(!app.IsSwitcherShown(), "paused, Alt+Tab shows no switcher", app.State());
+
+        app.Click(TrayMenuItem.Pause);
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Pause OmniTab clicked again: Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
     }
 
     // The menu's Exit, as a click on it in the tray: the test copy ends, without an error.

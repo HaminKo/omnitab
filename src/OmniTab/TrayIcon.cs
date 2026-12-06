@@ -7,22 +7,29 @@ using static OmniTab.NativeMethods;
 namespace OmniTab;
 
 /// <summary>
-/// OmniTab's icon by the clock, with its menu on a right-click. Only in the user's copy;
-/// the GUI test's copy has the menu without an icon.
+/// OmniTab's icon by the clock, with its menu on a right-click; grey while paused. Only in
+/// the user's copy; the GUI test's copy has the menu without an icon.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
     // Windows blue, as Windows 11's own accent colour by default.
     private static readonly Color Blue = Color.FromArgb(0, 103, 192);
 
+    // Mid grey: seen on a dark taskbar and a light one.
+    private static readonly Color Grey = Color.FromArgb(128, 128, 128);
+
     private readonly nint _iconHandle;
+    private readonly nint _pausedIconHandle;
     private readonly Icon _icon;
+    private readonly Icon _pausedIcon;
     private readonly NotifyIcon _notifyIcon;
 
     public TrayIcon(ContextMenuStrip menu)
     {
         _iconHandle = Draw(Blue);
+        _pausedIconHandle = Draw(Grey);
         _icon = Icon.FromHandle(_iconHandle);
+        _pausedIcon = Icon.FromHandle(_pausedIconHandle);
         _notifyIcon = new NotifyIcon { Icon = _icon, Text = "OmniTab", ContextMenuStrip = menu, Visible = true };
     }
 
@@ -31,7 +38,16 @@ internal sealed class TrayIcon : IDisposable
         // Takes the icon away at once, rather than when the mouse next passes over it.
         _notifyIcon.Dispose();
         _icon.Dispose();
+        _pausedIcon.Dispose();
         DestroyIcon(_iconHandle);
+        DestroyIcon(_pausedIconHandle);
+    }
+
+    /// <summary>Grey with "(paused)" in its tooltip while paused; blue otherwise.</summary>
+    public void ShowPaused(bool paused)
+    {
+        _notifyIcon.Icon = paused ? _pausedIcon : _icon;
+        _notifyIcon.Text = paused ? "OmniTab (paused)" : "OmniTab";
     }
 
     // Three white tiles on a rounded square: a switcher. Drawn here until To do 7 brings

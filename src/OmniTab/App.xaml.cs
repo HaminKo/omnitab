@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Security;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -48,6 +49,10 @@ public partial class App : Application
 
     // The open switcher's panels, lists and selections; null while it's closed.
     private SwitcherLists? _switcher;
+
+    // Pause OmniTab in the menu: no keyboard hook, so Alt+Tab is Windows'. Until it's clicked
+    // again or OmniTab exits; not saved.
+    private bool _paused;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -119,10 +124,19 @@ public partial class App : Application
         SettingsFile settingsFile = new(testProcess == 0 ? SettingsFile.UserPath : GuiTestContract.SettingsPath);
         UseSettings(settingsFile.Read(out string report), report);
 
+        // Windows' Run key in the user's copy; the test copy's key of its own, which Windows never reads.
+        Autostart autostart = new(
+            testProcess == 0 ? Autostart.WindowsKey : GuiTestContract.RegistryKey,
+            Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "OmniTab.exe"));
+
         // Exit after the click is done: shutting down disposes the menu.
         TrayMenu menu = new(
             () => _settings,
             settings => ChangeSettings(settingsFile, settings),
+            () => StartsWithWindows(autostart),
+            on => SetStartWithWindows(autostart, on),
+            () => _paused,
+            SetPaused,
             exit: () => Dispatcher.InvokeAsync(() => Shutdown()));
         _menu = menu;
 
@@ -152,10 +166,7 @@ public partial class App : Application
             return;
         }
 
-        _keyboardHook = new KeyboardHook(
-            command => dispatcher.InvokeAsync(() => OnCommand(command)),
-            installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
-
+        _keyboardHook = NewKeyboardHook();
         _trayIcon = new TrayIcon(menu.Strip);
         Console.WriteLine("Alt+Tab shows the switcher; each one is logged here with its window list. Exit is in the tray icon's menu.");
     }
@@ -231,6 +242,94 @@ public partial class App : Application
         UseSettings(settings, $"From the menu. {report}");
     }
 
+    // The tick, as the registry has it. One that can't be read counts as off, and is logged
+    // rather than ending OmniTab.
+    private static bool StartsWithWindows(Autostart autostart)
+    {
+        try
+        {
+            return autostart.IsOn;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            Console.WriteLine($"Start with Windows couldn't be read: {e.Message}");
+            return false;
+        }
+    }
+
+    // A click in the menu. The tick shows what the registry has, also after a failed change.
+    private static void SetStartWithWindows(Autostart autostart, bool on)
+    {
+        try
+        {
+            autostart.Set(on);
+            Console.WriteLine(on
+                ? $"Start with Windows: on. HKCU\\{autostart.RunKey} {Autostart.ValueName} = {autostart.Command}"
+                : $"Start with Windows: off. HKCU\\{autostart.RunKey} {Autostart.ValueName} deleted.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            Console.WriteLine($"Start with Windows couldn't be turned {(on ? "on" : "off")}: {e.Message}");
+        }
+    }
+
+    // The hook's thread only posts; the commands run on the app's thread, one after another.
+    private KeyboardHook NewKeyboardHook()
+    {
+        Dispatcher dispatcher = Dispatcher;
+        return new KeyboardHook(
+            command => dispatcher.InvokeAsync(() => OnCommand(command)),
+            installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
+    }
+
+    // Pause OmniTab in the menu. Paused, the hook is removed, so Windows' Alt+Tab works at once,
+    // and commands the hook posted before it went are ignored (OnCommand); an open switcher
+    // closes without a switch; a key it swallowed and still held then has its release reach
+    // the window in front. Going on installs a new hook, which starts with no keys held: an Alt
+    // already held stays Windows' (and the Alt check reinstalls the hook once, logged). In the
+    // test copy, which has no hook, only the test's commands are ignored. The window order is
+    // still kept meanwhile.
+    private void SetPaused(bool paused)
+    {
+        if (paused == _paused)
+        {
+            return;
+        }
+
+        if (paused)
+        {
+            _paused = true;
+            if (_switcher != null)
+            {
+                CloseSwitcher();
+                Console.WriteLine("The switcher was open: closed.");
+            }
+
+            _keyboardHook?.Dispose();
+            _keyboardHook = null;
+            _trayIcon?.ShowPaused(true);
+            Console.WriteLine($"{DateTime.Now:HH:mm:ss} Paused: the keyboard hook is removed, so Alt+Tab is Windows' until Pause OmniTab is clicked again.");
+            return;
+        }
+
+        if (_testProcess == 0)
+        {
+            try
+            {
+                _keyboardHook = NewKeyboardHook();
+            }
+            catch (Win32Exception e)
+            {
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss} The keyboard hook couldn't be installed, so OmniTab stays paused: {e.Message}");
+                return;
+            }
+        }
+
+        _paused = false;
+        _trayIcon?.ShowPaused(false);
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss} Going on: the keyboard hook is installed, Alt+Tab shows OmniTab's switcher.");
+    }
+
     private static void OnReinstalled(bool installed)
     {
         Console.WriteLine(installed
@@ -241,6 +340,12 @@ public partial class App : Application
 
     private void OnCommand(SwitchCommand command)
     {
+        // Posted by the hook before Pause removed it, or by the test while its copy is paused.
+        if (_paused)
+        {
+            return;
+        }
+
         if (command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
         {
             Open(backward: command == SwitchCommand.OpenBack);

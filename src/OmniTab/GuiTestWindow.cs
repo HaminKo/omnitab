@@ -67,6 +67,13 @@ public static class GuiTestContract
     /// </summary>
     public static string SettingsPath { get; } = Path.Combine(Path.GetTempPath(), "omnitab-gui", "settings.json");
 
+    /// <summary>
+    /// The key under HKEY_CURRENT_USER that stands in for Windows' own
+    /// (<see cref="Autostart.WindowsKey"/>) in the test copy's Start with Windows, with Run and
+    /// Explorer\StartupApproved\Run below it as there. Windows never reads it.
+    /// </summary>
+    public const string RegistryKey = @"Software\OmniTab-gui-test";
+
     /// <summary>The settings as <see cref="SettingsMessage"/>'s wParam: one bit for each.</summary>
     public static nint ToMessage(Settings settings)
     {

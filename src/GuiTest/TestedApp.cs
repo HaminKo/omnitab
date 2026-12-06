@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using OmniTab;
 using OmniTab.Core;
 using static GuiTest.NativeMethods;
@@ -95,6 +96,55 @@ internal sealed class TestedApp : IDisposable
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The test copy's Start with Windows: the OmniTab.exe next to this program, in the test
+    /// copy's own key (<see cref="GuiTestContract.RegistryKey"/>), which Windows never reads.
+    /// </summary>
+    public static Autostart Autostart { get; } = new(GuiTestContract.RegistryKey, Path.Combine(AppContext.BaseDirectory, "OmniTab.exe"));
+
+    /// <summary>Deletes the test copy's registry key, never Windows' own.</summary>
+    public static void DeleteRegistryKey()
+    {
+        Registry.CurrentUser.DeleteSubKeyTree(GuiTestContract.RegistryKey, throwOnMissingSubKey: false);
+    }
+
+    /// <summary>The OmniTab value in the test copy's Run key; null without one.</summary>
+    public static string? RunValue()
+    {
+        return ReadValue(Autostart.RunKey) as string;
+    }
+
+    /// <summary>The OmniTab value in the test copy's Startup apps key; null without one.</summary>
+    public static byte[]? StartupAppsValue()
+    {
+        return ReadValue(Autostart.StartupAppsKey) as byte[];
+    }
+
+    /// <summary>
+    /// Writes what Task Manager's Startup apps writes to turn an entry off on this PC (01, then
+    /// when), in the test copy's key (docs/research/startup-apps.md).
+    /// </summary>
+    public static void TurnOffInStartupApps()
+    {
+        byte[] value = new byte[12];
+        value[0] = 1;
+        BitConverter.GetBytes(DateTime.Now.ToFileTime()).CopyTo(value, 4);
+        using RegistryKey startupApps = Registry.CurrentUser.CreateSubKey(Autostart.StartupAppsKey);
+        startupApps.SetValue(Autostart.ValueName, value, RegistryValueKind.Binary);
+    }
+
+    /// <summary>
+    /// Windows' own Run and Startup apps values for OmniTab, as text: the user's Start with
+    /// Windows, which the test must leave as it was.
+    /// </summary>
+    public static string WindowsStartupValues()
+    {
+        Autostart windows = new(Autostart.WindowsKey, "");
+        string run = ReadValue(windows.RunKey) as string ?? "none";
+        string startupApps = ReadValue(windows.StartupAppsKey) is byte[] bytes ? Convert.ToHexString(bytes) : "none";
+        return $"Run value {run}, Startup apps value {startupApps}";
     }
 
     public uint ProcessId => (uint)_process.Id;
@@ -378,5 +428,12 @@ internal sealed class TestedApp : IDisposable
         while (_output.Count > KeptLines && _output.TryDequeue(out _))
         {
         }
+    }
+
+    // The OmniTab value in this key under HKEY_CURRENT_USER; null without one.
+    private static object? ReadValue(string key)
+    {
+        using RegistryKey? opened = Registry.CurrentUser.OpenSubKey(key);
+        return opened?.GetValue(Autostart.ValueName);
     }
 }

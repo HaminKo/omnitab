@@ -2,6 +2,23 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: The tray menu stays open after a click (To do 6 step C)
+- A click on an item, left or right, picks it and keeps the menu open with its ticks shown again, so several settings change in one go. Esc, a click elsewhere or Exit closes it. Enter on an item should do the same (the same close reason; not tried).
+- Reason: the owner, testing step C: "I don't like how if i right click an option it closes the window". WinForms' menu picks an item with the right button too, and closes: the log showed a right-click turning Start with Windows off.
+- Decided by: the owner chose it from three options.
+- Rejected: a right-click doing nothing (Claude's suggestion: a stray right-click can't change a setting); a right-click that picks and stays open while a left-click closes.
+- For To do 7 (the look): a native Windows menu (TrackPopupMenu) would look most like Windows 11's own, but as far as known it always closes after a pick (not tried); a restyled ContextMenuStrip or a WPF menu can stay open.
+
+## 2026-12-06: Pause is a ticked item and also drops the hook's late commands; Start with Windows follows Task Manager (To do 6 step C)
+- "Pause OmniTab" is ticked while paused; the icon is grey and its tooltip says "OmniTab (paused)". A click on it pauses or goes on.
+- Paused, OmniTab ignores every switcher command, also one the hook posted just before it was removed: otherwise an Alt+Tab in that moment would open a switcher with no hook left to close it. An open switcher closes without a switch. In the GUI test's copy, which has no hook, the same code ignores the test's commands, so the test checks that Alt+Tab shows nothing while paused.
+- Going on installs a new hook; if that fails (never seen), OmniTab stays paused and says so in the log.
+- Left as they are (the review; no case seen): a Pause clicked while Alt+Tab is held and Tab still down lets Tab's release reach the window in front without its press (Alt is never swallowed, so it can't stick); going on while Alt is held makes the new hook's Alt check reinstall it once, with the usual log line.
+- Start with Windows: the tick is on when the Run value named OmniTab is this exe in quotes and Task Manager's Startup apps hasn't turned it off (an odd first byte in its StartupApproved value). A click deletes that value, ticked or not, so the menu wins over Task Manager; a value for another copy counts as off, and a tick points it here. A registry error is logged; the tick shows what Windows has. Format and sources: docs/research/startup-apps.md.
+- Reason: Task Manager turns an entry off without touching the Run value, so a tick read only from the Run key would stay on (the rule comes from the owner's other project, measured there on this PC).
+- Decided by: the owner accepted Claude's suggestions (To do 6 step C planning).
+- Rejected: "Resume OmniTab" as the item's text while paused (every other item is a tick); Pause in the test copy doing nothing (the test couldn't check it); writing Task Manager's own "on" (02 and zeros) at a tick (no value counts as on).
+
 ## 2026-12-06: A menu click checks the settings file before it saves; one settings.broken.json (To do 6 step B)
 - Each save first reads settings.json as it is then. A broken file (no settings in it, e.g. a hand edit with a typo) is moved to settings.broken.json, in place of an older one, and then the new file is written (settings.json.tmp, moved over). A file that can't be read at all (another program holds it) isn't replaced: the click still changes the setting, and the skipped save is logged. A valid file is written over, so a hand edit made while OmniTab runs is lost at the next click, comments included (as decided before: a hand edit needs Exit and a new start).
 - Replaces part of the entry below ("The tray menu, Pause and Start with Windows"): "a file that was broken when read" becomes "a file that is broken when saved", which also covers one broken while OmniTab runs.

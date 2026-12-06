@@ -8,9 +8,19 @@ Right-click OmniTab's tray icon to choose:
 - **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the desktop or the taskbar is in front). Greyed out while the switcher shows on every monitor.
 - **Each monitor shows only its own windows**: each monitor's panel lists only the windows on that monitor.
 
+The menu stays open after each choice, so you can change several at once. Press Esc or click elsewhere to close it.
+
 A choice works from the next Alt+Tab on. OmniTab keeps it for its next start, in its [settings file](#the-settings-file).
 
 With Each monitor shows only its own windows and a panel on every monitor, the selection is on the monitor the mouse is on. Move the mouse to another monitor while you hold Alt, and the selection moves to that monitor's panel; each monitor keeps its own selection until you let go. A monitor without windows says "No windows on this monitor", and letting go of Alt there does nothing. A quick Alt+Tab switches to the previous window on the mouse's monitor.
+
+### Start with Windows
+
+**Start with Windows** in the menu starts OmniTab each time you sign in. It starts the copy you ticked it in, from that folder, so tick it in a copy that stays where it is. If you turn OmniTab off in Task Manager's Startup apps (or Settings > Apps > Startup), the tick goes off too; ticking it again turns it back on there as well.
+
+### Pause
+
+**Pause OmniTab** gives Alt+Tab back to Windows at once: the icon turns grey, and Alt+Tab shows Windows' own switcher. Click it again to get OmniTab's switcher back. A pause lasts until you click it again or choose Exit; OmniTab always starts unpaused.
 
 ### The settings file
 
