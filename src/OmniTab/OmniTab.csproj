@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The app: the keyboard hook, the overlay windows and the tray icon. -->
   <PropertyGroup>
-    <!-- A console program until the tray icon exists (To do 6, docs/decisions.md). -->
-    <OutputType>Exe</OutputType>
+    <!-- A tray program without a console; its lines go to a log file (docs/decisions.md). -->
+    <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <!-- Only for the tray icon, which WPF doesn't have. -->
     <UseWindowsForms>true</UseWindowsForms>

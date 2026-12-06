@@ -1,0 +1,64 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+using static OmniTab.NativeMethods;
+
+namespace OmniTab;
+
+/// <summary>
+/// OmniTab's icon by the clock, with its menu on a right-click. Only in the user's copy;
+/// the GUI test's copy has the menu without an icon.
+/// </summary>
+internal sealed class TrayIcon : IDisposable
+{
+    // Windows blue, as Windows 11's own accent colour by default.
+    private static readonly Color Blue = Color.FromArgb(0, 103, 192);
+
+    private readonly nint _iconHandle;
+    private readonly Icon _icon;
+    private readonly NotifyIcon _notifyIcon;
+
+    public TrayIcon(ContextMenuStrip menu)
+    {
+        _iconHandle = Draw(Blue);
+        _icon = Icon.FromHandle(_iconHandle);
+        _notifyIcon = new NotifyIcon { Icon = _icon, Text = "OmniTab", ContextMenuStrip = menu, Visible = true };
+    }
+
+    public void Dispose()
+    {
+        // Takes the icon away at once, rather than when the mouse next passes over it.
+        _notifyIcon.Dispose();
+        _icon.Dispose();
+        DestroyIcon(_iconHandle);
+    }
+
+    // Three white tiles on a rounded square: a switcher. Drawn here until To do 7 brings
+    // OmniTab's own icon. At the small icon size of the primary monitor's scale, where the
+    // tray is (24 px at 150 %); laid out on a grid of 16, one step a pixel at 100 %.
+    private static nint Draw(Color background)
+    {
+        Size size = SystemInformation.SmallIconSize;
+        float step = size.Width / 16f;
+        using Bitmap bitmap = new(size.Width, size.Height);
+        using (Graphics graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using SolidBrush square = new(background);
+            graphics.FillRoundedRectangle(square, new RectangleF(0, 2 * step, 16 * step, 12 * step), new SizeF(4 * step, 4 * step));
+
+            // Tiles on whole pixels, so their edges stay sharp.
+            graphics.SmoothingMode = SmoothingMode.None;
+            using SolidBrush tile = new(Color.White);
+            for (int i = 0; i < 3; i++)
+            {
+                int left = (int)MathF.Round((2 + (i * 4.25f)) * step);
+                int right = (int)MathF.Round((5.5f + (i * 4.25f)) * step);
+                graphics.FillRectangle(tile, left, (int)MathF.Round(5 * step), right - left, (int)MathF.Round(6 * step));
+            }
+        }
+
+        return bitmap.GetHicon();
+    }
+}

@@ -5,15 +5,15 @@ using OmniTab.Core;
 namespace OmniTab;
 
 /// <summary>
-/// <c>%APPDATA%\OmniTab\settings.json</c>, read at start and at the console command
-/// <c>reload</c>; To do 6 adds writing it from the tray menu. The GUI test's copy never reads it.
+/// <c>%APPDATA%\OmniTab\settings.json</c>, read at start; To do 6 step B adds writing it from
+/// the tray menu. The GUI test's copy never reads it.
 /// </summary>
 internal static class SettingsFile
 {
     public static string FilePath { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OmniTab", "settings.json");
 
-    /// <summary>The settings in the file; the defaults when it's missing or broken. Prints which, and why.</summary>
+    /// <summary>The settings in the file; the defaults when it's missing or broken. Logs which, and why.</summary>
     public static Settings Read()
     {
         string json;

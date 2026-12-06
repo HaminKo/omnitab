@@ -19,9 +19,9 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Checks, run from the project folder (times measured 2026-12-01, skeleton only):
   - Fast, after edits: `dotnet build` (1.5 s; warnings are errors, except NuGet's security warnings).
   - Once per step, each its own call: `dotnet test` (2 s); `dotnet format --verify-no-changes` (5.5 s).
-  - Once per step, its own call: the GUI test, `dotnet run --project src/GuiTest` (8 to 13 s plus its build, measured 2026-12-06; exit 0). It runs beside the owner's OmniTab, but no build can while that one runs from src/OmniTab/bin, even without a code change (it locks the folder; docs/research/gui-testing.md): ask the owner to close it, run an already built test with `--no-build`, or build the GUI test into another folder (`-p:OutDir=`) and run its GuiTest.exe there. Its panels show ~3 s in the middle of every monitor (a real click there picks nothing), and two of its own windows take the front for a moment each before the test gives it back. A check about the front can fail when another window takes or drops the front during the run (the owner working), and an Up/Down or window filter check when the mouse moves to another monitor: run it again. A UI change gets a step in it (src/GuiTest/Program.cs), in the same build step.
+  - Once per step, its own call: the GUI test, `dotnet run --project src/GuiTest` (11 to 18 s plus its build on 4 monitors, measured 2026-12-06; exit 0). It runs beside the owner's OmniTab, but no build can while that one runs from src/OmniTab/bin, even without a code change (it locks the folder; docs/research/gui-testing.md): ask the owner to close it, run an already built test with `--no-build`, or build the GUI test into another folder (`-p:OutDir=`) and run its GuiTest.exe there. Its panels show ~3 s in the middle of every monitor (a real click there picks nothing), and two of its own windows take the front for a moment each before the test gives it back. A check about the front can fail when another window takes or drops the front during the run (the owner working), and an Up/Down or window filter check when the mouse moves to another monitor: run it again. A UI change gets a step in it (src/GuiTest/Program.cs), in the same build step.
   - Screenshots, when a step changes the look: `dotnet run --project src/GuiTest -- screenshots` (all four, ~3.5 s; not at the same time as the GUI test), or one by name: `scale` (the panel on a monitor at another scale than the primary's, skipped without one), `switcher` or `minimized` (the primary's), `empty` (the window filter's "No windows on this monitor" panel on the first monitor that isn't the primary, skipped with one). Saved to `$env:TEMP\omnitab-gui` as PNGs, up to 1640 x 1220 px, about 2,700 tokens each (estimate). A backdrop covers the primary monitor meanwhile, and for `scale` and `empty` their monitors too. Read only the ones the change affects.
-- Run: `dotnet run --project src/OmniTab`.
+- Run: `dotnet run --project src/OmniTab` (waits until Exit in the tray icon's menu). Its log: `$env:LOCALAPPDATA\OmniTab\omnitab.log`.
 - Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
 - Review checklist: none yet: the built-in code-review skill. Add docs/review.md once the project has its own rules to check.
@@ -43,14 +43,14 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.
 - AttachThreadInput is only a fallback for switching windows.
 - Look: semi-transparent dark, on a normal window with an extended DWM frame (not AllowsTransparency); acrylic or Mica is tried in To do 7.
-- A console program until To do 6 brings the tray icon.
+- A tray program without a console; what the console showed goes to %LOCALAPPDATA%\OmniTab\omnitab.log, written on the app's thread, never the hook's.
 - Up and Down move by row in the switcher's grid.
 - "Run as administrator" startup is under Later, and only for a copy in Program Files.
 - The window filter, MRU order and selection are plain code without Win32 calls, so they can be unit-tested.
 - The GUI test drives OmniTab with posted messages, never real keystrokes or clicks; a click is a message to the test copy, whose panel ignores the mouse. The real Alt+Tab is on the user's test checklist.
 - The GUI test's copy (`--gui-test PID`) lists only the test's own windows.
 - Screenshots: the test's windows on the primary monitor behind a backdrop of the test's; a picture only of a panel over a backdrop.
-- Display modes come from %APPDATA%\OmniTab\settings.json (read at start and by `reload`) until To do 6's tray menu; the GUI test's copy never reads it.
+- Display modes are in %APPDATA%\OmniTab\settings.json, read at start. The GUI test's copy has the menu without a tray icon, and never reads or writes the owner's settings file or Run key.
 - Window filter on: the selection follows the mouse's monitor, and each monitor keeps its own selection.
 - Panels stay normal always-on-top windows (no UI Access); the owner's notification popups step under them by the title "OmniTab switcher", so keep that title.
 - Publish: a self-contained single-file exe.

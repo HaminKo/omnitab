@@ -2,7 +2,7 @@
 
 ## Settings
 
-Until OmniTab gets its tray menu, its settings are in `%APPDATA%\OmniTab\settings.json`. Without the file, the switcher shows on every monitor.
+Until the tray menu gets its settings, they are in `%APPDATA%\OmniTab\settings.json`. Without the file, the switcher shows on every monitor.
 
 To show it only on the monitor the mouse is on:
 
@@ -22,6 +22,18 @@ To show the switcher on every monitor, each with its own windows:
 { "onlyWindowsOnThisMonitor": true }
 ```
 
-A key you leave out keeps its default. If the file can't be read, OmniTab uses the defaults and says why in its window.
+A key you leave out keeps its default. If the file can't be read, OmniTab uses the defaults and says why in its [log](#log).
 
-After changing the file, type `reload` in OmniTab's window and press Enter. The next Alt+Tab uses the new settings.
+OmniTab reads the file when it starts. After changing it, choose Exit in the tray icon's menu and start OmniTab again.
+
+## Log
+
+OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: each Alt+Tab with its window list, which way each switch worked, and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
+
+To watch it while you use OmniTab, in PowerShell:
+
+```powershell
+Get-Content "$env:LOCALAPPDATA\OmniTab\omnitab.log" -Wait -Tail 20
+```
+
+After OmniTab starts again or the log reaches 1 MB, run the command again: it keeps watching the moved file.

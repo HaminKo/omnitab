@@ -99,6 +99,21 @@ internal sealed class TestedApp : IDisposable
     }
 
     /// <summary>
+    /// Posts a click on this item of the menu to the test copy's command window. The test
+    /// copy has the tray icon's menu without the icon.
+    /// </summary>
+    public void Click(TrayMenuItem item)
+    {
+        Post(GuiTestContract.MenuMessage, (nint)item, $"the menu's {item}");
+    }
+
+    /// <summary>True once the test copy has ended.</summary>
+    public bool HasEnded => _process.HasExited;
+
+    /// <summary>The ended test copy's exit code.</summary>
+    public int ExitCode => _process.ExitCode;
+
+    /// <summary>
     /// The test copy's command window, or 0 until it's made. The user's copy has none, but a
     /// window of the same title is looked past if it isn't this copy's.
     /// </summary>

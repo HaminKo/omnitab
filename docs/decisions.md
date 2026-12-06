@@ -2,6 +2,35 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: A tray program without a console; its lines go to a log file (To do 6)
+- OmniTab becomes a WinExe with a tray icon. What its console showed goes, unchanged, to `%LOCALAPPDATA%\OmniTab\omnitab.log` (window titles included). Each start moves the last log to omnitab.old.log, and so does a log past 1 MB, so the two stay near 2 MB. Written on the app's thread, never by the keyboard hook. The GUI test's copy keeps writing to its redirected output.
+- The console commands go with the console: `reload` (a hand-edited settings file needs Exit and a new start), and the test commands `unhook` and `stall`, so the hook's reinstall can no longer be tried by hand. Its code doesn't change in To do 6.
+- Reason: the console's lines are what To dos 8, 10 and 11 measure with; a log keeps them without a window.
+- Decided by: the owner accepted Claude's suggestions (To do 6 planning).
+- Rejected: only failures in the log (To dos 8, 10, 11 need the normal lines too); keeping `unhook` and `stall` somewhere else (no place without a console, and the code they test isn't changed).
+
+## 2026-12-06: A second start shows a message box (To do 6)
+- Starting OmniTab while it runs shows "OmniTab is already running" in a message box, and the second copy exits.
+- Reason: always seen, one line of code.
+- Decided by: the owner accepted Claude's suggestion (To do 6 planning).
+- Rejected: a tray notification (the to-do's first suggestion): the second copy has no icon, so it would have to tell the running copy to show it (a message between the two, ~30 lines), and Windows' Do not disturb hides it.
+
+## 2026-12-06: The tray menu, Pause and Start with Windows (To do 6)
+- A flat menu, one click per setting: "Show the switcher on" (Every monitor / The active monitor only), "Active monitor" (The mouse's monitor / The front window's monitor; greyed out with Every monitor), "Each monitor shows only its own windows", Start with Windows, Pause OmniTab, Exit. Right-click opens it; left-click does nothing. Ticks are read again each time it opens.
+- Each click saves settings.json: a temporary file first, then swapped in. A file that was broken when read is first kept as settings.broken.json, so a hand edit with a typo isn't lost.
+- Pause removes the hook completely and lasts until Exit; it isn't saved. The window order is still kept while paused.
+- Start with Windows points the Run key at the running exe, also a build's. While a copy from the build folder runs, nothing can build OmniTab (the folder is locked), so for daily use it's meant for To do 7's published copy.
+- An icon drawn in code until To do 7 (grey while paused).
+- Decided by: the owner accepted Claude's suggestions (To do 6 planning).
+- Rejected: submenus (two clicks per setting); a pause kept after a restart.
+
+## 2026-12-06: The GUI test's copy has the menu without an icon, and settings and a Run key of its own (To do 6)
+- The test copy shows no tray icon. It has the same menu; the test clicks its items with a posted message. It reads and writes its own settings file in `%TEMP%\omnitab-gui`, and its Start with Windows uses `HKCU\Software\OmniTab-gui-test` instead of Windows' key, so the test can change a setting, restart its copy and find it. It never reads or writes the owner's file or Run key.
+- Replaces part of 2026-12-03 ("The GUI test's copy never reads it"): it still never reads the owner's file.
+- Reason: a second icon by the clock during each test run would confuse, and Windows would remember it; the menu's code is tested without it.
+- Decided by: the owner accepted Claude's suggestions (To do 6 planning).
+- Rejected: opening the real menu in the test and reading it with UI Automation (a menu needs the front and closes at the owner's next click).
+
 ## 2026-12-06: A display change hides an open switcher, which shows again 300 ms later on the new monitors
 - When Windows sends WM_DISPLAYCHANGE (a monitor plugged in or out, another resolution, another primary) while the switcher is open or waiting its 100 ms to show, the panels hide at once. The switch goes on: the hook keeps switching, the keys still move the selection, and Alt's release (switch to the selected window) or Esc ends it as usual. 300 ms after the first change OmniTab reads the windows and monitors again, makes the panels again if the monitors differ, and shows them, each panel with a window that was selected before if it lists one (the mouse's panel's choice first). A change after that hides it again.
 - Reason: the open panels may be on a monitor that's gone or laid out for the old layout. The owner expected to see the windows again without pressing Tab. The 300 ms is a guess for Windows to finish changing the monitors (it can take more than one step); more changes meanwhile don't make it longer (from the review), so the panels are never hidden long while keys are swallowed.

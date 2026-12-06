@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -25,18 +26,15 @@ public partial class App : Application
     // made longer by more changes meanwhile, so the switcher never stays hidden for long.
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromMilliseconds(300);
 
-    // Until To do 6, which removes the console.
-    private const string TestCommandsHelp =
-        "Commands (type, then Enter): reload = read the settings file again, used from the next Alt+Tab on.\n"
-        + "Test commands: unhook = remove the keyboard hook the way Windows would;\n"
-        + "stall = make the hook miss Windows' 1-second limit at the next 12 key presses and releases (1.2 s each).";
-
     private readonly MruOrder _mru = new();
     private Settings _settings = new();
     private Mutex? _instanceLock;
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
     private GuiTestWindow? _guiTestWindow;
+    private TrayMenu? _menu;
+    private TrayIcon? _trayIcon;
+    private TextWriter? _log;
     private DisplayWatcher? _displayWatcher;
     private Overlays? _overlays;
     private DispatcherTimer? _revealTimer;
@@ -55,6 +53,15 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // An error in the menu's code ends OmniTab, as anywhere else, instead of WinForms'
+        // dialog that offers to go on.
+        System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.ThrowException);
+
+        // The tray menu is WinForms in WPF's message loop: this passes it the messages WinForms'
+        // own loop would (its keys, such as Esc and the arrows).
+        System.Windows.Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
+        AppDomain.CurrentDomain.UnhandledException += (_, crash) => Console.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss} OmniTab crashed: {crash.ExceptionObject}");
+
         if (TestProcessFrom(e.Args) is not uint testProcess)
         {
             Console.WriteLine("Usage: OmniTab, or OmniTab --gui-test PID for the GUI test's copy (src/GuiTest).");
@@ -66,9 +73,25 @@ public partial class App : Application
         if (!isFirstCopy)
         {
             instanceLock.Dispose();
-            Console.WriteLine(testProcess == 0 ? "OmniTab is already running." : "OmniTab's GUI test copy is already running.");
+            if (testProcess == 0)
+            {
+                MessageBox.Show("OmniTab is already running. Its icon is in the tray, by the clock.", "OmniTab", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                Console.WriteLine("OmniTab's GUI test copy is already running.");
+            }
+
             Shutdown(1);
             return;
+        }
+
+        // The user's copy has no console; the test copy's output goes to the test.
+        if (testProcess == 0)
+        {
+            _log = LogFile.Open();
+            Console.SetOut(_log);
+            Console.WriteLine($"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} OmniTab started: {Environment.ProcessPath}");
         }
 
         _instanceLock = instanceLock;
@@ -91,6 +114,9 @@ public partial class App : Application
         _followTimer.Tick += (_, _) => FollowMouse();
         _reopenTimer = new DispatcherTimer { Interval = ReopenDelay };
         _reopenTimer.Tick += (_, _) => Reopen();
+        // After the click is done: shutting down disposes the menu.
+        TrayMenu menu = new(exit: () => Dispatcher.InvokeAsync(() => Shutdown()));
+        _menu = menu;
 
         // The hook's thread only posts; the commands run here, one after another.
         Dispatcher dispatcher = Dispatcher;
@@ -112,7 +138,8 @@ public partial class App : Application
             _guiTestWindow = new GuiTestWindow(
                 command => dispatcher.InvokeAsync(() => OnCommand(command)),
                 tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)),
-                settings => dispatcher.InvokeAsync(() => UseSettings(settings, "Settings from the test")));
+                settings => dispatcher.InvokeAsync(() => UseSettings(settings, "Settings from the test")),
+                item => dispatcher.InvokeAsync(() => menu.Click(item)));
             Console.WriteLine($"OmniTab's GUI test copy: commands and settings from the test, tiles only for process {testProcess}.");
             return;
         }
@@ -123,13 +150,8 @@ public partial class App : Application
             command => dispatcher.InvokeAsync(() => OnCommand(command)),
             installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
 
-        // Until To do 6 makes OmniTab a program without a console.
-        new Thread(ReadTestCommands) { IsBackground = true, Name = "Console test commands" }.Start();
-
-        Console.WriteLine("OmniTab: Alt+Tab shows the switcher and prints the window list.");
-        Console.WriteLine("Tab, Shift+Tab and the arrows move the selection (Up and Down by row), Esc cancels,");
-        Console.WriteLine("and releasing Alt or clicking a tile switches to that window. Ctrl+C ends OmniTab.");
-        Console.WriteLine(TestCommandsHelp);
+        _trayIcon = new TrayIcon(menu.Strip);
+        Console.WriteLine("Alt+Tab shows the switcher; each one is logged here with its window list. Exit is in the tray icon's menu.");
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -139,8 +161,17 @@ public partial class App : Application
         _displayWatcher?.Dispose();
         _testProcessHandle?.Dispose();
         _foregroundWatcher?.Dispose();
+        _trayIcon?.Dispose();
+        _menu?.Dispose();
         _instanceLock?.ReleaseMutex();
         _instanceLock?.Dispose();
+        if (_log != null)
+        {
+            Console.WriteLine($"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} OmniTab exited.");
+            Console.SetOut(TextWriter.Null);
+            _log.Dispose();
+        }
+
         base.OnExit(e);
     }
 
@@ -176,33 +207,6 @@ public partial class App : Application
         {
             process?.Dispose();
             return false;
-        }
-    }
-
-    private void ReadTestCommands()
-    {
-        // Null when the console's input is closed.
-        while (Console.ReadLine() is string line)
-        {
-            switch (line.Trim().ToLowerInvariant())
-            {
-                case "reload":
-                    Dispatcher.InvokeAsync(() => UseSettings(SettingsFile.Read(), "Settings from the next Alt+Tab on"));
-                    break;
-                case "unhook":
-                    _keyboardHook?.RemoveForTest();
-                    Console.WriteLine("Hook removed. Alt+Tab is Windows' own until OmniTab notices.");
-                    break;
-                case "stall":
-                    _keyboardHook?.StallForTest();
-                    Console.WriteLine("The hook stalls at the next 12 key presses and releases, unless Windows removes it first.");
-                    break;
-                case "":
-                    break;
-                default:
-                    Console.WriteLine(TestCommandsHelp);
-                    break;
-            }
         }
     }
 

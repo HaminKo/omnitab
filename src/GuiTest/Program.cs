@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using OmniTab;
 using OmniTab.Core;
 using static GuiTest.Checks;
 using static GuiTest.NativeMethods;
@@ -67,6 +68,7 @@ internal static class Program
             ClickMinimized(app, windows);
             ActiveMonitorOnly(app, windows);
             OnlyWindowsOnThisMonitor(app, windows);
+            ExitFromMenu(app);
             Console.WriteLine($"Passed: {Passed} checks in {watch.Elapsed.TotalSeconds:0.0} s.");
             return 0;
         }
@@ -342,6 +344,15 @@ internal static class Program
         }
 
         app.Send(new Settings());
+    }
+
+    // The menu's Exit, as a click on it in the tray: the test copy ends, without an error. Last,
+    // as it ends the copy.
+    private static void ExitFromMenu(TestedApp app)
+    {
+        app.Click(TrayMenuItem.Exit);
+        WaitUntil("the menu's Exit ends OmniTab's test copy", () => app.HasEnded, app.State, 5);
+        Check(app.ExitCode == 0, "with exit code 0", $"exit code {app.ExitCode}");
     }
 
     // The test windows' numbers on a shown panel's tiles, in ascending order; window 3's

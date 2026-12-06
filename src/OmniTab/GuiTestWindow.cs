@@ -38,6 +38,12 @@ public static class GuiTestContract
     public const int SettingsMessage = 0x8003;
 
     /// <summary>
+    /// WM_APP + 4, posted to that window with a <see cref="TrayMenuItem"/> as wParam: clicks
+    /// that item of the menu, which the test copy has without a tray icon.
+    /// </summary>
+    public const int MenuMessage = 0x8004;
+
+    /// <summary>
     /// The title of the hidden window that takes WM_DISPLAYCHANGE (<see cref="DisplayWatcher"/>),
     /// in the user's copy and the test copy alike; the test posts a fake one to its copy's.
     /// </summary>
@@ -81,23 +87,27 @@ public static class GuiTestContract
 /// <summary>
 /// The test copy's hidden message-only window: the GUI test posts the switcher's commands
 /// and clicks to it instead of pressing keys and clicking, which would reach the window in
-/// front and move the user's mouse; and the settings, instead of the user's file.
+/// front and move the user's mouse; the settings, instead of the user's file; and the
+/// clicks on the menu, which has no tray icon there.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
     private readonly Action<SwitchCommand> _onCommand;
     private readonly Action<int> _onClick;
     private readonly Action<Settings> _onSettings;
+    private readonly Action<TrayMenuItem> _onMenu;
     private readonly HwndSource _source;
 
     /// <param name="onCommand">Runs a posted command.</param>
     /// <param name="onClick">Clicks the tile at this place in the list.</param>
     /// <param name="onSettings">Uses these settings.</param>
-    public GuiTestWindow(Action<SwitchCommand> onCommand, Action<int> onClick, Action<Settings> onSettings)
+    /// <param name="onMenu">Clicks this menu item.</param>
+    public GuiTestWindow(Action<SwitchCommand> onCommand, Action<int> onClick, Action<Settings> onSettings, Action<TrayMenuItem> onMenu)
     {
         _onCommand = onCommand;
         _onClick = onClick;
         _onSettings = onSettings;
+        _onMenu = onMenu;
         _source = new HwndSource(new HwndSourceParameters(GuiTestContract.WindowTitle)
         {
             ParentWindow = HWND_MESSAGE,
@@ -127,6 +137,11 @@ internal sealed class GuiTestWindow : IDisposable
         {
             handled = true;
             _onSettings(GuiTestContract.FromMessage(wParam));
+        }
+        else if (msg == GuiTestContract.MenuMessage && Enum.IsDefined((TrayMenuItem)(int)wParam))
+        {
+            handled = true;
+            _onMenu((TrayMenuItem)(int)wParam);
         }
 
         return 0;

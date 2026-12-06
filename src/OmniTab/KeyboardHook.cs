@@ -24,17 +24,7 @@ internal sealed class KeyboardHook : IDisposable
     // In dwExtraInfo of the keys OmniTab sends itself, so its own hook lets them pass ("Omni").
     private const nuint OwnInputMarker = 0x4F6D6E69;
 
-    // Temporary test commands until To do 6 (the console's "unhook" and "stall").
-    private const uint WM_APP_REMOVE_FOR_TEST = WM_APP;
-    private const uint WM_APP_STALL_FOR_TEST = WM_APP + 1;
-
-    private const uint WM_APP_END_SWITCH = WM_APP + 2;
-
-    // Windows removes a hook at its 11th timeout (docs/research/alt-tab.md), so one more.
-    private const int KeysToStall = 12;
-
-    // Longer than the most Windows waits for a hook (1 second).
-    private const int StallMilliseconds = 1200;
+    private const uint WM_APP_END_SWITCH = WM_APP;
 
     private static readonly INPUT[] HarmlessKeyPressAndRelease = [HarmlessKeyInput(0), HarmlessKeyInput(KEYEVENTF_KEYUP)];
 
@@ -51,7 +41,6 @@ internal sealed class KeyboardHook : IDisposable
 
     // Used only on the hook's thread.
     private nint _hook;
-    private int _keysToStall;
 
     /// <param name="onCommand">Called on the hook's thread for each command; must return at once.</param>
     /// <param name="onReinstalled">
@@ -98,18 +87,6 @@ internal sealed class KeyboardHook : IDisposable
         PostThreadMessageW(_threadId, WM_APP_END_SWITCH, 0, 0);
     }
 
-    /// <summary>For testing: removes the hook the way Windows would, without notice.</summary>
-    public void RemoveForTest()
-    {
-        PostThreadMessageW(_threadId, WM_APP_REMOVE_FOR_TEST, 0, 0);
-    }
-
-    /// <summary>For testing: the hook takes longer than Windows allows for the next 12 keys.</summary>
-    public void StallForTest()
-    {
-        PostThreadMessageW(_threadId, WM_APP_STALL_FOR_TEST, 0, 0);
-    }
-
     private void Run(ManualResetEventSlim started)
     {
         _threadId = GetCurrentThreadId();
@@ -148,13 +125,6 @@ internal sealed class KeyboardHook : IDisposable
                     case WM_TIMER:
                         CheckAlt();
                         break;
-                    case WM_APP_REMOVE_FOR_TEST:
-                        UnhookWindowsHookEx(_hook);
-                        _hook = 0;
-                        break;
-                    case WM_APP_STALL_FOR_TEST:
-                        _keysToStall = KeysToStall;
-                        break;
                     case WM_APP_END_SWITCH:
                         _rules.EndSwitch();
                         break;
@@ -190,21 +160,12 @@ internal sealed class KeyboardHook : IDisposable
             }
 
             _hook = Install();
-            _keysToStall = 0;
             _onReinstalled(_hook != 0);
         }
     }
 
     private nint OnKey(int nCode, nint wParam, nint lParam)
     {
-        if (_keysToStall > 0)
-        {
-            // Windows has passed the key on by the time this returns, so it isn't handled.
-            _keysToStall--;
-            Thread.Sleep(StallMilliseconds);
-            return CallNextHookEx(0, nCode, wParam, lParam);
-        }
-
         if (nCode == HC_ACTION)
         {
             KBDLLHOOKSTRUCT key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
