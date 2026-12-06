@@ -61,6 +61,7 @@ internal static class Program
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
             ActiveMonitorOnly(app, windows);
+            OnlyWindowsOnThisMonitor(app, windows);
             Console.WriteLine($"Passed: {Passed} checks in {watch.Elapsed.TotalSeconds:0.0} s.");
             return 0;
         }
@@ -204,6 +205,158 @@ internal static class Program
         GiveFrontBack(app, front);
         windows.MoveTo(number, before);
         app.Send(new Settings());
+    }
+
+    // The window filter: each monitor's panel lists only the windows on that monitor, and only
+    // the panel on the mouse's monitor shows a selection, which the keys move within that
+    // panel's own tiles. Test windows 1 and 2 go off-screen next to the mouse's monitor, the
+    // others next to a second one, so a third stays empty. A check fails when the user moves
+    // the mouse to another monitor meanwhile: run it again.
+    private static void OnlyWindowsOnThisMonitor(TestedApp app, TestWindows windows)
+    {
+        Screen mouse = MouseScreen();
+        Screen other = Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName != mouse.DeviceName) ?? mouse;
+        Dictionary<string, List<int>> expected = Screen.AllScreens.ToDictionary(screen => screen.DeviceName, _ => new List<int>());
+        List<Point> places = [];
+        for (int number = 1; number <= TestWindows.Count; number++)
+        {
+            Screen next = number <= 2 ? mouse : other;
+            Check(
+                windows.MoveNextTo(number, next, out Point before, out string tried),
+                $"test window {number} moves off-screen next to {Where(next)}",
+                $"no side of that monitor has room off-screen: {tried}");
+            places.Add(before);
+            expected[next.DeviceName].Add(number);
+        }
+
+        Check(
+            Screen.FromHandle(windows.DialogHandle).DeviceName == other.DeviceName,
+            $"test window {TestWindows.WithDialog}'s dialog moves with it",
+            $"Windows counts it as on {Where(Screen.FromHandle(windows.DialogHandle))}");
+        if (other.DeviceName == mouse.DeviceName)
+        {
+            Console.WriteLine("note  one monitor: its panel lists every test window, and no panel is empty");
+        }
+        else if (Screen.AllScreens.Length == 2)
+        {
+            Console.WriteLine("note  two monitors: no panel is empty, so \"No windows on this monitor\" isn't checked");
+        }
+
+        app.Send(new Settings { OnlyWindowsOnThisMonitor = true });
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil(
+            $"with the window filter, Alt+Tab shows a panel on each of the {Screen.AllScreens.Length} monitors",
+            () => app.ShownSwitchers().Count == Screen.AllScreens.Length,
+            () => Panels(app));
+        foreach (Screen screen in Screen.AllScreens)
+        {
+            nint panel = app.SwitcherOn(screen);
+            List<int> own = expected[screen.DeviceName];
+            if (own.Count == 0)
+            {
+                WaitUntil(
+                    $"the panel on {Where(screen)} has no tiles and says \"No windows on this monitor\"",
+                    () => app.Tiles(panel).Count == 0 && TestedApp.SaysNoWindows(panel),
+                    () => Panels(app));
+            }
+            else
+            {
+                WaitUntil(
+                    $"the panel on {Where(screen)} lists only test windows {string.Join(", ", own)}",
+                    () => NumbersOn(app, panel).SequenceEqual(own),
+                    () => Panels(app));
+            }
+        }
+
+        // The window in front is the user's, which has no tile.
+        nint mousePanel = app.SwitcherOn(mouse);
+        int count = expected[mouse.DeviceName].Count;
+        CheckOnlySelected(app, mousePanel, 0, "only the panel on the mouse's monitor shows a selection, on its first tile");
+        for (int step = 1; step <= count; step++)
+        {
+            app.Send(SwitchCommand.Forward);
+            CheckOnlySelected(
+                app,
+                mousePanel,
+                step % count,
+                step < count ? $"Tab selects its tile {step + 1}" : "Tab on its last tile selects its first: the keys stay within its own tiles");
+        }
+
+        app.Send(SwitchCommand.Forward);
+        CheckOnlySelected(app, mousePanel, 1, "Tab selects its second tile");
+        string title = app.Tiles(mousePanel)[1].Title;
+        nint target = title == TestWindows.DialogTitle ? windows.DialogHandle : windows.Handles[NumberOf(title) - 1];
+        nint front = GetForegroundWindow();
+        app.Send(SwitchCommand.Switch);
+        WaitUntil("releasing Alt hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        WaitForFront(app, target, $"and brings that tile's window, \"{title}\", to the front");
+        GiveFrontBack(app, front);
+
+        List<int> mouseOwn = expected[mouse.DeviceName];
+        app.Send(new Settings { Monitors = MonitorMode.Active, OnlyWindowsOnThisMonitor = true });
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil(
+            $"with one panel, on the mouse's monitor, and the filter: Alt+Tab shows it there with only test windows {string.Join(", ", mouseOwn)}",
+            () => app.ShownSwitchers() is [nint panel] && TestedApp.ScreenOf(panel)?.DeviceName == mouse.DeviceName
+                && NumbersOn(app, panel).SequenceEqual(mouseOwn),
+            () => Panels(app));
+        Check(app.ShownSwitchers().Count == 1, "and no other panel", Panels(app));
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+
+        for (int number = 1; number <= TestWindows.Count; number++)
+        {
+            windows.MoveTo(number, places[number - 1]);
+        }
+
+        app.Send(new Settings());
+    }
+
+    // The test windows' numbers on a shown panel's tiles, in ascending order; window 3's
+    // dialog counts as window 3.
+    private static List<int> NumbersOn(TestedApp app, nint panel)
+    {
+        return app.Tiles(panel).Select(tile => NumberOf(tile.Title)).Order().ToList();
+    }
+
+    // The number of the test window with this title, window 3's for its dialog; 0 for none.
+    private static int NumberOf(string title)
+    {
+        return title == TestWindows.DialogTitle ? TestWindows.WithDialog
+            : Enumerable.Range(1, TestWindows.Count).FirstOrDefault(number => TestWindows.TitleOf(number) == title);
+    }
+
+    // Only this panel shows a selection, on this tile; every other shown panel shows none.
+    private static void CheckOnlySelected(TestedApp app, nint panel, int expected, string what)
+    {
+        WaitUntil(
+            what,
+            () => app.ShownSwitchers().All(shown =>
+            {
+                List<int> selected = app.Tiles(shown).Where(tile => tile.IsSelected).Select(tile => tile.Index).ToList();
+                return shown == panel ? selected.Count == 1 && selected[0] == expected : selected.Count == 0;
+            }),
+            () => $"expected tile {expected + 1} on {Where(MouseScreen())}; {Panels(app)}");
+    }
+
+    // Every shown panel in words, by test window numbers, for a failed check's message.
+    private static string Panels(TestedApp app)
+    {
+        List<nint> shown = app.ShownSwitchers();
+        if (shown.Count == 0)
+        {
+            return "the switcher is hidden";
+        }
+
+        return string.Join("; ", shown.Select(panel =>
+        {
+            string where = TestedApp.ScreenOf(panel) is Screen screen ? Where(screen) : "no monitor";
+            List<TileView> tiles = app.Tiles(panel);
+            string content = tiles.Count > 0
+                ? "test windows " + string.Join(", ", tiles.Select(tile => $"{NumberOf(tile.Title)}{(tile.IsSelected ? " (selected)" : "")}"))
+                : TestedApp.SaysNoWindows(panel) ? "\"No windows on this monitor\"" : "nothing";
+            return $"on {where}: {content}";
+        })) + $"; the mouse on {Where(MouseScreen())}";
     }
 
     // Alt+Tab shows exactly one panel, on this monitor, with a tile per test window; Esc hides it.

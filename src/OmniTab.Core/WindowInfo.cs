@@ -32,4 +32,10 @@ public sealed record WindowInfo
     public string Title { get; init; } = "";
 
     public string ClassName { get; init; } = "";
+
+    /// <summary>
+    /// The monitor (HMONITOR) with most of the window, or the nearest; for a minimized
+    /// window, where it was before. Read only for shown windows; 0 otherwise.
+    /// </summary>
+    public nint Monitor { get; init; }
 }

@@ -4,7 +4,7 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 
 ## Status
 
-Work in progress: while OmniTab runs, Alt+Tab opens OmniTab's switcher on every monitor at once, or only on the monitor you're using, with a live preview, the icon and the title of each window. Release Alt or click a window to switch to it.
+Work in progress: while OmniTab runs, Alt+Tab opens OmniTab's switcher on every monitor at once, or only on the monitor you're using, with a live preview, the icon and the title of each window. Each monitor can list all windows or only its own. Release Alt or click a window to switch to it.
 
 ## Install and run
 
@@ -16,7 +16,7 @@ dotnet run --project src/OmniTab
 
 ## Settings
 
-Until OmniTab gets its tray menu, you choose in a settings file whether the switcher shows on every monitor or only on the one you're using: see [the guide](docs/guide.md).
+Until OmniTab gets its tray menu, you choose in a settings file whether the switcher shows on every monitor or only on the one you're using, and whether each monitor lists only its own windows: see [the guide](docs/guide.md).
 
 ## Known limitation
 

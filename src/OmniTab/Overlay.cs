@@ -15,8 +15,9 @@ namespace OmniTab;
 /// <summary>
 /// The switcher's panel on one monitor: a topmost window that never takes the focus, with
 /// one tile per window (its icon, title and live thumbnail) and a border around the selected
-/// one. A normal window with its DWM frame extended over it, so it's see-through
-/// (docs/research/overlay.md). A click on a tile raises <see cref="TileClicked"/>.
+/// one; with the window filter and no windows on its monitor, only a line saying so. A normal
+/// window with its DWM frame extended over it, so it's see-through (docs/research/overlay.md).
+/// A click on a tile raises <see cref="TileClicked"/>.
 /// </summary>
 internal sealed class Overlay : Window
 {
@@ -33,6 +34,10 @@ internal sealed class Overlay : Window
     private const double SelectionThickness = 3;
     private const double TileCornerRadius = 8;
     private const double SlotCornerRadius = 4;
+    private const double MessageFontSize = 15;
+    private const double MessagePadding = 24;
+
+    private const string NoWindowsText = "No windows on this monitor";
 
     // 90 %: at 80 % the text of the window behind showed through clearly enough to distract.
     private static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xE6, 0x20, 0x20, 0x20));
@@ -53,6 +58,9 @@ internal sealed class Overlay : Window
     // One per tile, 0 where DWM couldn't make one.
     private readonly List<nint> _thumbnails = [];
     private PixelRect _placement;
+
+    // The prepared panel's size in pixels; 0 x 0 before it's prepared.
+    private PixelSize _panelSize;
     private Brush _selectionBrush = Brushes.White;
     private int _selected = -1;
 
@@ -123,8 +131,11 @@ internal sealed class Overlay : Window
         init => _canvas.IsHitTestVisible = !value;
     }
 
-    /// <summary>The prepared panel's tiles, for moving the selection by row; null when there's no panel.</summary>
+    /// <summary>The prepared panel's tiles, for moving the selection by row; null when it shows none.</summary>
     public TileLayout? Layout { get; private set; }
+
+    /// <summary>Whether the last <see cref="Prepare"/> left something to show: tiles, or the line that there are none.</summary>
+    public bool IsPrepared { get; private set; }
 
     /// <summary>The monitor it shows on.</summary>
     public MonitorInfo Monitor => _monitor;
@@ -146,8 +157,9 @@ internal sealed class Overlay : Window
     /// hidden. False when there's nothing to show.
     /// </summary>
     /// <param name="windows">The windows, in the switcher's order.</param>
-    /// <param name="selected">The selected window's place in the list.</param>
-    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected)
+    /// <param name="selected">The selected window's place in the list; -1 for none.</param>
+    /// <param name="sayIfEmpty">Without windows, show a line that this monitor has none (the window filter).</param>
+    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, bool sayIfEmpty)
     {
         ReleaseThumbnails();
         _canvas.Children.Clear();
@@ -157,7 +169,9 @@ internal sealed class Overlay : Window
         _selected = -1;
         _hoveredTile = -1;
         _pressedTile = -1;
+        _panelSize = default;
         Layout = null;
+        IsPrepared = false;
 
         PixelRect work = _monitor.WorkArea;
         // Made while the panel is hidden, as their sizes give the tiles their shapes: the
@@ -175,7 +189,13 @@ internal sealed class Overlay : Window
         TileLayout layout = TileLayout.Arrange(sizes, maxPanel, TileMetrics.ForScale(scale));
         if (layout.Tiles.Count == 0)
         {
-            return false;
+            if (!sayIfEmpty)
+            {
+                return false;
+            }
+
+            PrepareMessage(NoWindowsText);
+            return true;
         }
 
         Layout = layout;
@@ -188,17 +208,9 @@ internal sealed class Overlay : Window
             ShowThumbnail(_thumbnails[i], layout.Tiles[i].Thumbnail);
         }
 
-        _canvas.Width = layout.Panel.Width / scale;
-        _canvas.Height = layout.Panel.Height / scale;
-        FitToScale(DrawScale);
-        // Centred; a panel larger than the work area (hundreds of windows) starts at its top-left.
-        _placement = new PixelRect(
-            work.X + Math.Max(0, (work.Width - layout.Panel.Width) / 2),
-            work.Y + Math.Max(0, (work.Height - layout.Panel.Height) / 2),
-            layout.Panel.Width,
-            layout.Panel.Height);
-        Place(0);
+        PlaceCentred(layout.Panel);
         Select(selected);
+        IsPrepared = true;
         return true;
     }
 
@@ -246,6 +258,41 @@ internal sealed class Overlay : Window
         _selected = index;
         Paint(before);
         Paint(_selected);
+    }
+
+    // Only this line of text, on a panel just big enough for it.
+    private void PrepareMessage(string message)
+    {
+        TextBlock text = new() { Text = message, Foreground = Brushes.White, FontSize = MessageFontSize };
+        AutomationProperties.SetAutomationId(text, GuiTestContract.NoWindowsId);
+        Canvas.SetLeft(text, MessagePadding);
+        Canvas.SetTop(text, MessagePadding);
+        _canvas.Children.Add(text);
+
+        // In the canvas's units, which are the monitor's scale's.
+        text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double scale = _monitor.Scale;
+        PlaceCentred(new PixelSize(
+            (int)Math.Ceiling((text.DesiredSize.Width + (2 * MessagePadding)) * scale),
+            (int)Math.Ceiling((text.DesiredSize.Height + (2 * MessagePadding)) * scale)));
+        IsPrepared = true;
+    }
+
+    // Sizes the canvas and the window for a panel of this size in pixels, and places it in the
+    // middle of the work area; a panel larger than that (hundreds of windows) starts at its top-left.
+    private void PlaceCentred(PixelSize panel)
+    {
+        PixelRect work = _monitor.WorkArea;
+        _panelSize = panel;
+        _canvas.Width = panel.Width / _monitor.Scale;
+        _canvas.Height = panel.Height / _monitor.Scale;
+        FitToScale(DrawScale);
+        _placement = new PixelRect(
+            work.X + Math.Max(0, (work.Width - panel.Width) / 2),
+            work.Y + Math.Max(0, (work.Height - panel.Height) / 2),
+            panel.Width,
+            panel.Height);
+        Place(0);
     }
 
     private static Brush Frozen(Color color)
@@ -323,10 +370,10 @@ internal sealed class Overlay : Window
     {
         double stretch = _monitor.Scale / drawScale;
         _canvas.LayoutTransform = stretch == 1 ? Transform.Identity : new ScaleTransform(stretch, stretch);
-        if (Layout != null)
+        if (_panelSize.Width > 0)
         {
-            Width = Layout.Panel.Width / drawScale;
-            Height = Layout.Panel.Height / drawScale;
+            Width = _panelSize.Width / drawScale;
+            Height = _panelSize.Height / drawScale;
         }
     }
 

@@ -7,20 +7,21 @@ using OmniTab.Core;
 namespace OmniTab;
 
 /// <summary>
-/// The switcher's panels, one per monitor, all showing the same list and selection; in
-/// active-monitor mode only the active monitor's shows. Made at start, and made again at an
-/// Alt+Tab when the monitors changed: one plugged in or out, another scale or work area,
-/// another primary.
+/// The switcher's panels, one per monitor, each showing its list and selection from
+/// <see cref="SwitcherLists"/>; in active-monitor mode only the active monitor's shows; with
+/// the window filter, a monitor without windows says so. Made
+/// at start, and made again at an Alt+Tab when the monitors changed: one plugged in or out,
+/// another scale or work area, another primary.
 /// </summary>
 internal sealed class Overlays
 {
     private readonly bool _ignoresMouse;
     private List<Overlay> _overlays = [];
 
-    // The panels this switch uses, chosen at Prepare.
-    private List<Overlay> _used = [];
+    // The panels this switch uses, with what each lists; chosen at Prepare.
+    private List<(Overlay Overlay, PanelList Panel)> _used = [];
+    private SwitcherLists? _lists;
     private IReadOnlyList<MonitorInfo> _monitors = [];
-    private IReadOnlyList<WindowInfo> _windows = [];
 
     /// <param name="ignoresMouse">For the GUI test's copy: <see cref="Overlay.IgnoresMouse"/>.</param>
     public Overlays(bool ignoresMouse)
@@ -29,36 +30,14 @@ internal sealed class Overlays
         MakeFor(MonitorReader.ReadAll());
     }
 
-    /// <summary>A tile was clicked on any panel: its place in the list.</summary>
-    public event Action<int>? TileClicked;
+    /// <summary>A tile was clicked on any panel: its window.</summary>
+    public event Action<WindowInfo>? TileClicked;
 
     /// <summary>How many panels this switch uses: one per monitor, or the active monitor's.</summary>
     public int Count => _used.Count;
 
-    /// <summary>
-    /// The rows Up and Down follow: those of this switch's panel on the mouse's monitor, else
-    /// of its first panel with tiles; null when no panel has any.
-    /// </summary>
-    public TileLayout? Rows
-    {
-        get
-        {
-            nint underCursor = MonitorReader.UnderCursor();
-            return _used.FirstOrDefault(overlay => overlay.Monitor.Handle == underCursor && overlay.Layout != null)?.Layout
-                ?? _used.FirstOrDefault(overlay => overlay.Layout != null)?.Layout;
-        }
-    }
-
-    /// <summary>
-    /// Lays out the panels the settings choose (<see cref="PanelMonitors"/>), still hidden,
-    /// after making the panels again if the monitors changed. False when no panel has
-    /// anything to show.
-    /// </summary>
-    /// <param name="windows">The windows, in the switcher's order.</param>
-    /// <param name="selected">The selected window's place in the list.</param>
-    /// <param name="settings">The display mode.</param>
-    /// <param name="frontMonitor">The monitor of the window in front when it has a tile; else 0.</param>
-    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, Settings settings, nint frontMonitor)
+    /// <summary>The monitors, read again; the panels are made again first if they changed.</summary>
+    public IReadOnlyList<MonitorInfo> ReadMonitors()
     {
         IReadOnlyList<MonitorInfo> monitors = MonitorReader.ReadAll();
         if (!monitors.SequenceEqual(_monitors))
@@ -66,13 +45,26 @@ internal sealed class Overlays
             MakeFor(monitors);
         }
 
-        IReadOnlyList<MonitorInfo> chosen = PanelMonitors.Choose(_monitors, settings, MonitorReader.UnderCursor(), frontMonitor);
-        _used = _overlays.Where(overlay => chosen.Contains(overlay.Monitor)).ToList();
-        _windows = windows;
+        return _monitors;
+    }
+
+    /// <summary>
+    /// Lays out the switcher's panels, still hidden, each with its own list. False when no
+    /// panel has anything to show.
+    /// </summary>
+    /// <param name="lists">The panels and what they list, for the monitors <see cref="ReadMonitors"/> gave.</param>
+    public bool Prepare(SwitcherLists lists)
+    {
+        _used = [];
+        _lists = lists;
         bool any = false;
-        foreach (Overlay overlay in _used)
+        foreach (PanelList panel in lists.Panels)
         {
-            any |= overlay.Prepare(windows, selected);
+            if (_overlays.FirstOrDefault(overlay => overlay.Monitor == panel.Monitor) is Overlay overlay)
+            {
+                _used.Add((overlay, panel));
+                any |= overlay.Prepare(panel.Windows, lists.ShownSelection(panel), sayIfEmpty: lists.IsFiltered);
+            }
         }
 
         return any;
@@ -84,19 +76,27 @@ internal sealed class Overlays
     /// </summary>
     public void Reveal()
     {
-        List<Overlay> prepared = _used.Where(overlay => overlay.Layout != null).ToList();
+        List<(Overlay Overlay, PanelList Panel)> prepared = _used.Where(used => used.Overlay.IsPrepared).ToList();
         if (prepared.Count == 0)
         {
             return;
         }
 
         // At the largest scale; WPF shrinks them on the other monitors.
-        int pixels = Overlay.IconPixels(prepared.Max(overlay => overlay.Monitor.Scale));
+        int pixels = Overlay.IconPixels(prepared.Max(used => used.Overlay.Monitor.Scale));
         HashSet<uint> slowThreads = [];
-        List<ImageSource?> icons = _windows.Select(window => (ImageSource?)IconReader.Read(window.Handle, pixels, slowThreads)).ToList();
-        foreach (Overlay overlay in prepared)
+        Dictionary<nint, ImageSource?> icons = [];
+        foreach (WindowInfo window in prepared.SelectMany(used => used.Panel.Windows))
         {
-            overlay.Reveal(icons);
+            if (!icons.ContainsKey(window.Handle))
+            {
+                icons[window.Handle] = IconReader.Read(window.Handle, pixels, slowThreads);
+            }
+        }
+
+        foreach ((Overlay overlay, PanelList panel) in prepared)
+        {
+            overlay.Reveal(panel.Windows.Select(window => icons[window.Handle]).ToList());
             NoteScale(overlay);
         }
     }
@@ -110,19 +110,29 @@ internal sealed class Overlays
         }
     }
 
-    /// <summary>Moves the selection border to the tile at this place in the list, on this switch's panels.</summary>
-    public void Select(int index)
+    /// <summary>Moves each panel's selection border to the tile it shows as selected.</summary>
+    public void ShowSelection()
     {
-        foreach (Overlay overlay in _used)
+        foreach ((Overlay overlay, PanelList panel) in _used)
         {
-            overlay.Select(index);
+            overlay.Select(_lists?.ShownSelection(panel) ?? -1);
         }
     }
 
-    /// <summary>For the GUI test: as a click on the tile at this place in the list, on a shown panel.</summary>
+    /// <summary>The rows of this panel's tiles, for Up and Down; null when it shows none.</summary>
+    public TileLayout? RowsOf(PanelList panel)
+    {
+        return _used.FirstOrDefault(used => used.Panel == panel).Overlay?.Layout;
+    }
+
+    /// <summary>
+    /// For the GUI test: as a click on the tile at this place in its list, on the active panel
+    /// (the mouse's monitor's) if it shows, else on a shown one.
+    /// </summary>
     public void ClickTile(int index)
     {
-        _overlays.FirstOrDefault(overlay => overlay.IsVisible)?.ClickTile(index);
+        Overlay? active = _used.FirstOrDefault(used => used.Panel == _lists?.Active && used.Overlay.IsVisible).Overlay;
+        (active ?? _overlays.FirstOrDefault(overlay => overlay.IsVisible))?.ClickTile(index);
     }
 
     // A shown panel has its monitor's scale in WPF (docs/research/overlay.md); it's stretched
@@ -160,7 +170,16 @@ internal sealed class Overlays
     private Overlay Make(MonitorInfo monitor)
     {
         Overlay overlay = new(monitor) { IgnoresMouse = _ignoresMouse };
-        overlay.TileClicked += index => TileClicked?.Invoke(index);
+        overlay.TileClicked += index => OnTileClicked(overlay, index);
         return overlay;
+    }
+
+    private void OnTileClicked(Overlay overlay, int index)
+    {
+        PanelList? panel = _used.FirstOrDefault(used => used.Overlay == overlay).Panel;
+        if (panel != null && index >= 0 && index < panel.Windows.Count)
+        {
+            TileClicked?.Invoke(panel.Windows[index]);
+        }
     }
 }

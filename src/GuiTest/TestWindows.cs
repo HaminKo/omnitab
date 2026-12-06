@@ -79,6 +79,9 @@ internal sealed class TestWindows : IDisposable
     /// <summary>The windows' handles; window number n is at n - 1.</summary>
     public IReadOnlyList<nint> Handles => _handles;
 
+    /// <summary>The handle of window 3's dialog.</summary>
+    public nint DialogHandle { get; private set; }
+
     /// <summary>The title of window number n, counted from 1.</summary>
     public static string TitleOf(int number)
     {
@@ -147,11 +150,20 @@ internal sealed class TestWindows : IDisposable
         return false;
     }
 
-    /// <summary>Moves window number n so its top-left corner is here.</summary>
+    /// <summary>Moves window number n so its top-left corner is here; window 3's dialog moves with it.</summary>
     public void MoveTo(int number, Point place)
     {
         Form form = _forms[number - 1];
-        form.Invoke(() => form.Location = place);
+        form.Invoke(() =>
+        {
+            Size shift = new(place.X - form.Left, place.Y - form.Top);
+            form.Location = place;
+            if (number == WithDialog)
+            {
+                // The dialog comes after the windows.
+                _forms[Count].Location += shift;
+            }
+        });
     }
 
     public void Dispose()
@@ -223,6 +235,7 @@ internal sealed class TestWindows : IDisposable
         };
         dialog.Show();
         _forms.Add(dialog);
+        DialogHandle = dialog.Handle;
     }
 
     // A plain window with a big label, shown without taking the front from the user.

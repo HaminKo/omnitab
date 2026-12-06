@@ -37,6 +37,12 @@ public static class GuiTestContract
     /// </summary>
     public const int SettingsMessage = 0x8003;
 
+    /// <summary>
+    /// The automation id of the line "No windows on this monitor", on a panel without tiles
+    /// (the window filter).
+    /// </summary>
+    public const string NoWindowsId = "NoWindows";
+
     /// <summary>The ItemStatus of the selected tile's title; the others have none.</summary>
     public const string SelectedStatus = "selected";
 

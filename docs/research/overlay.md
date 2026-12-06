@@ -70,8 +70,14 @@ Setup: a throwaway WPF program (PerMonitorV2) like the overlay (no border, not a
 - `Overlays` (src/OmniTab) keeps one `Overlay` per monitor, made at start. At each Alt+Tab it reads the monitors again (`MonitorReader`: EnumDisplayMonitors, GetMonitorInfo, GetDpiForMonitor; 1.7 ms) and makes the panels again when anything differs: a monitor plugged in or out, its place, work area or scale, or another primary. So a panel never changes monitor or scale while it lives, except at its first showing (above).
 - Each `Overlay` is made at (0, 0) and moved, still hidden, to its monitor's work area. It lays out with its monitor's scale (`TileMetrics.ForScale`) and centres in that work area.
 - Icons are read once per Alt+Tab, at the largest monitor scale's size, and shared by all panels; WPF shrinks them on a monitor at a smaller scale (in the 100 % screenshot they look fine).
-- Up and Down follow the rows of the panel on the mouse's monitor (`Overlays.Rows`), else of the first panel with tiles.
-- A click on any panel's tile switches (they all show the same list).
+- Up and Down follow the rows of the panel on the mouse's monitor (`Overlays.Rows`), else of the first panel with tiles. **Changed in To do 5 step C:** the rows of `SwitcherLists.Active`, the panel on the mouse's monitor (below).
+- A click on any panel's tile switches (they all show the same list). **Changed in To do 5 step C:** each panel may list other windows; a click reports its tile's window.
+
+## The window filter (To do 5 step C)
+- `SwitcherLists` (Core) holds the open switcher: one `PanelList` per panel (its monitor, its windows, its `Selection`) and the active panel, the one on the mouse's monitor. Without the filter every panel lists the whole list and they share one `Selection`; with it each lists the windows whose `WindowInfo.Monitor` is its monitor and has its own `Selection`, started one step from the window in front if that's on its monitor, else on its first window. A window on a monitor without a panel is left out.
+- A window's monitor: MonitorFromWindow (nearest) when the window is read, only for shown windows. The tile's own window counts, so a group whose tile is a dialog on another monitor is on the dialog's.
+- The mouse's monitor is read every 50 ms while the switcher is open with the filter and more than one panel (a DispatcherTimer), and again at every key, so Tab or releasing Alt never acts on the panel the mouse just left. Only the active panel shows its selection; a panel whose monitor has no windows shows the line "No windows on this monitor" (TextBlock measured, plus 24 DIP padding, centred), and releasing Alt there switches to nothing.
+- `Overlays` reads each window's icon once, keyed by its handle, and gives each panel its own list's icons.
 
 ## Time to open on three monitors (measured 2026-12-03, To do 5 step A)
 A throwaway program linking the real files (Overlays, Overlay, MonitorReader, IconReader, WindowReader), the owner's 39 windows, three monitors (two at 150 %, one at 100 %), five Alt+Tabs in a row, each panel shown about 150 ms:

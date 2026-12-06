@@ -23,9 +23,11 @@ internal static class Screenshots
     /// The screens, in the order they're taken. "scale": the panel on a monitor at another
     /// scale than the primary's, first, so it's that panel's first showing (the one WPF lays
     /// out at the primary's scale, docs/research/overlay.md); skipped without such a monitor.
-    /// "switcher" and "minimized": the primary monitor's panel.
+    /// "switcher" and "minimized": the primary monitor's panel. "empty": with the window filter,
+    /// the panel of the first monitor that isn't the primary, which has none of the test's
+    /// windows; skipped with one monitor.
     /// </summary>
-    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized"];
+    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "empty"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
@@ -42,7 +44,7 @@ internal static class Screenshots
 
     /// <summary>
     /// The work areas the named screens need a backdrop on: the primary monitor's, where the
-    /// test's windows are, and for "scale" that monitor's.
+    /// test's windows are, and for "scale" and "empty" their monitors'.
     /// </summary>
     public static List<Rectangle> BackdropAreas(IReadOnlyCollection<string> names)
     {
@@ -50,6 +52,11 @@ internal static class Screenshots
         if (names.Contains("scale") && OtherScale() is Screen other)
         {
             areas.Add(other.WorkingArea);
+        }
+
+        if (names.Contains("empty") && NotPrimary() is Screen empty && !areas.Contains(empty.WorkingArea))
+        {
+            areas.Add(empty.WorkingArea);
         }
 
         return areas;
@@ -66,11 +73,23 @@ internal static class Screenshots
                 continue;
             }
 
-            Screen? screen = name == "scale" ? OtherScale() : Screen.PrimaryScreen;
+            Screen? screen = name switch
+            {
+                "scale" => OtherScale(),
+                "empty" => NotPrimary(),
+                _ => Screen.PrimaryScreen,
+            };
             if (screen == null)
             {
-                Console.WriteLine($"\"{name}\" skipped: no monitor has another scale than the primary's.");
+                Console.WriteLine(name == "scale"
+                    ? $"\"{name}\" skipped: no monitor has another scale than the primary's."
+                    : $"\"{name}\" skipped: there's only one monitor.");
                 continue;
+            }
+
+            if (name == "empty")
+            {
+                app.Send(new Settings { OnlyWindowsOnThisMonitor = true });
             }
 
             if (name == "minimized")
@@ -82,9 +101,16 @@ internal static class Screenshots
 
             app.Send(SwitchCommand.OpenForward);
             WaitUntil($"\"{name}\": Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
-            List<TileView> tiles = Program.WaitForTiles(app);
-            if (name == "minimized")
+            if (name == "empty")
             {
+                WaitUntil(
+                    $"with the window filter, the panel on {Program.Where(screen)} says \"No windows on this monitor\"",
+                    () => TestedApp.SaysNoWindows(app.SwitcherOn(screen)),
+                    app.State);
+            }
+            else if (name == "minimized")
+            {
+                List<TileView> tiles = Program.WaitForTiles(app);
                 int target = Program.TileOf(app, tiles, Minimized);
                 while (Program.SelectedIndex(app) != target)
                 {
@@ -93,6 +119,7 @@ internal static class Screenshots
             }
             else
             {
+                Program.WaitForTiles(app);
                 Program.CheckSelected(app, 0, "tile 1 is selected");
             }
 
@@ -101,6 +128,10 @@ internal static class Screenshots
             app.Send(SwitchCommand.Cancel);
             WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
             Program.CheckFrontNotTaken(app, "the window in front is still the same");
+            if (name == "empty")
+            {
+                app.Send(new Settings());
+            }
         }
     }
 
@@ -109,6 +140,12 @@ internal static class Screenshots
     {
         Screen? primary = Screen.PrimaryScreen;
         return primary == null ? null : Screen.AllScreens.FirstOrDefault(screen => DpiOf(screen) != DpiOf(primary));
+    }
+
+    // The first monitor that isn't the primary; null with one monitor.
+    private static Screen? NotPrimary()
+    {
+        return Screen.AllScreens.FirstOrDefault(screen => !screen.Primary);
     }
 
     private static uint DpiOf(Screen screen)

@@ -17,6 +17,9 @@ public partial class App : Application
     // The switcher shows this long after Alt+Tab, so a quick Alt+Tab switches without a flash.
     private static readonly TimeSpan RevealDelay = TimeSpan.FromMilliseconds(100);
 
+    // With the window filter, how often the mouse's monitor is read while the switcher is open.
+    private static readonly TimeSpan FollowInterval = TimeSpan.FromMilliseconds(50);
+
     // Until To do 6, which removes the console.
     private const string TestCommandsHelp =
         "Commands (type, then Enter): reload = read the settings file again, used from the next Alt+Tab on.\n"
@@ -31,15 +34,15 @@ public partial class App : Application
     private GuiTestWindow? _guiTestWindow;
     private Overlays? _overlays;
     private DispatcherTimer? _revealTimer;
+    private DispatcherTimer? _followTimer;
 
     // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
     // ones listed; 0 in the user's copy.
     private uint _testProcess;
     private Process? _testProcessHandle;
 
-    // The open switcher's list and selection; the selection is null while it's closed.
-    private IReadOnlyList<WindowInfo> _list = [];
-    private Selection? _selection;
+    // The open switcher's panels, lists and selections; null while it's closed.
+    private SwitcherLists? _switcher;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -77,6 +80,8 @@ public partial class App : Application
         };
         _overlays = overlays;
         _revealTimer = revealTimer;
+        _followTimer = new DispatcherTimer { Interval = FollowInterval };
+        _followTimer.Tick += (_, _) => FollowMouse();
 
         // The hook's thread only posts; the commands run here, one after another.
         Dispatcher dispatcher = Dispatcher;
@@ -193,10 +198,6 @@ public partial class App : Application
     {
         _settings = settings;
         Console.WriteLine($"{what}: {settings.Describe()}.");
-        if (settings.OnlyWindowsOnThisMonitor)
-        {
-            Console.WriteLine("    The window filter comes in To do 5 step C; until then every panel lists all windows.");
-        }
     }
 
     private static void OnReinstalled(bool installed)
@@ -215,88 +216,100 @@ public partial class App : Application
             return;
         }
 
-        if (_selection == null)
+        if (_switcher is not SwitcherLists switcher)
         {
             return;
         }
 
+        // The keys act on the panel on the mouse's monitor, also before the timer saw it move there.
+        FollowMouse();
         switch (command)
         {
             case SwitchCommand.Forward:
-                _selection.MoveForward();
-                ShowSelection(_selection.Index);
+                switcher.MoveForward();
+                ShowSelection(switcher);
                 break;
             case SwitchCommand.Back:
-                _selection.MoveBack();
-                ShowSelection(_selection.Index);
+                switcher.MoveBack();
+                ShowSelection(switcher);
                 break;
             case SwitchCommand.Up:
-                // By the rows of the panel on the mouse's monitor; without a panel nothing moves.
-                _selection.MoveTo(_overlays?.Rows?.TileAbove(_selection.Index) ?? _selection.Index);
-                ShowSelection(_selection.Index);
-                break;
             case SwitchCommand.Down:
-                _selection.MoveTo(_overlays?.Rows?.TileBelow(_selection.Index) ?? _selection.Index);
-                ShowSelection(_selection.Index);
+                MoveByRow(switcher, up: command == SwitchCommand.Up);
+                ShowSelection(switcher);
                 break;
             case SwitchCommand.Switch:
-                SwitchAndClose("Alt released");
+                // Hidden first, so it isn't over the window coming to the front.
+                CloseSwitcher();
+                SwitchTo(switcher.Selected, "Alt released");
                 break;
             case SwitchCommand.Cancel:
-                CloseOverlay();
+                CloseSwitcher();
                 Console.WriteLine("Esc: cancelled.");
-                _selection = null;
                 break;
             case SwitchCommand.CancelAltLost:
-                CloseOverlay();
+                CloseSwitcher();
                 Console.WriteLine("Alt was released where OmniTab couldn't see it: cancelled.");
-                _selection = null;
                 break;
         }
     }
 
-    private void OnTileClicked(int index)
+    // The active panel becomes the one on the mouse's monitor. With the window filter its
+    // selection shows there at once, and the other panels show none.
+    private void FollowMouse()
     {
-        if (_selection == null)
+        if (_switcher is SwitcherLists switcher && switcher.Follow(MonitorReader.UnderCursor()) && switcher.IsFiltered)
+        {
+            _overlays?.ShowSelection();
+            Console.WriteLine($"The mouse is on {Where(switcher.Active?.Monitor)}: > {DescribeSelected(switcher.Active)}");
+        }
+    }
+
+    // By the rows of the active panel's tiles; without tiles nothing moves.
+    private void MoveByRow(SwitcherLists switcher, bool up)
+    {
+        if (switcher.Active is PanelList panel && _overlays?.RowsOf(panel) is TileLayout rows)
+        {
+            int from = panel.Selection.Index;
+            switcher.MoveTo(up ? rows.TileAbove(from) : rows.TileBelow(from));
+        }
+    }
+
+    private void OnTileClicked(WindowInfo window)
+    {
+        if (_switcher == null)
         {
             return;
         }
 
         // Alt is still held, so the hook still thinks the switcher is open.
         _keyboardHook?.EndSwitch();
-        _selection.MoveTo(index);
-        SwitchAndClose("Click");
+        CloseSwitcher();
+        SwitchTo(window, "Click");
     }
 
-    private void ShowSelection(int index)
+    private void ShowSelection(SwitcherLists switcher)
     {
-        _overlays?.Select(index);
-        Console.WriteLine($"> {Describe(index)}");
+        _overlays?.ShowSelection();
+        Console.WriteLine($"> {DescribeSelected(switcher.Active)}");
     }
 
-    private void SwitchAndClose(string cause)
-    {
-        // Hidden first, so it isn't over the window coming to the front.
-        CloseOverlay();
-        SwitchToSelected(cause);
-        _selection = null;
-    }
-
-    private void CloseOverlay()
+    private void CloseSwitcher()
     {
         _revealTimer?.Stop();
+        _followTimer?.Stop();
         _overlays?.Dismiss();
+        _switcher = null;
     }
 
-    private void SwitchToSelected(string cause)
+    private void SwitchTo(WindowInfo? target, string cause)
     {
-        if (_selection is not { Index: >= 0 } selection)
+        if (target == null)
         {
             Console.WriteLine($"{cause}: no windows to switch to.");
             return;
         }
 
-        WindowInfo target = _list[selection.Index];
         SwitchResult switched = WindowSwitcher.SwitchTo(target.Handle);
         if (switched.Way is SwitchWay.Direct or SwitchWay.HarmlessKey or SwitchWay.AttachThreadInput)
         {
@@ -313,8 +326,7 @@ public partial class App : Application
             _ => "the window was closed meanwhile",
         };
         string restored = switched.WasMinimized ? ", restore from minimized started" : "";
-        Console.WriteLine(
-            $"{cause}: switch to {Describe(selection.Index).TrimStart()}: {result}{restored} ({switched.Milliseconds} ms)");
+        Console.WriteLine($"{cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms)");
     }
 
     private static string DescribeWindow(nint hwnd)
@@ -336,36 +348,75 @@ public partial class App : Application
         }
 
         IReadOnlyList<WindowInfo> windows = WindowReader.ReadAll(_testProcess);
-        _list = _mru.Arrange(windows);
-        bool frontIsFirst = _list.Count > 0 && new WindowFilter(windows).TileOf(front) == _list[0].Handle;
-        _selection = new Selection(_list.Count, frontIsFirst, backward);
+        IReadOnlyList<WindowInfo> list = _mru.Arrange(windows);
+        bool frontIsFirst = list.Count > 0 && new WindowFilter(windows).TileOf(front) == list[0].Handle;
 
         // The window in front itself (a dialog rather than its main window), if it has a tile.
         nint frontMonitor = frontIsFirst ? MonitorReader.OfWindow(front) : 0;
-        if (_overlays != null && _overlays.Prepare(_list, _selection.Index, _settings, frontMonitor))
+        IReadOnlyList<MonitorInfo> monitors = _overlays?.ReadMonitors() ?? MonitorReader.ReadAll();
+        SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
+        _switcher = switcher;
+        if (_overlays != null && _overlays.Prepare(switcher))
         {
             _revealTimer?.Start();
+        }
+
+        // Stopped first, so a new Alt+Tab while open starts it again.
+        _followTimer?.Stop();
+        if (switcher.FollowsMouse)
+        {
+            _followTimer?.Start();
         }
 
         timer.Stop();
 
         Console.WriteLine();
         Console.WriteLine(
-            $"--- {DateTime.Now:HH:mm:ss} {(backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {_list.Count} windows, used last first "
+            $"--- {DateTime.Now:HH:mm:ss} {(backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
             + $"({windows.Count} top-level windows read, thumbnails made and {_overlays?.Count ?? 0} panels laid out in {timer.ElapsedMilliseconds} ms)");
-        if (_list.Count > 0 && !frontIsFirst)
+        if (list.Count > 0 && !frontIsFirst)
         {
             Console.WriteLine("    The window in front has no tile.");
         }
 
-        for (int i = 0; i < _list.Count; i++)
+        if (!switcher.IsFiltered)
         {
-            Console.WriteLine($"{(i == _selection.Index ? ">" : " ")} {Describe(i)}");
+            // One selection, shared by every panel.
+            PrintList(list, switcher.Active?.Selection.Index ?? -1);
+            return;
+        }
+
+        foreach (PanelList panel in switcher.Panels)
+        {
+            Console.WriteLine($"  On {Where(panel.Monitor)}{(panel.Windows.Count == 0 ? ": no windows" : ":")}");
+            PrintList(panel.Windows, switcher.ShownSelection(panel));
         }
     }
 
-    private string Describe(int index)
+    // The list with a > on the selected window.
+    private static void PrintList(IReadOnlyList<WindowInfo> windows, int selected)
     {
-        return index < 0 ? "nothing (no windows)" : $"{index + 1,3}  {_list[index].Title}  [{_list[index].ClassName}]";
+        for (int i = 0; i < windows.Count; i++)
+        {
+            Console.WriteLine($"{(i == selected ? ">" : " ")} {i + 1,3}  {Describe(windows[i])}");
+        }
+    }
+
+    private static string Where(MonitorInfo? monitor)
+    {
+        return monitor == null ? "no monitor"
+            : monitor.IsPrimary ? "the primary monitor"
+            : $"the monitor at {monitor.Bounds.X},{monitor.Bounds.Y}";
+    }
+
+    private static string Describe(WindowInfo window)
+    {
+        return $"{window.Title}  [{window.ClassName}]";
+    }
+
+    // The panel's selected window with its place in the list.
+    private static string DescribeSelected(PanelList? panel)
+    {
+        return panel?.Selected is WindowInfo window ? $"{panel.Selection.Index + 1,3}  {Describe(window)}" : "nothing (no windows)";
     }
 }

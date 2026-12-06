@@ -49,6 +49,7 @@ internal static class WindowReader
             IsCloaked = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0,
             Title = ReadText((buffer, size) => GetWindowTextW(hwnd, buffer, size)),
             ClassName = ReadText((buffer, size) => GetClassNameW(hwnd, buffer, size)),
+            Monitor = MonitorReader.OfWindow(hwnd),
         };
     }
 }

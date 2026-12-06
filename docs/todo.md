@@ -1,7 +1,7 @@
 ## Where we are
-- Now: To do 5, step C (the window filter)
+- Now: To do 5, step D (monitors plugged in and out)
 - Next: To do 6, 7, 8, 10, 9
-- Updated: 2026-12-05
+- Updated: 2026-12-06
 
 ## To do
 Next number: 11. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.

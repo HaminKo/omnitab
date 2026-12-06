@@ -38,7 +38,13 @@ Answered 2026-12-03 (the owner took every suggestion; docs/decisions.md, "How th
   - `onlyWindowsOnThisMonitor` is read but only prints "comes in step C".
   - User docs: docs/guide.md (the file format and `reload`); the README links to it.
   - GUI test: SettingsMessage (one bit per setting); one panel on the right monitor for cursor and foreground. TestWindows.MoveNextTo puts a test window off-screen in the middle of a monitor's side (next to a corner another monitor can be nearer; docs/research/gui-testing.md): step C can reuse it.
-- [ ] Step C: the window filter. WindowInfo gets its monitor; Core: a list and selection per monitor, unit-tested for every mode and filter, empty monitors included; the cursor's monitor checked every 50 ms while open; the "No windows on this monitor" panel. GUI test: test windows off-screen next to different monitors. (~300 lines)
+- [x] Step C (done 2026-12-06): the window filter.
+  - Built in two halves, the refactor first (no visible change): WindowInfo.Monitor (MonitorFromWindow, nearest); SwitcherLists and PanelList (Core): with the filter each panel has its own list and selection, without it they share one. `Active` is the mouse's monitor's panel (at the start, without one there, the primary's, else the first); the keys, Up/Down and releasing Alt use it. With the filter only the active panel shows its selection.
+  - Each filtered panel starts on its second window when the window in front is its first, else on its first; backward on its last. In active mode a window on a monitor without a panel is left out.
+  - The mouse's monitor is read every 50 ms while the switcher is open (filter and more than one panel only) and again at each key.
+  - The owner's choices ("go with your suggestions"): with the filter every empty panel says "No windows on this monitor" (the switcher's dark look, just big enough for the text) and releasing Alt there does nothing; without it and no windows, nothing shows, as before. The console prints each monitor's list and a line when the selection moves to another monitor.
+  - GUI test: test windows next to two monitors (window 3's dialog moves with it); the `empty` screenshot.
+  - For step D: Overlays.ReadMonitors makes the panels again at an Alt+Tab when the monitors changed; App.CloseSwitcher stops both timers and hides the panels, so a display change can call it.
 - [ ] Step D: monitors plugged in and out. A display change closes an open switcher; the GUI test sends a fake one. Also: a monitor that fails to read at an Alt+Tab makes the panels again twice (without it, then with it); fine to leave if no case is seen. (~80 lines)
 
 ## Test

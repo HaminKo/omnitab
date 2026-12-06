@@ -221,6 +221,18 @@ internal sealed class TestedApp : IDisposable
         return tiles;
     }
 
+    /// <summary>Whether a shown panel says its monitor has no windows (the window filter).</summary>
+    public static bool SaysNoWindows(nint switcher)
+    {
+        if (switcher == 0 || !IsWindowVisible(switcher))
+        {
+            return false;
+        }
+
+        PropertyCondition id = new(AutomationElement.AutomationIdProperty, GuiTestContract.NoWindowsId);
+        return AutomationElement.FromHandle(switcher).FindFirst(TreeScope.Descendants, id) != null;
+    }
+
     /// <summary>The switcher's state in words, for a failed check's message.</summary>
     public string State()
     {
