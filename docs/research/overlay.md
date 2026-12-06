@@ -67,7 +67,7 @@ Setup: a throwaway WPF program (PerMonitorV2) like the overlay (no border, not a
 - So the overlay stays a WPF Window: it lays out at the monitor's scale and stretches the canvas by monitor scale / WPF's scale (`FitToScale`), which is 1 except for the first showing of a new panel on a monitor at another scale than the primary's. The screenshots' `scale` picture checks how that first showing looks.
 
 ## One panel per monitor (To do 5 step A)
-- `Overlays` (src/OmniTab) keeps one `Overlay` per monitor, made at start. At each Alt+Tab it reads the monitors again (`MonitorReader`: EnumDisplayMonitors, GetMonitorInfo, GetDpiForMonitor; 1.7 ms) and makes the panels again when anything differs: a monitor plugged in or out, its place, work area or scale, or another primary. So a panel never changes monitor or scale while it lives, except at its first showing (above).
+- `Overlays` (src/OmniTab) keeps one `Overlay` per monitor, made at start. At each Alt+Tab it reads the monitors again (`MonitorReader`: EnumDisplayMonitors, GetMonitorInfo, GetDpiForMonitor; 1.7 ms) and makes the panels again when anything differs: a monitor plugged in or out, its place, work area or scale, or another primary. So a panel never changes monitor or scale while it lives, except at its first showing (above). **Added in To do 5 step D:** at WM_DISPLAYCHANGE (`DisplayWatcher`) an open switcher hides at once and shows again 300 ms later, with panels made again for the monitors then, so a monitor plugged in or out never leaves a panel showing on the old layout; a scale or work-area change while it's open is left (docs/decisions.md, 2026-12-06).
 - Each `Overlay` is made at (0, 0) and moved, still hidden, to its monitor's work area. It lays out with its monitor's scale (`TileMetrics.ForScale`) and centres in that work area.
 - Icons are read once per Alt+Tab, at the largest monitor scale's size, and shared by all panels; WPF shrinks them on a monitor at a smaller scale (in the 100 % screenshot they look fine).
 - Up and Down follow the rows of the panel on the mouse's monitor (`Overlays.Rows`), else of the first panel with tiles. **Changed in To do 5 step C:** the rows of `SwitcherLists.Active`, the panel on the mouse's monitor (below).
@@ -85,6 +85,13 @@ A throwaway program linking the real files (Overlays, Overlay, MonitorReader, Ic
 - First Alt+Tab: reading the windows 10 ms, Prepare (117 thumbnails, three layouts) 41 ms, Reveal (39 icons read once, three panels drawn) 317 ms, Dismiss 12 ms.
 - Next four: reading 1 to 2 ms, Prepare 17 to 24 ms, Reveal 52 to 64 ms, Dismiss 13 to 19 ms.
 - One panel (To do 3, 32 windows): Prepare 4 to 6 ms, Reveal 7 ms. So three panels cost about 4x for Prepare and 8x for Reveal; Prepare stays well inside the 100 ms before the panels show. No limit on panels or thumbnails is needed at this size.
+
+## Time to open after plugging in a monitor (measured 2026-12-06, To do 5 step D)
+The owner's OmniTab console, four monitors, about 560 to 585 top-level windows, 20 tiles. Each number is the "read, thumbnails made and panels laid out" time of one Alt+Tab:
+- Right after plugging a monitor in: 2,329 ms, then 537 ms one second later; both made the panels again for 4 monitors, so the monitors still changed between the two (which part changed wasn't logged).
+- Right after unplugging one: 111 ms, panels made again for 3 monitors.
+- Normal Alt+Tabs, monitors unchanged: 19 to 22 ms (4 runs).
+- Cause of the slow ones not known: the log line lumps reading the windows, the thumbnails and making the panels. Guess, not measured: Windows was still setting up the new monitor. Not fixed in step D (only the first one or two Alt+Tabs after a change; the switch still works).
 
 ## Notifications above the panel (measured 2026-12-04, after To do 5 step A)
 ~~The owner saw Windows' notifications (toasts) show above the switcher's panel.~~ Wrong: what showed above it were the popups of the owner's own notification hook, normal always-on-top windows; that hook's Windows toast goes only into the notification center (no banner). See "The notification hook's popups" below. What follows stays true for Windows' own toast banners, which no case has shown above the switcher yet.

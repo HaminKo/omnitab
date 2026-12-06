@@ -39,6 +39,7 @@ internal static class NativeMethods
     public const uint MONITORINFOF_PRIMARY = 1;
     public const int MDT_EFFECTIVE_DPI = 0;
     public const uint WM_GETICON = 0x007F;
+    public const uint WM_DISPLAYCHANGE = 0x007E;
     public const nint ICON_BIG = 1;
     public const nint ICON_SMALL2 = 2;
     public const uint SMTO_ABORTIFHUNG = 0x0002;

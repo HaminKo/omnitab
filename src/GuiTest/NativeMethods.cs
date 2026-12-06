@@ -10,6 +10,9 @@ internal static class NativeMethods
 
     public const int SW_SHOWMINNOACTIVE = 7;
 
+    // Sent by Windows to top-level windows when the monitors changed.
+    public const int WM_DISPLAYCHANGE = 0x007E;
+
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const int MDT_EFFECTIVE_DPI = 0;
 

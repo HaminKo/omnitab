@@ -1,22 +1,22 @@
 ## Where we are
-- Now: To do 5, step D (monitors plugged in and out)
-- Next: To do 6, 7, 8, 10, 9
+- Now: To do 6 (settings, tray menu, Start with Windows, Pause)
+- Next: To do 7, 8, 10, 9
 - Updated: 2026-12-06
 
 ## To do
-Next number: 11. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 12. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 5: Overlays on all monitors, and the display modes (large; user 2026-12-01): docs/todo/05-multi-monitor.md
+- To do 6: Settings, tray menu, Start with Windows, Pause (medium; user 2026-12-01): docs/todo/06-settings-tray.md
 
 ### Bugs me
-- To do 6: Settings, tray menu, Start with Windows, Pause (medium; user 2026-12-01): docs/todo/06-settings-tray.md
 - To do 7: Polish, publish profile and README (medium; user 2026-12-01): docs/todo/07-polish-publish.md
 - To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
 - To do 10: Switching to a minimized window is logged as FAILED (small; user 2026-12-03): docs/todo/10-minimized-switch.md
 - To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
 ### Someday
+- To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files

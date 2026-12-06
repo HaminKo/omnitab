@@ -104,15 +104,23 @@ internal sealed class TestedApp : IDisposable
     /// </summary>
     public nint CommandWindow()
     {
-        nint window = 0;
-        while (true)
+        return OwnWindow(HWND_MESSAGE, GuiTestContract.WindowTitle);
+    }
+
+    /// <summary>
+    /// Posts WM_DISPLAYCHANGE to the test copy's display watcher, as Windows sends it when a
+    /// monitor is plugged in or out; the monitors stay as they are.
+    /// </summary>
+    public void SendDisplayChange()
+    {
+        // A top-level window, hidden; the user's copy has one of the same title.
+        nint watcher = OwnWindow(0, GuiTestContract.DisplayWatcherTitle);
+        if (watcher == 0)
         {
-            window = FindWindowExW(HWND_MESSAGE, window, null, GuiTestContract.WindowTitle);
-            if (window == 0 || ProcessOf(window) == ProcessId)
-            {
-                return window;
-            }
+            throw new CheckFailed($"OmniTab's display watcher isn't there for a display change; {State()}");
         }
+
+        PostMessageW(watcher, WM_DISPLAYCHANGE, 0, 0);
     }
 
     /// <summary>The switcher's windows, one per monitor, shown or not; none before they're made.</summary>
@@ -284,6 +292,21 @@ internal sealed class TestedApp : IDisposable
     {
         Stop();
         _process.Dispose();
+    }
+
+    // The test copy's window of this title under this parent (0: a top-level window); 0 until
+    // it's made. Another process's window of the same title is looked past.
+    private nint OwnWindow(nint parent, string title)
+    {
+        nint window = 0;
+        while (true)
+        {
+            window = FindWindowExW(parent, window, null, title);
+            if (window == 0 || ProcessOf(window) == ProcessId)
+            {
+                return window;
+            }
+        }
     }
 
     private void Post(int message, nint wParam, string what)

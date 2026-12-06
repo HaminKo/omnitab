@@ -38,6 +38,12 @@ public static class GuiTestContract
     public const int SettingsMessage = 0x8003;
 
     /// <summary>
+    /// The title of the hidden window that takes WM_DISPLAYCHANGE (<see cref="DisplayWatcher"/>),
+    /// in the user's copy and the test copy alike; the test posts a fake one to its copy's.
+    /// </summary>
+    public const string DisplayWatcherTitle = "OmniTab display watcher";
+
+    /// <summary>
     /// The automation id of the line "No windows on this monitor", on a panel without tiles
     /// (the window filter).
     /// </summary>

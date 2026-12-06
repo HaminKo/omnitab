@@ -20,6 +20,11 @@ public partial class App : Application
     // With the window filter, how often the mouse's monitor is read while the switcher is open.
     private static readonly TimeSpan FollowInterval = TimeSpan.FromMilliseconds(50);
 
+    // After a display change the switcher shows again this much later, so Windows can finish
+    // changing the monitors, which it can do in several steps (a guess; not measured). Not
+    // made longer by more changes meanwhile, so the switcher never stays hidden for long.
+    private static readonly TimeSpan ReopenDelay = TimeSpan.FromMilliseconds(300);
+
     // Until To do 6, which removes the console.
     private const string TestCommandsHelp =
         "Commands (type, then Enter): reload = read the settings file again, used from the next Alt+Tab on.\n"
@@ -32,9 +37,11 @@ public partial class App : Application
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
     private GuiTestWindow? _guiTestWindow;
+    private DisplayWatcher? _displayWatcher;
     private Overlays? _overlays;
     private DispatcherTimer? _revealTimer;
     private DispatcherTimer? _followTimer;
+    private DispatcherTimer? _reopenTimer;
 
     // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
     // ones listed; 0 in the user's copy.
@@ -82,9 +89,14 @@ public partial class App : Application
         _revealTimer = revealTimer;
         _followTimer = new DispatcherTimer { Interval = FollowInterval };
         _followTimer.Tick += (_, _) => FollowMouse();
+        _reopenTimer = new DispatcherTimer { Interval = ReopenDelay };
+        _reopenTimer.Tick += (_, _) => Reopen();
 
         // The hook's thread only posts; the commands run here, one after another.
         Dispatcher dispatcher = Dispatcher;
+
+        // Through the dispatcher too, so a display change comes after the commands posted before it.
+        _displayWatcher = new DisplayWatcher(() => dispatcher.InvokeAsync(OnDisplayChanged));
         if (testProcess != 0)
         {
             // Ends with its test, also one stopped with Ctrl+C, so none is left running.
@@ -124,6 +136,7 @@ public partial class App : Application
     {
         _keyboardHook?.Dispose();
         _guiTestWindow?.Dispose();
+        _displayWatcher?.Dispose();
         _testProcessHandle?.Dispose();
         _foregroundWatcher?.Dispose();
         _instanceLock?.ReleaseMutex();
@@ -288,6 +301,40 @@ public partial class App : Application
         SwitchTo(window, "Click");
     }
 
+    // A monitor plugged in or out, another resolution or another primary, while the switcher
+    // is open (also before it showed): its panels may be on a monitor that's gone, so they hide
+    // at once. The switch goes on, as Alt is still held: the keys still move the selection, and
+    // Alt's release or Esc ends it as usual. ReopenDelay after the first change, Reopen shows
+    // it again on the monitors as they are then; a change after that hides it again.
+    private void OnDisplayChanged()
+    {
+        if (_switcher == null)
+        {
+            return;
+        }
+
+        _revealTimer?.Stop();
+        _followTimer?.Stop();
+        _overlays?.Dismiss();
+        if (_reopenTimer?.IsEnabled != true)
+        {
+            Console.WriteLine($"The monitors changed: the switcher hides and shows again in {ReopenDelay.TotalMilliseconds} ms.");
+            _reopenTimer?.Start();
+        }
+    }
+
+    // The switcher shown again after a display change, on the monitors as they are now, each
+    // panel with a window that was selected before (SwitcherLists.Reselect). The panels are
+    // made again when the monitors differ (Overlays.ReadMonitors).
+    private void Reopen()
+    {
+        _reopenTimer?.Stop();
+        if (_switcher is SwitcherLists before)
+        {
+            Open(backward: false, keep: before.SelectedWindows());
+        }
+    }
+
     private void ShowSelection(SwitcherLists switcher)
     {
         _overlays?.ShowSelection();
@@ -298,6 +345,7 @@ public partial class App : Application
     {
         _revealTimer?.Stop();
         _followTimer?.Stop();
+        _reopenTimer?.Stop();
         _overlays?.Dismiss();
         _switcher = null;
     }
@@ -336,9 +384,12 @@ public partial class App : Application
                 + $"  [{NativeMethods.ReadText((buffer, size) => NativeMethods.GetClassNameW(hwnd, buffer, size))}]";
     }
 
-    private void Open(bool backward)
+    // keep: shown again after a display change, with these windows selected again
+    // (SwitcherLists.Reselect); null at an Alt+Tab.
+    private void Open(bool backward, IReadOnlyList<nint>? keep = null)
     {
         Stopwatch timer = Stopwatch.StartNew();
+        _reopenTimer?.Stop();
 
         // An event can come late, so the window in front is asked for.
         nint front = NativeMethods.GetForegroundWindow();
@@ -355,6 +406,11 @@ public partial class App : Application
         nint frontMonitor = frontIsFirst ? MonitorReader.OfWindow(front) : 0;
         IReadOnlyList<MonitorInfo> monitors = _overlays?.ReadMonitors() ?? MonitorReader.ReadAll();
         SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
+        if (keep != null)
+        {
+            switcher.Reselect(keep);
+        }
+
         _switcher = switcher;
         if (_overlays != null && _overlays.Prepare(switcher))
         {
@@ -372,7 +428,7 @@ public partial class App : Application
 
         Console.WriteLine();
         Console.WriteLine(
-            $"--- {DateTime.Now:HH:mm:ss} {(backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
+            $"--- {DateTime.Now:HH:mm:ss} {(keep != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
             + $"({windows.Count} top-level windows read, thumbnails made and {_overlays?.Count ?? 0} panels laid out in {timer.ElapsedMilliseconds} ms)");
         if (list.Count > 0 && !frontIsFirst)
         {

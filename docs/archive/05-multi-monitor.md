@@ -45,7 +45,11 @@ Answered 2026-12-03 (the owner took every suggestion; docs/decisions.md, "How th
   - The owner's choices ("go with your suggestions"): with the filter every empty panel says "No windows on this monitor" (the switcher's dark look, just big enough for the text) and releasing Alt there does nothing; without it and no windows, nothing shows, as before. The console prints each monitor's list and a line when the selection moves to another monitor.
   - GUI test: test windows next to two monitors (window 3's dialog moves with it); the `empty` screenshot.
   - For step D: Overlays.ReadMonitors makes the panels again at an Alt+Tab when the monitors changed; App.CloseSwitcher stops both timers and hides the panels, so a display change can call it.
-- [ ] Step D: monitors plugged in and out. A display change closes an open switcher; the GUI test sends a fake one. Also: a monitor that fails to read at an Alt+Tab makes the panels again twice (without it, then with it); fine to leave if no case is seen. (~80 lines)
+- [x] Step D (done 2026-12-06): monitors plugged in and out.
+  - Built: DisplayWatcher (a hidden top-level window; WM_DISPLAYCHANGE reaches only those). A change while the switcher is open hides it at once; 300 ms after the first change it shows again on the monitors as they are then, each panel with a window that was selected before (SwitcherLists.SelectedWindows and Reselect). The switch goes on meanwhile: keys still move the selection, Alt's release or Esc ends it.
+  - The owner's choice, after testing a first version that closed the switcher and ended the hook's switch: "you should still see all the windows without needing to press tab" (docs/decisions.md, 2026-12-06).
+  - GUI test: a fake change (posted to the test copy's watcher) hides and shows again with the selection kept; Esc right after a change keeps it hidden. By hand: the fake from PowerShell; a real unplug only with the first version.
+  - Left (no case seen): a monitor that fails to read at an Alt+Tab makes the panels again twice; a scale or work-area change while open. The slow first Alt+Tab after plugging in: To do 11.
 
 ## Test
 - Claude: unit tests for every mode and filter combination, empty monitors included; the GUI test on all monitors; screenshots of each.

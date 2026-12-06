@@ -23,6 +23,10 @@ internal static class Program
     // to have handled it (it takes a few milliseconds).
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(300);
 
+    // Longer than OmniTab takes to show the switcher again after a display change (300 ms,
+    // then the 100 ms delay), with Settle to spare.
+    private static readonly TimeSpan ReopenWait = TimeSpan.FromMilliseconds(700);
+
     private static int Main(string[] args)
     {
         // Per-monitor aware, as OmniTab is: window rectangles, the monitors and UI Automation
@@ -58,6 +62,7 @@ internal static class Program
 
             OpenMoveAndCancel(app);
             OpenBackward(app);
+            DisplayChange(app);
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
             ActiveMonitorOnly(app, windows);
@@ -115,6 +120,33 @@ internal static class Program
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
         CheckFrontNotTaken(app, "the test's windows never came to the front");
+    }
+
+    // A monitor plugged in or out while the switcher is open hides it, and it shows again on
+    // every monitor with the same tile selected (300 ms after the change, then its 100 ms
+    // delay). Esc meanwhile ends the switch: it doesn't show again.
+    // The display change is a fake one, with the monitors as they are.
+    private static void DisplayChange(TestedApp app)
+    {
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        MoveAndCheck(app, SwitchCommand.Forward, 1, "Tab selects tile 2");
+        app.SendDisplayChange();
+        WaitUntil("a display change hides it", () => !app.IsSwitcherShown(), app.State);
+        WaitUntil("and it shows again", app.IsSwitcherShown, app.State);
+        CheckEveryMonitor(app, WaitForTiles(app));
+        CheckSelected(app, 1, "still with tile 2 selected");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+
+        // Handled in the order posted, so the change comes first.
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Alt+Tab shows it", app.IsSwitcherShown, app.State);
+        app.SendDisplayChange();
+        app.Send(SwitchCommand.Cancel);
+        Thread.Sleep(ReopenWait);
+        Check(!app.IsSwitcherShown(), "Esc right after a display change: it doesn't show again", app.State());
+        CheckFrontNotTaken(app, "and no window was switched to");
     }
 
     // Releasing Alt switches to the selected tile's window; the next Alt+Tab has that window

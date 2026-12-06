@@ -147,6 +147,37 @@ public sealed class SwitcherLists
         Active?.Selection.MoveTo(index);
     }
 
+    /// <summary>The window each panel has selected, once each, the active panel's first; for <see cref="Reselect"/>.</summary>
+    public IReadOnlyList<nint> SelectedWindows()
+    {
+        return Panels.Where(panel => panel != Active).Prepend(Active)
+            .Select(panel => panel?.Selected?.Handle ?? 0)
+            .Where(handle => handle != 0)
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>
+    /// For the switcher shown again after a display change: each panel selects the first of
+    /// these windows it lists (<see cref="SelectedWindows"/> of the switcher before), so the
+    /// active panel's choice wins; a panel that lists none of them keeps its start.
+    /// </summary>
+    public void Reselect(IReadOnlyList<nint> windows)
+    {
+        foreach (PanelList panel in Panels)
+        {
+            foreach (nint handle in windows)
+            {
+                int index = panel.Windows.ToList().FindIndex(window => window.Handle == handle);
+                if (index >= 0)
+                {
+                    panel.Selection.MoveTo(index);
+                    break;
+                }
+            }
+        }
+    }
+
     private static PanelList? Find(IReadOnlyList<PanelList> panels, nint monitor)
     {
         return monitor == 0 ? null : panels.FirstOrDefault(panel => panel.Monitor.Handle == monitor);

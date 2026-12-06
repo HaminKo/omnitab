@@ -297,6 +297,54 @@ public sealed class SwitcherListsTests
     }
 
     [TestMethod]
+    public void ShownAgainEveryPanelKeepsTheSelection()
+    {
+        SwitcherLists before = Open(All, cursor: Primary);
+        before.MoveTo(3);
+
+        SwitcherLists again = Open(All, cursor: Primary);
+        again.Reselect(before.SelectedWindows());
+
+        CollectionAssert.AreEqual(new[] { Five[3].Handle }, before.SelectedWindows().ToList(), "one selection, shared");
+        Assert.AreEqual(Five[3], again.Selected);
+        CollectionAssert.AreEqual(new[] { 3, 3, 3 }, again.Panels.Select(again.ShownSelection).ToList());
+    }
+
+    [TestMethod]
+    public void WithTheFilterShownAgainEachPanelKeepsItsOwnSelection()
+    {
+        SwitcherLists before = Open(AllFiltered, cursor: Primary);
+        before.MoveForward();
+        before.Follow(Left.Handle);
+        before.MoveForward();
+        before.Follow(Primary.Handle);
+
+        SwitcherLists again = Open(AllFiltered, cursor: Primary);
+        again.Reselect(before.SelectedWindows());
+
+        Assert.AreEqual(Five[4], again.Selected);
+        CollectionAssert.AreEqual(
+            new[] { Five[0].Handle, Five[4].Handle, Five[2].Handle },
+            again.Panels.Select(panel => panel.Selected?.Handle ?? 0).ToList());
+    }
+
+    [TestMethod]
+    public void WithTheFilterShownAgainTheActivePanelsChoiceWins()
+    {
+        // The left monitor is gone, and Windows moved its windows to the primary.
+        SwitcherLists before = Open(AllFiltered, cursor: Primary);
+        before.MoveForward();
+        IReadOnlyList<WindowInfo> moved = Five.Select(window => window.Monitor == Left.Handle ? window with { Monitor = Primary.Handle } : window).ToList();
+
+        SwitcherLists again = SwitcherLists.Open(moved, [Primary, Right], AllFiltered, Primary.Handle, 0, frontIsFirst: true, backward: false);
+        again.Reselect(before.SelectedWindows());
+
+        Assert.AreEqual(Five[4], again.Selected, "not the left panel's window 4, nor the start");
+        again.Reselect([99]);
+        Assert.AreEqual(Five[4], again.Selected, "a window no panel lists changes nothing");
+    }
+
+    [TestMethod]
     public void WithoutTheFilterTheSelectionDoesntFollowTheMouse()
     {
         Assert.IsFalse(Open(All, cursor: Primary).FollowsMouse);
