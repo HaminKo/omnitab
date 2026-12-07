@@ -46,6 +46,13 @@ public static class GuiTestContract
     public const int MenuMessage = 0x8004;
 
     /// <summary>
+    /// WM_APP + 5, posted to that window with a <see cref="MenuShow"/> as wParam and a point on
+    /// the primary monitor, in pixels, as lParam (<see cref="ToMessage(int, int)"/>): opens the
+    /// menu with its corner there, without taking the front, or closes it.
+    /// </summary>
+    public const int ShowMenuMessage = 0x8005;
+
+    /// <summary>
     /// The title of the hidden window that takes WM_DISPLAYCHANGE (<see cref="DisplayWatcher"/>),
     /// in the user's copy and the test copy alike; the test posts a fake one to its copy's.
     /// </summary>
@@ -100,6 +107,18 @@ public static class GuiTestContract
         };
     }
 
+    /// <summary>A point as <see cref="ShowMenuMessage"/>'s lParam: x in the low 16 bits, y in the high, each signed.</summary>
+    public static nint ToMessage(int x, int y)
+    {
+        return (nint)(uint)((ushort)(short)x | ((ushort)(short)y << 16));
+    }
+
+    /// <summary>The point in <see cref="ShowMenuMessage"/>'s lParam.</summary>
+    public static (int X, int Y) PointFromMessage(nint lParam)
+    {
+        return ((short)(lParam & 0xFFFF), (short)((lParam >> 16) & 0xFFFF));
+    }
+
     /// <summary>The automation id of the title of the tile at this place in the list.</summary>
     public static string TileId(int index)
     {
@@ -107,11 +126,21 @@ public static class GuiTestContract
     }
 }
 
+/// <summary>What <see cref="GuiTestContract.ShowMenuMessage"/> does with the menu.</summary>
+public enum MenuShow
+{
+    Close,
+    Open,
+
+    /// <summary>Opens it with the Look submenu open too.</summary>
+    OpenWithLook,
+}
+
 /// <summary>
 /// The test copy's hidden message-only window: the GUI test posts the switcher's commands
 /// and clicks to it instead of pressing keys and clicking, which would reach the window in
 /// front and move the user's mouse; settings for a check; and the clicks on the menu, which
-/// has no tray icon there.
+/// has no tray icon there, and its opening and closing.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
@@ -119,18 +148,26 @@ internal sealed class GuiTestWindow : IDisposable
     private readonly Action<int> _onClick;
     private readonly Action<Settings> _onSettings;
     private readonly Action<TrayMenuItem> _onMenu;
+    private readonly Action<MenuShow, int, int> _onShowMenu;
     private readonly HwndSource _source;
 
     /// <param name="onCommand">Runs a posted command.</param>
     /// <param name="onClick">Clicks the tile at this place in the list.</param>
     /// <param name="onSettings">Uses these settings.</param>
     /// <param name="onMenu">Clicks this menu item.</param>
-    public GuiTestWindow(Action<SwitchCommand> onCommand, Action<int> onClick, Action<Settings> onSettings, Action<TrayMenuItem> onMenu)
+    /// <param name="onShowMenu">Opens the menu at this point, or closes it.</param>
+    public GuiTestWindow(
+        Action<SwitchCommand> onCommand,
+        Action<int> onClick,
+        Action<Settings> onSettings,
+        Action<TrayMenuItem> onMenu,
+        Action<MenuShow, int, int> onShowMenu)
     {
         _onCommand = onCommand;
         _onClick = onClick;
         _onSettings = onSettings;
         _onMenu = onMenu;
+        _onShowMenu = onShowMenu;
         _source = new HwndSource(new HwndSourceParameters(GuiTestContract.WindowTitle)
         {
             ParentWindow = HWND_MESSAGE,
@@ -165,6 +202,12 @@ internal sealed class GuiTestWindow : IDisposable
         {
             handled = true;
             _onMenu((TrayMenuItem)(int)wParam);
+        }
+        else if (msg == GuiTestContract.ShowMenuMessage && Enum.IsDefined((MenuShow)(int)wParam))
+        {
+            handled = true;
+            (int x, int y) = GuiTestContract.PointFromMessage(lParam);
+            _onShowMenu((MenuShow)(int)wParam, x, y);
         }
 
         return 0;

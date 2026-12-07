@@ -14,11 +14,11 @@ You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/
 dotnet run --project src/OmniTab
 ```
 
-OmniTab has no window of its own. To end it, right-click its tray icon and choose Exit. What it does is written to a log file: see [the guide](docs/guide.md#log).
+OmniTab has no window of its own. To end it, click its tray icon and choose Exit. What it does is written to a log file: see [the guide](docs/guide.md#log).
 
 ## Settings
 
-Right-click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, whether each monitor lists only its own windows, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again.
+Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, whether each monitor lists only its own windows, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again.
 
 ## Known limitation
 

@@ -76,6 +76,7 @@ internal static class Program
             OnlyWindowsOnThisMonitor(app, windows);
             Look(app);
             LookFromTheMenu(app);
+            TheMenu(app);
             SettingFromTheMenu(app);
             StartWithWindows(app);
             PauseAndGoOn(app);
@@ -422,15 +423,16 @@ internal static class Program
     // its padding (16 DIP), past DWM's 1 px border. -1 when the panel is gone.
     private static int PaddingBrightness(nint panel)
     {
-        if (!GetWindowRect(panel, out RECT rect))
-        {
-            return -1;
-        }
+        return GetWindowRect(panel, out RECT rect) ? BrightnessAt(rect.Left + 8, (rect.Top + rect.Bottom) / 2) : -1;
+    }
 
+    // The screen's brightness at this point, 0 to 255.
+    private static int BrightnessAt(int x, int y)
+    {
         using Bitmap pixel = new(1, 1);
         using (Graphics graphics = Graphics.FromImage(pixel))
         {
-            graphics.CopyFromScreen(rect.Left + 8, (rect.Top + rect.Bottom) / 2, 0, 0, new Size(1, 1));
+            graphics.CopyFromScreen(x, y, 0, 0, new Size(1, 1));
         }
 
         Color colour = pixel.GetPixel(0, 0);
@@ -461,6 +463,131 @@ internal static class Program
             "and See-through and Follow Windows, the defaults",
             () => TestedApp.SavedSettings() == new Settings(),
             () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+    }
+
+    // The menu, as a click on the tray icon opens it (here at a point: the test copy has no
+    // icon): its ticks show the settings, a click keeps it open with the tick moved, its
+    // colours follow the Look submenu's Colours at once, and it closes. The real clicks and
+    // keys on it are on the user's checklist.
+    private static void TheMenu(TestedApp app)
+    {
+        Point at = MenuPoint();
+        app.ShowMenu(MenuShow.Open, at);
+        WaitUntil("the menu opens", () => app.MenuItems().ContainsKey("Exit"), () => $"{app.MenuWindows().Count} menu windows; {app.State()}");
+        CheckMenuPlace(app, at, below: true, "right of and below the point it's opened at");
+        CheckMenu(
+            app,
+            "its ticks show the settings: Every monitor, the mouse's monitor (greyed out, with the front window's), nothing else in the main menu",
+            ticked: ["Every monitor", "The mouse's monitor"],
+            greyedOut: ["The mouse's monitor", "The front window's monitor"]);
+
+        ClickSetting(app, TrayMenuItem.ActiveMonitorOnly);
+        CheckMenu(
+            app,
+            "a click on \"The active monitor only\" keeps the menu open, with the tick moved and the active monitor's items no longer greyed out",
+            ticked: ["The active monitor only", "The mouse's monitor"],
+            greyedOut: []);
+
+        bool windowsLight = WindowsUsesLightMode();
+        MenuColour(app, windowsLight, $"its colours follow Windows: {(windowsLight ? "light" : "dark")}, as Windows' mode is");
+        ClickSetting(app, TrayMenuItem.ColoursLight);
+        MenuColour(app, light: true, "the Look submenu's Light turns the open menu light");
+        ClickSetting(app, TrayMenuItem.ColoursDark);
+        MenuColour(app, light: false, "and Dark turns it dark");
+        ClickSetting(app, TrayMenuItem.ColoursFollowWindows);
+        ClickSetting(app, TrayMenuItem.EveryMonitor);
+        WaitUntil(
+            "Follow Windows and Every monitor save the defaults again",
+            () => TestedApp.SavedSettings() == new Settings(),
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+
+        app.ShowMenu(MenuShow.Close, at);
+        WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
+
+        // As a click on the tray icon opens it: at the right end of the taskbar, below the work area.
+        Screen primary = Screen.PrimaryScreen ?? throw new InvalidOperationException("There's no primary monitor.");
+        Point tray = new(primary.WorkingArea.Right - 10, Math.Min(primary.WorkingArea.Bottom + 20, primary.Bounds.Bottom - 1));
+        app.ShowMenu(MenuShow.Open, tray);
+        WaitUntil("the menu opens at the taskbar's right end", () => app.MenuItems().ContainsKey("Exit"), () => $"{app.MenuWindows().Count} menu windows");
+        CheckMenuPlace(app, tray, below: false, "left of the point and above the taskbar, inside the work area");
+        app.ShowMenu(MenuShow.Close, tray);
+        WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
+        CheckFrontNotTaken(app, "the window in front is still the same");
+    }
+
+    // The open menu's window: inside the primary monitor's work area, and right of and below
+    // the point or left of and above it, its box's corner at the point (the window starts up
+    // to 40 px further out, with its room for the shadow); above the taskbar, its bottom at
+    // the work area's, when the point is below the work area.
+    private static void CheckMenuPlace(TestedApp app, Point at, bool below, string what)
+    {
+        Rectangle area = (Screen.PrimaryScreen ?? throw new InvalidOperationException("There's no primary monitor.")).WorkingArea;
+        List<nint> windows = app.MenuWindows();
+        RECT rect = default;
+        bool found = windows.Count == 1 && GetWindowRect(windows[0], out rect);
+        Rectangle menu = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+
+        // A pixel to spare: WPF rounds its units to pixels.
+        bool placed = below
+            ? menu.Left > at.X - 40 && menu.Left <= at.X && menu.Top > at.Y - 40 && menu.Top <= at.Y
+            : menu.Right >= at.X && menu.Right < at.X + 40 && (at.Y < area.Bottom ? menu.Bottom >= at.Y && menu.Bottom < at.Y + 40 : Math.Abs(menu.Bottom - area.Bottom) <= 1);
+        Check(
+            found && placed && Rectangle.Inflate(area, 1, 1).Contains(menu),
+            what,
+            found ? $"the menu's window {menu}, the point {at}, the work area {area}" : $"{windows.Count} menu windows");
+    }
+
+    /// <summary>
+    /// Where the test opens the menu: the primary monitor's work area, a quarter in from the
+    /// left and a sixth down, so the menu and its submenu fit below and right of it, away from
+    /// the switcher in the middle.
+    /// </summary>
+    internal static Point MenuPoint()
+    {
+        Rectangle area = (Screen.PrimaryScreen ?? throw new InvalidOperationException("There's no primary monitor.")).WorkingArea;
+        return new Point(area.Left + (area.Width / 4), area.Top + (area.Height / 6));
+    }
+
+    // The main menu's items: these ticked and the others not, these greyed out and the others not.
+    private static void CheckMenu(TestedApp app, string what, string[] ticked, string[] greyedOut)
+    {
+        string[] main =
+        [
+            "Every monitor", "The active monitor only", "The mouse's monitor", "The front window's monitor",
+            "Each monitor shows only its own windows", "Start with Windows", "Pause OmniTab", "Exit",
+        ];
+        Dictionary<string, MenuItemView> items = [];
+        WaitUntil(
+            what,
+            () =>
+            {
+                items = app.MenuItems();
+                return main.All(name => items.TryGetValue(name, out MenuItemView? item)
+                    && item.IsTicked == ticked.Contains(name)
+                    && item.IsEnabled != greyedOut.Contains(name));
+            },
+            () => items.Count == 0
+                ? "the menu isn't open"
+                : string.Join("; ", main.Select(name => items.TryGetValue(name, out MenuItemView? item)
+                    ? $"{name}{(item.IsTicked ? " (ticked)" : "")}{(item.IsEnabled ? "" : " (greyed out)")}"
+                    : $"{name} (missing)")));
+    }
+
+    // The open menu's background, light or dark: in Exit's margin, 2 px inside its right
+    // edge half-way down, where the menu's background shows even when Exit is highlighted.
+    private static void MenuColour(TestedApp app, bool light, string what)
+    {
+        int brightness = -1;
+        WaitUntil(
+            what,
+            () =>
+            {
+                brightness = app.MenuItems().TryGetValue("Exit", out MenuItemView? exit)
+                    ? BrightnessAt((int)exit.Bounds.Right - 2, (int)(exit.Bounds.Top + (exit.Bounds.Height / 2)))
+                    : -1;
+                return light ? brightness > 200 : brightness is >= 0 and < 60;
+            },
+            () => $"brightness {brightness} of 255 in the menu");
     }
 
     // Clicks a setting in the menu and waits until the test copy has saved it, so the settings

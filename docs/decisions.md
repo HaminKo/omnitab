@@ -2,6 +2,14 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: The tray menu is a WPF menu in a Windows 11 style of OmniTab's own; its colours follow the Look submenu (To do 7 step B)
+- The tray menu is a WPF `ContextMenu` with OmniTab's own style, made like WPF's Windows 11 (Fluent) style: rounded corners, a shadow, Windows 11's dark and light menu colours, a rounded highlight, Windows 11's tick and chevron, rows and text of Windows 11's size (so about 1.5 times as tall as WinForms' menu; it can be made more compact). Same items, ticks and staying open after a click as before. A left or right click on the icon opens it at the mouse. Solid, not blurred, whatever the panels' Background. WinForms remains only for the icon itself.
+- Its colours follow the Look submenu's Colours: Follow Windows (the default) is the taskbar's mode; a click on Dark or Light recolours the open menu at once.
+- OmniTab's icon (tray and exe) moves to step C, with the publish profile, so this step is one thing to test.
+- Reason: the owner wants the menu to look better (2026-12-06). The probe in docs/research/tray-menu.md showed WPF's own Windows 11 style is close but has uneven rows, a misaligned "Look" and boxed ticks.
+- Decided by: the owner accepted Claude's suggestions.
+- Rejected: WPF's Fluent style as it is (the flaws above); a restyled WinForms `ContextMenuStrip` (every part drawn by hand, and WinForms sizes menus wrongly on monitors with other scaling); a native Windows menu (closes after each pick, and dark mode only through undocumented calls); the menu always in Windows' mode, whatever the setting; a blurred menu (not tried).
+
 ## 2026-12-06: A left-click on the tray icon opens the menu too (To do 7 step B)
 - A left-click opens the same menu as a right-click, from To do 7 step B (the tray menu).
 - Reason: the owner, after testing To do 7 step A: "also left click should open up the menu as well".

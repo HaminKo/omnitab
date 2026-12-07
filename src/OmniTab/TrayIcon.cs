@@ -7,8 +7,8 @@ using static OmniTab.NativeMethods;
 namespace OmniTab;
 
 /// <summary>
-/// OmniTab's icon by the clock, with its menu on a right-click; grey while paused. Only in
-/// the user's copy; the GUI test's copy has the menu without an icon.
+/// OmniTab's icon by the clock, whose menu opens with a left or a right click; grey while
+/// paused. Only in the user's copy; the GUI test's copy has the menu without an icon.
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -24,13 +24,23 @@ internal sealed class TrayIcon : IDisposable
     private readonly Icon _pausedIcon;
     private readonly NotifyIcon _notifyIcon;
 
-    public TrayIcon(ContextMenuStrip menu)
+    /// <param name="openMenu">Opens the menu at the mouse.</param>
+    public TrayIcon(Action openMenu)
     {
         _iconHandle = Draw(Blue);
         _pausedIconHandle = Draw(Grey);
         _icon = Icon.FromHandle(_iconHandle);
         _pausedIcon = Icon.FromHandle(_pausedIconHandle);
-        _notifyIcon = new NotifyIcon { Icon = _icon, Text = "OmniTab", ContextMenuStrip = menu, Visible = true };
+        _notifyIcon = new NotifyIcon { Icon = _icon, Text = "OmniTab", Visible = true };
+
+        // Both buttons (the owner, docs/decisions.md).
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button is MouseButtons.Left or MouseButtons.Right)
+            {
+                openMenu();
+            }
+        };
     }
 
     public void Dispose()

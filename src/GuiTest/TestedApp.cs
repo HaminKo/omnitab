@@ -19,6 +19,9 @@ namespace GuiTest;
 /// <summary>One tile as UI Automation reads it: its place in the list, its title, where the title is on screen.</summary>
 internal sealed record TileView(int Index, string Title, Rect Bounds, bool IsSelected);
 
+/// <summary>One item of the open menu as UI Automation reads it: ticked, not greyed out, where it is on screen.</summary>
+internal sealed record MenuItemView(bool IsTicked, bool IsEnabled, Rect Bounds);
+
 /// <summary>
 /// OmniTab's test copy: the OmniTab.exe next to this program (GuiTest.csproj puts it
 /// there), started with <c>--gui-test</c> and this process's id, so it lists only the test's
@@ -196,6 +199,62 @@ internal sealed class TestedApp : IDisposable
     public void Click(TrayMenuItem item)
     {
         Post(GuiTestContract.MenuMessage, (nint)item, $"the menu's {item}");
+    }
+
+    /// <summary>
+    /// Posts to the test copy's command window that it opens its menu with the corner at this
+    /// point on the primary monitor, without taking the front, or closes it. The test copy has
+    /// no tray icon to click.
+    /// </summary>
+    public void ShowMenu(MenuShow show, System.Drawing.Point at)
+    {
+        Post(GuiTestContract.ShowMenuMessage, (nint)show, $"the menu's {show}", GuiTestContract.ToMessage(at.X, at.Y));
+    }
+
+    /// <summary>
+    /// The open menu's windows, the menu's and the Look submenu's: the test copy's shown
+    /// windows other than the switcher's. None while it's closed.
+    /// </summary>
+    public List<nint> MenuWindows()
+    {
+        List<nint> found = [];
+        EnumWindows((hwnd, _) =>
+        {
+            if (ProcessOf(hwnd) == ProcessId && IsWindowVisible(hwnd) && TitleOf(hwnd) != SwitcherTitle)
+            {
+                found.Add(hwnd);
+            }
+
+            return true;
+        }, 0);
+        return found;
+    }
+
+    /// <summary>The open menu's items by their text, the submenu's too while it's open; none while it's closed.</summary>
+    public Dictionary<string, MenuItemView> MenuItems()
+    {
+        Dictionary<string, MenuItemView> items = [];
+        foreach (nint window in MenuWindows())
+        {
+            try
+            {
+                AutomationElementCollection found = AutomationElement.FromHandle(window).FindAll(
+                    TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.MenuItem));
+                foreach (AutomationElement item in found)
+                {
+                    bool ticked = item.TryGetCurrentPattern(TogglePattern.Pattern, out object toggle)
+                        && ((TogglePattern)toggle).Current.ToggleState == ToggleState.On;
+                    items[item.Current.Name] = new MenuItemView(ticked, item.Current.IsEnabled, item.Current.BoundingRectangle);
+                }
+            }
+            catch (ElementNotAvailableException)
+            {
+                // Closed while it was read: read again by the caller's wait.
+            }
+        }
+
+        return items;
     }
 
     /// <summary>True once the test copy has ended.</summary>
@@ -415,7 +474,7 @@ internal sealed class TestedApp : IDisposable
         }
     }
 
-    private void Post(int message, nint wParam, string what)
+    private void Post(int message, nint wParam, string what, nint lParam = 0)
     {
         nint window = CommandWindow();
         if (window == 0)
@@ -423,7 +482,7 @@ internal sealed class TestedApp : IDisposable
             throw new CheckFailed($"OmniTab's command window isn't there for {what}; {State()}");
         }
 
-        PostMessageW(window, message, wParam, 0);
+        PostMessageW(window, message, wParam, lParam);
     }
 
     private void Keep(string? line)

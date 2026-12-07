@@ -2,14 +2,14 @@
 
 ## Settings
 
-Right-click OmniTab's tray icon to choose:
+Click OmniTab's tray icon (left or right) to choose:
 
 - **Show the switcher on**: Every monitor, or The active monitor only.
 - **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the desktop or the taskbar is in front). Greyed out while the switcher shows on every monitor.
 - **Each monitor shows only its own windows**: each monitor's panel lists only the windows on that monitor.
 - **Look**, a submenu:
   - **Background**: See-through (what's behind shows faintly), Blurred (Windows' frosted glass, as in Windows' own menus and flyouts), or Solid. With Windows' transparency effects turned off, Blurred looks solid.
-  - **Colours**: Follow Windows (light or dark as Windows' mode, in Settings > Personalization > Colors > Choose your default Windows mode), Dark, or Light.
+  - **Colours**: Follow Windows (light or dark as Windows' mode, in Settings > Personalization > Colors > Choose your default Windows mode), Dark, or Light. The menu itself takes these colours too.
 
 The menu stays open after each choice, so you can change several at once. Press Esc or click elsewhere to close it.
 

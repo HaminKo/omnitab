@@ -33,7 +33,6 @@ public partial class App : Application
     private ForegroundWatcher? _foregroundWatcher;
     private KeyboardHook? _keyboardHook;
     private GuiTestWindow? _guiTestWindow;
-    private TrayMenu? _menu;
     private TrayIcon? _trayIcon;
     private TextWriter? _log;
     private DisplayWatcher? _displayWatcher;
@@ -129,7 +128,7 @@ public partial class App : Application
             testProcess == 0 ? Autostart.WindowsKey : GuiTestContract.RegistryKey,
             Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "OmniTab.exe"));
 
-        // Exit after the click is done: shutting down disposes the menu.
+        // Exit after the click is done, so the menu has finished with it before shutting down.
         TrayMenu menu = new(
             () => _settings,
             settings => ChangeSettings(settingsFile, settings),
@@ -138,7 +137,6 @@ public partial class App : Application
             () => _paused,
             SetPaused,
             exit: () => Dispatcher.InvokeAsync(() => Shutdown()));
-        _menu = menu;
 
         // The hook's thread only posts; the commands run here, one after another.
         Dispatcher dispatcher = Dispatcher;
@@ -161,13 +159,24 @@ public partial class App : Application
                 command => dispatcher.InvokeAsync(() => OnCommand(command)),
                 tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)),
                 settings => dispatcher.InvokeAsync(() => UseSettings(settings, "From the test, not saved.")),
-                item => dispatcher.InvokeAsync(() => menu.Click(item)));
+                item => dispatcher.InvokeAsync(() => menu.Click(item)),
+                (show, x, y) => dispatcher.InvokeAsync(() =>
+                {
+                    if (show == MenuShow.Close)
+                    {
+                        menu.Close();
+                    }
+                    else
+                    {
+                        menu.OpenAt(x, y, show == MenuShow.OpenWithLook);
+                    }
+                }));
             Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
             return;
         }
 
         _keyboardHook = NewKeyboardHook();
-        _trayIcon = new TrayIcon(menu.Strip);
+        _trayIcon = new TrayIcon(menu.OpenAtMouse);
         Console.WriteLine("Alt+Tab shows the switcher; each one is logged here with its window list. Exit is in the tray icon's menu.");
     }
 
@@ -179,7 +188,6 @@ public partial class App : Application
         _testProcessHandle?.Dispose();
         _foregroundWatcher?.Dispose();
         _trayIcon?.Dispose();
-        _menu?.Dispose();
         _instanceLock?.ReleaseMutex();
         _instanceLock?.Dispose();
         if (_log != null)

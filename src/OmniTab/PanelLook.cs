@@ -85,13 +85,18 @@ internal sealed class PanelLook
     /// <summary>The look these settings give now.</summary>
     public static PanelLook For(Settings settings)
     {
-        bool light = settings.Colours switch
+        return new PanelLook(settings.Background, IsLightFor(settings.Colours));
+    }
+
+    /// <summary>Whether these colours are light now; also the tray menu's.</summary>
+    public static bool IsLightFor(PanelColours colours)
+    {
+        return colours switch
         {
             PanelColours.Light => true,
             PanelColours.Dark => false,
             _ => WindowsIsLight(),
         };
-        return new PanelLook(settings.Background, light);
     }
 
     // Dark when the value can't be read: the look OmniTab had before it read the mode.

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using OmniTab;
 using OmniTab.Core;
 using static GuiTest.Checks;
 using static GuiTest.NativeMethods;
@@ -26,9 +27,10 @@ internal static class Screenshots
     /// "switcher" and "minimized": the primary monitor's panel. "empty": with the window filter,
     /// the panel of the first monitor that isn't the primary, which has none of the test's
     /// windows; skipped with one monitor. "light" and "blurred": the primary monitor's panel in
-    /// light colours, and with a blurred background in dark colours.
+    /// light colours, and with a blurred background in dark colours. "menu" and "menu-light":
+    /// the tray menu with its Look submenu open, on the primary monitor, dark and light.
     /// </summary>
-    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "empty", "light", "blurred"];
+    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "empty", "light", "blurred", "menu", "menu-light"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
@@ -94,6 +96,13 @@ internal static class Screenshots
                 app.Send(settings);
             }
 
+            if (name.StartsWith("menu", StringComparison.Ordinal))
+            {
+                TakeMenu(app, name, screen);
+                app.Send(new Settings());
+                continue;
+            }
+
             if (name == "minimized")
             {
                 nint window = windows.Handles[Minimized - 1];
@@ -126,7 +135,12 @@ internal static class Screenshots
             }
 
             Thread.Sleep(Drawn);
-            Save(app, name, screen);
+            bool found = GetWindowRect(app.SwitcherOn(screen), out RECT panel);
+            Save(
+                name,
+                found ? Rectangle.FromLTRB(panel.Left - Margin, panel.Top - Margin, panel.Right + Margin, panel.Bottom + Margin) : Rectangle.Empty,
+                screen,
+                found ? "the panel and its margin" : "the panel (its window is gone)");
             app.Send(SwitchCommand.Cancel);
             WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
             Program.CheckFrontNotTaken(app, "the window in front is still the same");
@@ -145,6 +159,8 @@ internal static class Screenshots
             "empty" => new Settings { OnlyWindowsOnThisMonitor = true },
             "light" => new Settings { Colours = PanelColours.Light },
             "blurred" => new Settings { Background = PanelBackground.Blurred, Colours = PanelColours.Dark },
+            "menu" => new Settings { Colours = PanelColours.Dark },
+            "menu-light" => new Settings { Colours = PanelColours.Light },
             _ => null,
         };
     }
@@ -168,17 +184,41 @@ internal static class Screenshots
         return GetDpiForMonitor(MonitorFromPoint(middle, MONITOR_DEFAULTTONEAREST), MDT_EFFECTIVE_DPI, out uint dpi, out _) == 0 ? dpi : 0;
     }
 
-    // The monitor's panel and a margin around it, as the screen shows them. Only over the
-    // backdrop: elsewhere the user's windows would show through the panel.
-    private static void Save(TestedApp app, string name, Screen screen)
+    // The menu and its Look submenu, opened by the test at Program.MenuPoint, with their
+    // windows' room for the shadow around them.
+    private static void TakeMenu(TestedApp app, string name, Screen screen)
     {
-        bool found = GetWindowRect(app.SwitcherOn(screen), out RECT panel);
-        Rectangle box = Rectangle.FromLTRB(panel.Left - Margin, panel.Top - Margin, panel.Right + Margin, panel.Bottom + Margin);
+        app.ShowMenu(MenuShow.OpenWithLook, Program.MenuPoint());
+        WaitUntil(
+            $"\"{name}\": the menu and its Look submenu open",
+            () => app.MenuWindows().Count == 2 && app.MenuItems().ContainsKey("Light"),
+            () => $"{app.MenuWindows().Count} menu windows; {app.State()}");
+        Thread.Sleep(Drawn);
+        Rectangle box = Rectangle.Empty;
+        foreach (nint window in app.MenuWindows())
+        {
+            if (GetWindowRect(window, out RECT rect))
+            {
+                Rectangle bounds = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+                box = box.IsEmpty ? bounds : Rectangle.Union(box, bounds);
+            }
+        }
+
+        Save(name, box, screen, "the menu and its submenu");
+        app.ShowMenu(MenuShow.Close, Program.MenuPoint());
+        WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
+        Program.CheckFrontNotTaken(app, "the window in front is still the same");
+    }
+
+    // This part of the screen as it shows, only over the backdrop: elsewhere the user's
+    // windows would show through a see-through panel.
+    private static void Save(string name, Rectangle box, Screen screen, string what)
+    {
         Rectangle backdrop = screen.WorkingArea;
         Check(
-            found && backdrop.Contains(box),
-            "the panel and its margin are over the backdrop",
-            found ? $"panel and margin {box}; backdrop {backdrop}" : "the panel's window is gone");
+            !box.IsEmpty && backdrop.Contains(box),
+            $"{what} are over the backdrop",
+            $"{what}: {box}; backdrop {backdrop}");
         using Bitmap picture = new(box.Width, box.Height, PixelFormat.Format24bppRgb);
         using (Graphics graphics = Graphics.FromImage(picture))
         {
