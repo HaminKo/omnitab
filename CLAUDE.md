@@ -22,6 +22,8 @@ Don't build what's under "Later" in docs/todo.md until asked.
   - Once per step, its own call: the GUI test, `dotnet run --project src/GuiTest` (11 to 18 s plus its build on 4 monitors, measured 2026-12-06; exit 0). It runs beside the owner's OmniTab, but no build can while that one runs from src/OmniTab/bin, even without a code change (it locks the folder; docs/research/gui-testing.md): ask the owner to close it, run an already built test with `--no-build`, or build the GUI test into another folder (`-p:OutDir=`) and run its GuiTest.exe there. Its panels show ~3 s in the middle of every monitor (a real click there picks nothing), and two of its own windows take the front for a moment each before the test gives it back. A check about the front can fail when another window takes or drops the front during the run (the owner working), and an Up/Down or window filter check when the mouse moves to another monitor: run it again. A UI change gets a step in it (src/GuiTest/Program.cs), in the same build step.
   - Screenshots, when a step changes the look: `dotnet run --project src/GuiTest -- screenshots` (all eight, 6.6 s measured 2026-12-06; not at the same time as the GUI test), or by name: `scale` (the panel on a monitor at another scale than the primary's, skipped without one), `switcher` or `minimized` (the primary's), `empty` (the window filter's "No windows on this monitor" panel on the first monitor that isn't the primary, skipped with one), `light` and `blurred` (the primary's, in light colours, and blurred in dark), `menu` and `menu-light` (the tray menu with its Look submenu, dark and light, about 750 x 830 px). Saved to `$env:TEMP\omnitab-gui` as PNGs, up to 1640 x 1220 px, about 2,700 tokens each (estimate). A backdrop covers the primary monitor meanwhile, and for `scale` and `empty` their monitors too. Read only the ones the change affects.
 - Run: `dotnet run --project src/OmniTab` (waits until Exit in the tray icon's menu). Its log: `$env:LOCALAPPDATA\OmniTab\omnitab.log`.
+- Publish: `dotnet publish src/OmniTab -p:PublishProfile=win-x64` makes `publish\OmniTab.exe` (69.5 MB, 2 to 7 s, measured 2026-12-06), where the owner's everyday copy runs: it fails while that copy runs (ask the owner to Exit it). A published exe in the GUI test: docs/research/build-setup.md.
+- Icons: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1` redraws src/OmniTab/OmniTab.ico and OmniTab-paused.ico; change the script, never the files by hand.
 - Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
 - Review checklist: none yet: the built-in code-review skill. Add docs/review.md once the project has its own rules to check.
@@ -56,7 +58,8 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Panels stay normal always-on-top windows (no UI Access); the owner's notification popups step under them by the title "OmniTab switcher", so keep that title.
 - Pause removes the hook and ignores switcher commands until it's clicked again.
 - Start with Windows' tick also reads Task Manager's StartupApproved value (odd first byte = off), and a click deletes that value.
-- Publish: a self-contained single-file exe.
+- Publish: a self-contained single-file exe, compressed, run every day from publish\. No version number yet: the log's start line shows the commit.
+- OmniTab's icon: three white tiles on blue (grey while paused), one drawing for the exe and the tray.
 - Private repo for now, maybe public later.
 
 ## Project docs
@@ -66,7 +69,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
 - docs/decisions.md: decisions with reasons, newest first.
-- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps.
+- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet, publishing, icons. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps.
 
 ## Never in tracked files
 - Personal paths (the user folder, drive paths): they go in docs/local.md.

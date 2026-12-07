@@ -35,6 +35,9 @@ internal sealed class TestedApp : IDisposable
 
     private const int KeptLines = 30;
 
+    /// <summary>The OmniTab.exe next to this program, which the test starts.</summary>
+    public static string ExePath { get; } = Path.Combine(AppContext.BaseDirectory, "OmniTab.exe");
+
     private readonly Process _process;
     private readonly ConcurrentQueue<string> _output = new();
     private bool _stopped;
@@ -42,7 +45,7 @@ internal sealed class TestedApp : IDisposable
 
     public TestedApp()
     {
-        ProcessStartInfo start = new(Path.Combine(AppContext.BaseDirectory, "OmniTab.exe"))
+        ProcessStartInfo start = new(ExePath)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -108,7 +111,7 @@ internal sealed class TestedApp : IDisposable
     /// The test copy's Start with Windows: the OmniTab.exe next to this program, in the test
     /// copy's own key (<see cref="GuiTestContract.RegistryKey"/>), which Windows never reads.
     /// </summary>
-    public static Autostart Autostart { get; } = new(GuiTestContract.RegistryKey, Path.Combine(AppContext.BaseDirectory, "OmniTab.exe"));
+    public static Autostart Autostart { get; } = new(GuiTestContract.RegistryKey, ExePath);
 
     /// <summary>Deletes the test copy's registry key, never Windows' own.</summary>
     public static void DeleteRegistryKey()

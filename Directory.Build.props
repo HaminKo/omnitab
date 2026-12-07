@@ -9,5 +9,8 @@
     <!-- NuGet's security check stays a warning: a build must not break because nuget.org
          can't be reached or a package gets a new security notice. -->
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <!-- Release builds (the published exe) keep the debug info inside each dll: line numbers
+         in the log's errors, without .pdb files beside the exe. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
 </Project>

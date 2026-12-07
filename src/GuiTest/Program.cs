@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
@@ -28,6 +29,10 @@ internal static class Program
     // Longer than OmniTab takes to show the switcher again after a display change (300 ms,
     // then the 100 ms delay), with Settle to spare.
     private static readonly TimeSpan ReopenWait = TimeSpan.FromMilliseconds(700);
+
+    // tools/make-icons.ps1's colours: OmniTab's icon, and the tray's while paused.
+    private static readonly Color IconBlue = Color.FromArgb(0, 103, 192);
+    private static readonly Color IconGrey = Color.FromArgb(128, 128, 128);
 
     private static int Main(string[] args)
     {
@@ -67,6 +72,7 @@ internal static class Program
                 return 0;
             }
 
+            Icons();
             OpenMoveAndCancel(app);
             OpenBackward(app);
             DisplayChange(app);
@@ -445,6 +451,37 @@ internal static class Program
     {
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
         return key?.GetValue("SystemUsesLightTheme") is int value && value != 0;
+    }
+
+    // OmniTab's icon on its exe, as Explorer reads it, and the tray's two built into it (the
+    // test copy shows no tray icon), at the tray's 24 px at 150 %.
+    private static void Icons()
+    {
+        using Icon? exeIcon = Icon.ExtractAssociatedIcon(TestedApp.ExePath);
+        // Windows' plain program icon for an exe without one: only the colours tell them apart.
+        Check(exeIcon != null, "Windows reads an icon for OmniTab.exe", TestedApp.ExePath);
+        CheckIcon(exeIcon, IconBlue, "OmniTab.exe's icon is OmniTab's: white tiles on blue");
+        foreach ((string name, Color colour, string what) in new[] { ("OmniTab.ico", IconBlue, "blue"), ("OmniTab-paused.ico", IconGrey, "grey while paused") })
+        {
+            using Stream? stream = typeof(GuiTestContract).Assembly.GetManifestResourceStream(name);
+            Check(stream != null, $"{name} is built into OmniTab", string.Join(", ", typeof(GuiTestContract).Assembly.GetManifestResourceNames()));
+            using Icon trayIcon = new(stream, 24, 24);
+            Check(trayIcon.Width == 24, $"{name} has a 24 px size", $"{trayIcon.Width} px");
+            CheckIcon(trayIcon, colour, $"the tray's icon, {what}");
+        }
+    }
+
+    // White in the middle tile, the colour above it (tools/make-icons.ps1's drawing).
+    private static void CheckIcon(Icon icon, Color colour, string what)
+    {
+        using Bitmap picture = icon.ToBitmap();
+        int size = picture.Width;
+        Color middle = picture.GetPixel(size / 2, size / 2);
+        Color above = picture.GetPixel(size / 2, size * 7 / 32);
+        Check(
+            middle.ToArgb() == Color.White.ToArgb() && above.ToArgb() == colour.ToArgb(),
+            what,
+            $"at {size} px, {middle} in the middle and {above} above it");
     }
 
     // The Look submenu's items save the look in the test copy's settings file; the defaults

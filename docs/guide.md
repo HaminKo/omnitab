@@ -49,7 +49,7 @@ You can also edit it by hand: choose Exit in the tray icon's menu first, and sta
 
 ## Log
 
-OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: each Alt+Tab with its window list, which way each switch worked, and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
+OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from and the git commit its code is based on; each Alt+Tab with its window list, which way each switch worked, and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
 
 To watch it while you use OmniTab, in PowerShell:
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Security;
 using System.Threading;
 using System.Windows;
@@ -95,7 +96,7 @@ public partial class App : Application
         {
             _log = LogFile.Open();
             Console.SetOut(_log);
-            Console.WriteLine($"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} OmniTab started: {Environment.ProcessPath}");
+            Console.WriteLine($"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} OmniTab started: {Environment.ProcessPath}, based on commit {BuiltFrom()}");
         }
 
         _instanceLock = instanceLock;
@@ -212,6 +213,15 @@ public partial class App : Application
         return args.Length == 2 && args[0] == "--gui-test" && uint.TryParse(args[1], out uint process) && process != 0
             ? process
             : null;
+    }
+
+    // The git commit this copy was built from, which the .NET SDK adds after a + to the
+    // version ("1.0.0+8e8d98e..."); changes not yet committed then don't show.
+    private static string BuiltFrom()
+    {
+        string version = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+        int plus = version.IndexOf('+', StringComparison.Ordinal);
+        return plus < 0 ? "unknown" : version[(plus + 1)..Math.Min(version.Length, plus + 8)];
     }
 
     // False when there's no such process, or OmniTab may not watch it. One that ends

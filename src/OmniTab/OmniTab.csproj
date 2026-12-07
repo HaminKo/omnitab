@@ -10,8 +10,16 @@
     <!-- WinForms wants the DPI setting in its own startup code, which a WPF app doesn't
          run; the manifest is what works here (docs/research/build-setup.md). -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- OmniTab's icon on the exe, as Explorer and Task Manager show it. It and the paused
+         one are drawn by tools/make-icons.ps1. -->
+    <ApplicationIcon>OmniTab.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OmniTab.Core\OmniTab.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The tray's icons, read by TrayIcon. -->
+    <EmbeddedResource Include="OmniTab.ico" LogicalName="OmniTab.ico" />
+    <EmbeddedResource Include="OmniTab-paused.ico" LogicalName="OmniTab-paused.ico" />
   </ItemGroup>
 </Project>

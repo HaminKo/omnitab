@@ -24,7 +24,32 @@ Measured 2026-12-01 with SDK 10.0.404 in throwaway projects outside the repo, un
 - Seen at that moment: VS Code's C# Dev Kit build host was running (it builds the project in the background after files change), and the files in obj were rewritten within the same 2 seconds as the failed build.
 - Likely cause (not proven): two builds at once in the same obj folder, the background one and the owner's. Fix: run the command again. If it keeps happening, look for a way to keep the two apart.
 
+## Publishing one self-contained exe (To do 7 step C)
+Measured 2026-12-06 in the repo, SDK 10.0.404; the profile is src/OmniTab/Properties/PublishProfiles/win-x64.pubxml.
+- Restore for win-x64 needs Microsoft's runtime packs (Microsoft.NETCore.App.Runtime.win-x64 and Microsoft.WindowsDesktop.App.Runtime.win-x64, about 130 MB each unpacked) from nuget.org through the repo's nuget.config; they were already in the NuGet cache here. The first publish took 13 s, later ones 2 to 7 s.
+- Sizes of OmniTab.exe (all single-file, native libraries inside):
+
+  | Settings | Size |
+  |---|---|
+  | uncompressed | 173 MB |
+  | compressed | 75.5 MB |
+  | compressed, `SatelliteResourceLanguages=en` (the profile) | 69.5 MB |
+
+  The old estimate (70 to 160 MB, docs/decisions.md 2026-12-01) was close.
+- Start time, from the process start until the test copy's command window exists, 6 warm starts each: compressed 727 to 822 ms (about 750); uncompressed 550 to 587 ms; the Debug build (framework-dependent) 556 to 576 ms. So compression costs about 0.2 s at each start.
+- First start: the exe unpacks WPF's native libraries (5 files, 7.8 MB) into `%TEMP%\.net\OmniTab\<id>`, a new `<id>` for each publish; old ones stay until deleted (by hand or by Windows' temporary-file cleanup).
+- The profile's `DebugType` reached only the app project: OmniTab.Core.pdb still landed beside the exe. `DebugType` embedded for Release builds in Directory.Build.props covers both projects (no .pdb in publish\).
+- The published exe passed the whole GUI test (208 checks): a GuiTest build folder (`dotnet build -p:OutDir=...`) with its OmniTab.exe, OmniTab.deps.json and OmniTab.runtimeconfig.json replaced by the published exe; OmniTab.dll stays, as GuiTest reads its constants. Its tray-icon checks read that OmniTab.dll, so they cover the build, not the published exe (its tray icon: the owner's test).
+- The exe's Details tab shows Product version "1.0.0+" and the commit (the SDK adds it on its own); OmniTab's log prints the first 7 characters at start.
+- Once: a publish right after editing Directory.Build.props failed with NETSDK1047 ("Assets file ... doesn't have a target for 'net10.0-windows/win-x64'"); the same command right after passed. Likely the same cause as the lost App.g.cs above (VS Code's background build restoring without win-x64 at the same moment; not proven). Fix: run it again.
+
+## Icons (To do 7 step C)
+- tools/make-icons.ps1 draws OmniTab.ico and OmniTab-paused.ico with Windows PowerShell 5.1's System.Drawing: 16, 20, 24, 28, 32, 36, 40, 48, 64 px as classic 32-bit bitmaps (the tray's sizes for 100 % to 225 % among them), 256 px as PNG (as Windows' own icons are), about 55 KB each.
+- .NET Framework's `Icon` class (the one PowerShell 5.1 has) skips PNG images in an .ico: asked for 256 px, it gave 64. Windows and .NET 10 read them (Explorer shows the exe's icon; the GUI test reads it).
+- The tray loads the icon at `SystemInformation.SmallIconSize` (24 px at 150 %) from the files built into OmniTab.dll; `new Icon(stream, size)` takes the exact size when the file has it. Loaded once at start: after the primary monitor's scale changes, Windows stretches the old size until OmniTab starts again (as the drawn icon before it; not seen by the owner).
+
 ## Sources
+- Single-file publishing (native libraries, compression, the unpack folder): https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview
 - WFO0003: https://learn.microsoft.com/en-us/dotnet/desktop/winforms/compiler-messages/wfo0003
 - MSTest: https://www.nuget.org/packages/MSTest/4.5.3; coverage package license: https://www.nuget.org/packages/Microsoft.Testing.Extensions.CodeCoverage/18.12.0/License
 - Mono.Cecil: https://github.com/jbevain/cecil (MIT, from its package file)

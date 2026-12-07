@@ -2,6 +2,15 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: OmniTab's icon is the tray's drawing, now in two .ico files; the publish profile makes one compressed 69.5 MB exe in publish\ (To do 7 step C)
+- Icon: the tray's design until now (three white tiles on a blue rounded square, grey while paused), drawn by tools/make-icons.ps1 into src/OmniTab/OmniTab.ico and OmniTab-paused.ico, at every size from 16 to 256 px, each on whole pixels. OmniTab.ico is the exe's icon; the tray loads both from the program instead of drawing them in code. Tiles get rounded corners from 48 px on.
+- Publish: `dotnet publish src/OmniTab -p:PublishProfile=win-x64` makes `publish\OmniTab.exe`: self-contained, single file with WPF's native libraries inside (unpacked to `%TEMP%\.net\OmniTab` at the first start), compressed, .NET's messages in English only, debug info inside the dlls, no trimming. 69.5 MB; starts in about 0.75 s (measurements: docs/research/build-setup.md).
+- The everyday copy runs from `publish\`, with Start with Windows pointed at it; Exit it before publishing again. Builds and the GUI test then no longer clash with it.
+- No version number yet: the exe carries the commit it was built from (Details: "1.0.0+<commit>"), and the log's start line prints it.
+- Reason: the owner knows the tray icon already and it reads as a switcher; one script keeps the two icons and every size from one drawing. Compression halves the file for 0.2 s at start; English only saves 6 MB.
+- Decided by: the owner ("go with your suggestions"; Claude's suggestions).
+- Rejected: a new icon design (not asked for); the icon drawn in code for the tray and a file for the exe (two copies of one drawing); an uncompressed exe (173 MB); native libraries beside the exe (6 files instead of one); a hand-kept version number (says nothing the commit doesn't, while only the owner runs it; one when someone else gets the exe); the everyday copy in `%LOCALAPPDATA%\Programs\OmniTab` (one more place to know).
+
 ## 2026-12-06: The tray menu is a WPF menu in a Windows 11 style of OmniTab's own; its colours follow the Look submenu (To do 7 step B)
 - The tray menu is a WPF `ContextMenu` with OmniTab's own style, made like WPF's Windows 11 (Fluent) style: rounded corners, a shadow, Windows 11's dark and light menu colours, a rounded highlight, Windows 11's tick and chevron, rows and text of Windows 11's size (so about 1.5 times as tall as WinForms' menu; it can be made more compact). Same items, ticks and staying open after a click as before. A left or right click on the icon opens it at the mouse. Solid, not blurred, whatever the panels' Background. WinForms remains only for the icon itself.
 - Its colours follow the Look submenu's Colours: Follow Windows (the default) is the taskbar's mode; a click on Dark or Light recolours the open menu at once.
@@ -244,7 +253,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 
 ## 2026-12-01: Publish as a self-contained single-file exe
 - Reason: the owner asked for it: one file that runs without installing .NET.
-- Known cost: probably 70-160 MB (estimate, not measured), and a new publish for each .NET security fix.
+- Known cost: probably 70-160 MB (estimate, not measured; measured 2026-12-06: 69.5 MB compressed, see that day's entry), and a new publish for each .NET security fix.
 - Decided by: the owner (spec).
 - Rejected: a framework-dependent exe, which is much smaller but needs .NET installed.
 
