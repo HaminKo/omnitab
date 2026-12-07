@@ -1,6 +1,6 @@
 ## Where we are
 - Now: To do 9 (closing windows from the switcher)
-- Next: none
+- Next: To do 11
 - Updated: 2026-12-07
 
 ## To do
@@ -10,9 +10,9 @@ Next number: 13. Numbers are permanent: never renumber or reuse one; to move a t
 - To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
 ### Bugs me
+- To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md
 
 ### Someday
-- To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md
 - To do 12: A settings window (medium; user 2026-12-06): docs/todo/12-settings-window.md
 
 ## Later, only if the user asks
