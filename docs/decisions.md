@@ -2,6 +2,14 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: The README installs by building the exe, and its picture is the GUI test's screenshot (To do 7 step D)
+- Install: build `publish\OmniTab.exe` from the repo with the .NET 10 SDK, copy it to a folder where it stays; `dotnet run` only to try it. No download until a release (the repo is private). The README says "clone this repo" without the URL, which holds the login.
+- Picture: docs/images/switcher.png, the GUI test's `switcher` screenshot (one panel of the test's plain windows), until the owner takes a whole-desktop one ("Before a public release" in docs/todo.md).
+- Uninstall in the README itself: untick Start with Windows, Exit, delete the exe, then one PowerShell line for `%APPDATA%\OmniTab`, `%LOCALAPPDATA%\OmniTab` and `%TEMP%\.net\OmniTab`.
+- Reason: the spec asks for install and uninstall in the README; the screenshot shows nothing of the owner's and can be taken again.
+- Decided by: the owner ("go with your suggestions"; Claude's suggestions).
+- Rejected: a screenshot of the owner's own desktop now (their windows in the picture); uninstall steps in docs/guide.md only (the spec names the README); a sentence about the "access denied" error of a second running copy (an edge case for a visitor with one copy).
+
 ## 2026-12-06: OmniTab's icon is the tray's drawing, now in two .ico files; the publish profile makes one compressed 69.5 MB exe in publish\ (To do 7 step C)
 - Icon: the tray's design until now (three white tiles on a blue rounded square, grey while paused), drawn by tools/make-icons.ps1 into src/OmniTab/OmniTab.ico and OmniTab-paused.ico, at every size from 16 to 256 px, each on whole pixels. OmniTab.ico is the exe's icon; the tray loads both from the program instead of drawing them in code. Tiles get rounded corners from 48 px on.
 - Publish: `dotnet publish src/OmniTab -p:PublishProfile=win-x64` makes `publish\OmniTab.exe`: self-contained, single file with WPF's native libraries inside (unpacked to `%TEMP%\.net\OmniTab` at the first start), compressed, .NET's messages in English only, debug info inside the dlls, no trimming. 69.5 MB; starts in about 0.75 s (measurements: docs/research/build-setup.md).

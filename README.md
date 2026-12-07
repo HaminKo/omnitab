@@ -2,19 +2,33 @@
 
 A replacement for Windows 11's Alt+Tab that can show the window switcher on all your monitors at the same time. You can also set it to show only on the monitor you're using.
 
-## Status
+![OmniTab's switcher: a live preview, the icon and the title of each window](docs/images/switcher.png)
 
-Work in progress: while OmniTab runs (its icon is in the tray, by the clock), Alt+Tab opens OmniTab's switcher on every monitor at once, or only on the monitor you're using, with a live preview, the icon and the title of each window. Each monitor can list all windows or only its own. Release Alt or click a window to switch to it.
+## What it does
 
-## Install and run
+- Alt+Tab opens OmniTab's switcher on every monitor at once, or only on the monitor you're using.
+- Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it.
+- Each monitor can list all windows, or only the windows on that monitor.
+- The switcher can be see-through, blurred or solid, in light or dark colours.
+- OmniTab can start with Windows, and Pause gives Alt+Tab back to Windows until you click it again.
 
-You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Start it from the project folder with:
+## Install
 
-```powershell
-dotnet run --project src/OmniTab
-```
+OmniTab runs on Windows 11. There's no download yet: you build it from this repo, which needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The exe it makes runs without .NET.
+
+1. Clone this repo. In PowerShell, in the repo's folder, run:
+
+   ```powershell
+   dotnet publish src/OmniTab -p:PublishProfile=win-x64
+   ```
+
+   This makes `publish\OmniTab.exe`, one file with everything OmniTab needs.
+2. Copy `OmniTab.exe` to a folder where it can stay, and start it. Its icon appears in the tray, by the clock.
+3. To start OmniTab each time you sign in, click its tray icon and tick Start with Windows.
 
 OmniTab has no window of its own. To end it, click its tray icon and choose Exit. What it does is written to a log file: see [the guide](docs/guide.md#log).
+
+To try it without making the exe, run `dotnet run --project src/OmniTab` in the repo's folder. It runs until you choose Exit.
 
 ## Settings
 
@@ -22,7 +36,17 @@ Click OmniTab's tray icon to choose whether the switcher shows on every monitor 
 
 ## Known limitation
 
-While a program that runs as administrator is in front, Windows hides its key presses from normal programs. OmniTab can't see Alt+Tab there, so Windows' own switcher opens instead.
+While a program that runs as administrator is in front, Windows hides its key presses from normal programs. OmniTab can't see Alt+Tab there, so Windows' own switcher opens instead. With a normal window in front, the next Alt+Tab opens OmniTab's switcher again.
+
+## Uninstall
+
+1. Click OmniTab's tray icon, untick Start with Windows if it's ticked, and choose Exit.
+2. Delete `OmniTab.exe`.
+3. Delete OmniTab's settings, its log, and the libraries the exe unpacked at its first start. In PowerShell:
+
+   ```powershell
+   "$env:APPDATA\OmniTab", "$env:LOCALAPPDATA\OmniTab", "$env:TEMP\.net\OmniTab" | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
+   ```
 
 ## Credits
 

@@ -24,7 +24,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Run: `dotnet run --project src/OmniTab` (waits until Exit in the tray icon's menu). Its log: `$env:LOCALAPPDATA\OmniTab\omnitab.log`.
 - Publish: `dotnet publish src/OmniTab -p:PublishProfile=win-x64` makes `publish\OmniTab.exe` (69.5 MB, 2 to 7 s, measured 2026-12-06), where the owner's everyday copy runs: it fails while that copy runs (ask the owner to Exit it). A published exe in the GUI test: docs/research/build-setup.md.
 - Icons: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1` redraws src/OmniTab/OmniTab.ico and OmniTab-paused.ico; change the script, never the files by hand.
-- Docs to update when behaviour changes: README.md (headline features, install and run steps, Credits) and any docs/ pages it links to; docs/spec.md when the owner changes the spec (mark the change with its date).
+- Docs to update when behaviour changes: README.md (headline features, install, uninstall and run steps, Credits) and any docs/ pages it links to; when the panels' look changes, copy a new `switcher` screenshot to docs/images/switcher.png (the README's picture); docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
 - Review checklist: none yet: the built-in code-review skill. Add docs/review.md once the project has its own rules to check.
 
@@ -63,7 +63,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Private repo for now, maybe public later.
 
 ## Project docs
-- README.md: the GitHub page.
+- README.md: the GitHub page. docs/images/: its picture.
 - docs/guide.md: for users: the settings in the tray menu and the settings file, the log.
 - docs/spec.md: the owner's full spec with agreed changes.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).

@@ -1,16 +1,15 @@
 ## Where we are
-- Now: To do 7, step D (the README)
-- Next: To do 8, 10, 9
+- Now: To do 8 (two Alt keys)
+- Next: To do 10, 9
 - Updated: 2026-12-06
 
 ## To do
 Next number: 13. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 7: Polish, publish profile and README (medium; user 2026-12-01): docs/todo/07-polish-publish.md
+- To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
 
 ### Bugs me
-- To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
 - To do 10: Switching to a minimized window is logged as FAILED (small; user 2026-12-03): docs/todo/10-minimized-switch.md
 - To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
@@ -39,3 +38,4 @@ Every to-do is its own file, docs/todo/NN-name.md (two-digit number, short name)
 
 ## Before a public release
 Items only this project needs before going public go here; /release adds the standard ones before the first release.
+- The README's picture: one of the whole desktop with the switcher on every monitor, taken by the owner, in place of or beside docs/images/switcher.png (the GUI test's `switcher` screenshot: one panel of plain test windows, added 2026-12-06).
