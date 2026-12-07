@@ -29,7 +29,7 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// Alt is never swallowed, and every other key goes one way from its press to its
 /// release (swallowed or passed on, never mixed), so no program and no key state in
 /// Windows sees a press without its release. While switching, every key but the
-/// modifiers is swallowed; switching ends with the last Alt key's release (or the timer's
+/// modifiers is swallowed, and Delete closes the selected window; switching ends with the last Alt key's release (or the timer's
 /// Alt check when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
 /// </summary>
 public sealed class KeyRules
@@ -136,9 +136,10 @@ public sealed class KeyRules
             or VirtualKeys.LeftWindows or VirtualKeys.RightWindows;
     }
 
-    // Only Tab, the arrows and Esc do something while switching. Ctrl+Alt+Tab stays
+    // Only Tab, the arrows, Delete and Esc do something while switching. Ctrl+Alt+Tab stays
     // Windows' own, and so does Alt+Tab with an Alt press the hook didn't see: Windows'
-    // switcher may be open then.
+    // switcher may be open then. Delete closes one window per press: not its repeats, so a
+    // held key can't close a row of windows, and not with Ctrl, so Ctrl+Alt+Del never does.
     private SwitchCommand CommandFor(KeyEvent key)
     {
         if (!IsSwitching)
@@ -159,6 +160,7 @@ public sealed class KeyRules
             VirtualKeys.Right => SwitchCommand.Forward,
             VirtualKeys.Up => SwitchCommand.Up,
             VirtualKeys.Down => SwitchCommand.Down,
+            VirtualKeys.Delete when !key.CtrlDown && !_swallowedKeys.Contains(key.VirtualKey) => SwitchCommand.CloseWindow,
             VirtualKeys.Escape => Close(SwitchCommand.Cancel),
             _ => SwitchCommand.None,
         };

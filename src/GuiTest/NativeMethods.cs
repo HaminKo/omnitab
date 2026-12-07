@@ -88,6 +88,14 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool IsIconic(nint hWnd);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsWindow(nint hWnd);
+
+    // On a thread that isn't in front, only that thread's active window changes.
+    [DllImport("user32.dll")]
+    public static extern nint SetActiveWindow(nint hWnd);
+
     /// <summary>The process that made the window; 0 when the window is gone.</summary>
     public static uint ProcessOf(nint hwnd)
     {

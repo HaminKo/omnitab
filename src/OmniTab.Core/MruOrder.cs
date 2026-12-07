@@ -11,6 +11,9 @@ public sealed class MruOrder
 {
     private readonly List<nint> _handles = [];
 
+    // The group of each window seen in front, as the last Arrange found it (WindowFilter.GroupOf).
+    private readonly Dictionary<nint, nint> _groupOf = [];
+
     /// <summary>The windows seen in front, most recent first.</summary>
     public IReadOnlyList<nint> Handles => _handles;
 
@@ -23,13 +26,33 @@ public sealed class MruOrder
 
     /// <summary>
     /// The switcher's list: the windows that get a tile, the one used last first. Forgets
-    /// the windows that no longer exist, so a new window with a reused handle starts unseen.
+    /// the windows that no longer exist, so a new window with a reused handle starts unseen;
+    /// one that closed leaves its place to the top of its group, if that's still there, so a
+    /// closed dialog's main window takes the dialog's place.
     /// </summary>
     /// <param name="windows">All top-level windows, hidden ones included, front to back.</param>
     public IReadOnlyList<WindowInfo> Arrange(IReadOnlyList<WindowInfo> windows)
     {
         WindowFilter filter = new(windows);
-        _handles.RemoveAll(handle => !filter.Contains(handle));
+        List<nint> kept = [];
+        foreach (nint handle in _handles)
+        {
+            nint stays = filter.Contains(handle) ? handle
+                : _groupOf.TryGetValue(handle, out nint group) && filter.Contains(group) ? group
+                : 0;
+            if (stays != 0 && !kept.Contains(stays))
+            {
+                kept.Add(stays);
+            }
+        }
+
+        _handles.Clear();
+        _handles.AddRange(kept);
+        _groupOf.Clear();
+        foreach (nint handle in _handles)
+        {
+            _groupOf[handle] = filter.GroupOf(handle);
+        }
 
         // A dialog in front counts for its whole group, whose tile may be another window.
         Dictionary<nint, int> rankOfGroup = [];

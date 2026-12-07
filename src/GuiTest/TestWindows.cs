@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -13,6 +14,7 @@ namespace GuiTest;
 /// never the user's. Wide (the widest shape a tile takes), so the panel has more than one
 /// row; off-screen, so they cover nothing of the user's. Window 3 has a dialog: one group,
 /// one tile. On a thread of their own, so they answer Windows while the test waits.
+/// A step that closes windows opens more of them (<see cref="OpenMore"/>).
 /// For the screenshots they're on the primary monitor behind a <see cref="Backdrop"/>:
 /// Windows doesn't paint a window that is wholly off-screen, so its thumbnail stays white.
 /// A screenshot of another monitor's panel needs a backdrop there too.
@@ -32,8 +34,13 @@ internal sealed class TestWindows : IDisposable
         Color.FromArgb(0xD3, 0x54, 0x00),
     ];
 
+    private static readonly Size WindowSize = new(1000, 400);
+
     private readonly Thread _thread;
     private readonly List<Form> _forms = [];
+
+    // The windows OpenMore opened, with their dialogs.
+    private readonly List<TestForm> _more = [];
     private readonly List<nint> _handles = [];
     private readonly List<Backdrop> _backdrops = [];
 
@@ -86,6 +93,49 @@ internal sealed class TestWindows : IDisposable
     public static string TitleOf(int number)
     {
         return $"OmniTab test window {number}";
+    }
+
+    /// <summary>The title of the dialog of window number n, opened by <see cref="OpenMore"/>.</summary>
+    public static string DialogTitleOf(int number)
+    {
+        return $"{DialogTitle} of window {number}";
+    }
+
+    /// <summary>
+    /// Opens test window number n, after the first <see cref="Count"/>, off-screen below them,
+    /// for a step that closes it: with an owned dialog (<see cref="DialogTitleOf"/>), or one
+    /// that refuses to close, as a program does after "Save changes?" and Cancel.
+    /// <see cref="CloseMore"/> closes what's left of them.
+    /// </summary>
+    /// <returns>The window's handle, and its dialog's or 0.</returns>
+    public (nint Window, nint Dialog) OpenMore(int number, bool withDialog, bool refusesClose)
+    {
+        return _forms[0].Invoke(() =>
+        {
+            Rectangle screens = SystemInformation.VirtualScreen;
+            Point place = new(screens.Right + 100, screens.Top + ((number - 1) * (WindowSize.Height + 20)));
+            TestForm window = new(TitleOf(number), Color.Teal, place, WindowSize, number.ToString()) { RefusesClose = refusesClose };
+            window.Show();
+            _more.Add(window);
+            if (!withDialog)
+            {
+                return (window.Handle, (nint)0);
+            }
+
+            TestForm dialog = DialogOf(window, DialogTitleOf(number));
+            dialog.Show();
+            _more.Add(dialog);
+
+            // Active once, so it's its group's last active pop-up, which has the tile.
+            SetActiveWindow(dialog.Handle);
+            return (window.Handle, dialog.Handle);
+        });
+    }
+
+    /// <summary>Closes the windows <see cref="OpenMore"/> opened that are still open, also those that refuse.</summary>
+    public void CloseMore()
+    {
+        _forms[0].Invoke(CloseMoreHere);
     }
 
     /// <summary>
@@ -175,6 +225,7 @@ internal sealed class TestWindows : IDisposable
             {
                 _forms[0].Invoke(() =>
                 {
+                    CloseMoreHere();
                     foreach (Form form in _forms)
                     {
                         form.Close();
@@ -212,7 +263,7 @@ internal sealed class TestWindows : IDisposable
             _backdrops.Add(backdrop);
         }
 
-        Size size = new(1000, 400);
+        Size size = WindowSize;
         for (int number = 1; number <= Count; number++)
         {
             // Off-screen: right of all monitors, one under another. Behind the backdrop:
@@ -226,16 +277,35 @@ internal sealed class TestWindows : IDisposable
             _handles.Add(window.Handle);
         }
 
-        Form owner = _forms[WithDialog - 1];
-        TestForm dialog = new(DialogTitle, Color.DimGray, new Point(owner.Left + 300, owner.Top + 50), new Size(400, 300), "dialog")
+        TestForm dialog = DialogOf(_forms[WithDialog - 1], DialogTitle);
+        dialog.Show();
+        _forms.Add(dialog);
+        DialogHandle = dialog.Handle;
+    }
+
+    private static TestForm DialogOf(Form owner, string title)
+    {
+        return new TestForm(title, Color.DimGray, new Point(owner.Left + 300, owner.Top + 50), new Size(400, 300), "dialog")
         {
             FormBorderStyle = FormBorderStyle.FixedDialog,
             ShowInTaskbar = false,
             Owner = owner,
         };
-        dialog.Show();
-        _forms.Add(dialog);
-        DialogHandle = dialog.Handle;
+    }
+
+    // On the windows' thread.
+    private void CloseMoreHere()
+    {
+        foreach (TestForm form in _more)
+        {
+            if (!form.IsDisposed)
+            {
+                form.RefusesClose = false;
+                form.Close();
+            }
+        }
+
+        _more.Clear();
     }
 
     // A plain window with a big label, shown without taking the front from the user.
@@ -259,6 +329,16 @@ internal sealed class TestWindows : IDisposable
             });
         }
 
+        /// <summary>Cancels every close, as a program does after "Save changes?" and Cancel.</summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool RefusesClose { get; set; }
+
         protected override bool ShowWithoutActivation => true;
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            e.Cancel |= RefusesClose;
+            base.OnFormClosing(e);
+        }
     }
 }

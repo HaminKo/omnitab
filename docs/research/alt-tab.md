@@ -10,6 +10,7 @@ Measured 2026-12-01 on the owner's PC (Windows 11 build 26300) with a read-only 
   - A group of three visible windows, each owning the next (main window, window, dialog).
   - A 32x32 window owned by an invisible window.
 - Raymond Chen's rule (for classic Alt+Tab, 2007, and "can change at any time"): take the window's root owner; walk down GetLastActivePopup to the first visible one; it is a tile only if that is the window itself. WS_EX_TOOLWINDOW counts as invisible, WS_EX_APPWINDOW counts as having no owner. By that rule the group above is one tile with the dialog's title, and the 32x32 window is a tile.
+- A dialog shown without ever being active isn't its group's tile: GetLastActivePopup still gives the owner, so the tile is the main window (measured To do 9 step A: the GUI test's window 3 with its dialog always had window 3's tile). SetActiveWindow on the dialog's own thread makes it the last active pop-up; that thread isn't the foreground's, yet the dialog was in front in 1 of 4 GUI test runs (inferred from the switcher's order, not seen directly).
 - Compared with Windows 11's own Alt+Tab by the owner (2026-12-02, To do 2 step A; their answer: "I think so", not checked tile by tile): OmniTab's list matched, including the 32x32 window with a hidden owner. Notepad with its "Save as" dialog open: OmniTab shows one tile, "Save as" (class `#32770`), and Windows the same as far as the owner saw. The three-window group was closed by then and wasn't compared.
 - Speed (To do 2, step A, Debug build): all 488 top-level windows read and filtered in 9 ms, so reading them fresh at each Alt+Tab is fine.
 
@@ -47,8 +48,15 @@ Measured 2026-12-01 on the owner's PC (Windows 11 build 26300) with a read-only 
 - Tested by the owner (2026-12-02): on releasing Alt, SetForegroundWindow alone worked every time: ordinary, Store-app (Calculator), minimized (came back maximized), full-screen, Task Manager running as administrator (minimized; it came back), and 20 fast Alt+Tabs in a row. The two fallbacks were never needed. ~~Not yet tested: a click on a tile (To do 3, step D), where Alt may not be held.~~ Wrong about Alt: the switcher is open only while Alt is held, so a click always comes with Alt down.
 - A click on a tile (To do 3, step D), tested by the owner (2026-12-03): the switch worked, and no fallback was reported (the console prints the way). Alt released after a click on Notepad's tile: no menu key letters, `x` was typed. So the new window doesn't react to an Alt release whose press it never saw, and no harmless key is sent after a click.
 
+## Closing a window (To do 9)
+- OmniTab posts WM_SYSCOMMAND / SC_CLOSE, as the title bar's X and Alt+F4 do (general knowledge): the program handles it as a close by the user, so it can ask "Save changes?" or refuse.
+- PostMessage to a window of a program with a higher integrity level (running as administrator) fails: "When a message is blocked by UIPI the last error, retrieved with GetLastError, is set to 5 (access denied)." OmniTab logs that and keeps the tile. Not yet tried on the owner's PC (step A's test checklist).
+- What Windows' own switcher does with Delete on such a window, on a Store app, or with Delete held: not checked; the owner compares in step A's test.
+- Measured in the GUI test (step A): a WinForms window and its owned dialog both close with the posted SC_CLOSE, and a form that cancels the close (as after "Save changes?" and Cancel) keeps its tile.
+
 ## Sources
 - https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc
 - https://devblogs.microsoft.com/oldnewthing/20071008-00/?p=24863 (Raymond Chen, 2007-10-08)
 - https://learn.microsoft.com/en-us/archive/blogs/alejacma/global-hooks-getting-lost-on-windows-7 (Microsoft support blog, 2010-10-14)
 - https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-locksetforegroundwindow (the Alt key and SetForegroundWindow)
+- https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-postmessagew (PostMessage and UIPI)

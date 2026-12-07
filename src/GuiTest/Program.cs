@@ -86,6 +86,7 @@ internal static class Program
             DisplayChange(app);
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
+            CloseWithDelete(app, windows);
             ActiveMonitorOnly(app, windows);
             OnlyWindowsOnThisMonitor(app, windows);
             Look(app);
@@ -255,6 +256,110 @@ internal static class Program
             $"as worked, without AttachThreadInput: {logged[(logged.IndexOf("]: ", StringComparison.Ordinal) + 3)..]}",
             logged);
         GiveFrontBack(app, front);
+    }
+
+    // Delete closes the selected tile's window, as its title bar's X does, and the switcher
+    // stays open with the selection in the same place. Test window 6, opened for this, has a
+    // dialog, which has its group's tile: Delete closes only the dialog, and window 6 takes the
+    // tile, still selected; Delete again closes window 6, and the tile after it takes its place.
+    // Test window 7 refuses to close, as a program does after "Save changes?" and Cancel: its
+    // tile stays. Each opened alone, so no other window comes between window 6 and its dialog.
+    // Delete before the switcher shows closes nothing: no tile was seen selected.
+    private static void CloseWithDelete(TestedApp app, TestWindows windows)
+    {
+        // Handled in the order posted, both well before the switcher shows (100 ms).
+        app.Send(SwitchCommand.OpenForward);
+        app.Send(SwitchCommand.CloseWindow);
+        WaitUntil(
+            "Delete right after Alt+Tab, before the switcher shows, closes nothing",
+            () => app.LastLines.Any(line => line.StartsWith("Delete before the switcher showed", StringComparison.Ordinal)),
+            () => "no line \"Delete before the switcher showed...\"");
+        Thread.Sleep(Settle);
+        Check(windows.Handles.All(IsWindow), "every test window is still open", "one closed");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
+
+        // Made active on its own thread, so it has its group's tile; that took the front in one
+        // run of two, which the test gives back.
+        nint front = GetForegroundWindow();
+        (nint six, nint dialog) = windows.OpenMore(6, withDialog: true, refusesClose: false);
+        if (GetForegroundWindow() != front)
+        {
+            Console.WriteLine("note  test window 6's dialog took the front when it opened");
+            GiveFrontBack(app, front);
+        }
+
+        List<string> before = OpenWithOneMore(app, "test window 6 with its dialog");
+        int at = SelectTitle(app, before, TestWindows.DialogTitleOf(6));
+        app.Send(SwitchCommand.CloseWindow);
+        WaitUntil("Delete closes test window 6's dialog", () => !IsWindow(dialog), app.State);
+        List<string> withSix = [.. before];
+        withSix[at] = TestWindows.TitleOf(6);
+        WaitForTitles(app, withSix, "test window 6 takes the dialog's tile");
+        CheckSelected(app, at, "it's selected, and the switcher stays open");
+        Check(IsWindow(six), "test window 6 is still open", app.State());
+
+        app.Send(SwitchCommand.CloseWindow);
+        WaitUntil("Delete again closes test window 6", () => !IsWindow(six), app.State);
+        List<string> without = withSix.Where((_, index) => index != at).ToList();
+        WaitForTitles(app, without, "its tile goes");
+        CheckSelected(
+            app,
+            Math.Min(at, without.Count - 1),
+            at < without.Count ? "the tile after it takes its place, selected" : "it was the last tile: the new last is selected");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
+
+        (nint seven, _) = windows.OpenMore(7, withDialog: false, refusesClose: true);
+        before = OpenWithOneMore(app, "test window 7");
+        at = SelectTitle(app, before, TestWindows.TitleOf(7));
+        app.Send(SwitchCommand.CloseWindow);
+        string asked = $"Delete: close {TestWindows.TitleOf(7)} ";
+        WaitUntil(
+            "the test copy asks test window 7 to close",
+            () => app.LastLines.Any(line => line.StartsWith(asked, StringComparison.Ordinal) && line.EndsWith("asked it to close", StringComparison.Ordinal)),
+            () => $"no line \"{asked}...: asked it to close\"");
+        Thread.Sleep(Settle);
+        Check(IsWindow(seven) && IsWindowVisible(seven), "test window 7 refuses and stays open", "it closed");
+        Check(Titles(app).SequenceEqual(before) && SelectedIndex(app) == at, "its tile stays, selected", app.State());
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        CheckFrontNotTaken(app, "closing windows left the window in front as it was");
+        windows.CloseMore();
+    }
+
+    // Alt+Tab with one test window more than the five: their tiles' titles.
+    private static List<string> OpenWithOneMore(TestedApp app, string what)
+    {
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil($"Alt+Tab shows the switcher, with a tile for {what}", () => app.Tiles().Count == TestWindows.Count + 1, app.State);
+        return Titles(app);
+    }
+
+    // Tab until the tile with this title is selected: its place.
+    private static int SelectTitle(TestedApp app, List<string> titles, string title)
+    {
+        int target = titles.IndexOf(title);
+        Check(target >= 0, $"\"{title}\" has a tile", app.State());
+        WaitUntil("one tile is selected", () => SelectedIndex(app) >= 0, app.State);
+        int presses = (target - SelectedIndex(app) + titles.Count) % titles.Count;
+        for (int i = 0; i < presses; i++)
+        {
+            app.Send(SwitchCommand.Forward);
+        }
+
+        CheckSelected(app, target, $"Tab selects \"{title}\"");
+        return target;
+    }
+
+    private static List<string> Titles(TestedApp app)
+    {
+        return app.Tiles().Select(tile => tile.Title).ToList();
+    }
+
+    private static void WaitForTitles(TestedApp app, List<string> expected, string what)
+    {
+        WaitUntil(what, () => Titles(app).SequenceEqual(expected), () => $"expected {string.Join(", ", expected.Select(title => $"\"{title}\""))}; {app.State()}");
     }
 
     // Active monitor only: one panel, on the mouse's monitor or on the monitor of the window in

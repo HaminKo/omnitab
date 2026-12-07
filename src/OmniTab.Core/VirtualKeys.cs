@@ -19,6 +19,7 @@ public static class VirtualKeys
     public const int Up = 0x26;
     public const int Right = 0x27;
     public const int Down = 0x28;
+    public const int Delete = 0x2E;
     public const int LeftWindows = 0x5B;
     public const int RightWindows = 0x5C;
     public const int LeftShift = 0xA0;

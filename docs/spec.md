@@ -15,6 +15,7 @@ Build a Windows 11 Alt+Tab replacement called "OmniTab" that can show the window
    - Releasing Alt: switch to the selected window
    - Esc while Alt is held: cancel
    - Clicking a tile with the mouse: switch to that window
+   - **[Changed 2026-12-03: also closing windows from the switcher, as Windows' own Alt+Tab does: Delete on the selected tile, and an X on the tile under the mouse (To do 9).]**
 2. Get the list of windows with EnumWindows, using the same rules the real Alt+Tab uses: visible, not cloaked (DwmGetWindowAttribute DWMWA_CLOAKED), not a tool window unless it has WS_EX_APPWINDOW, owner-window logic, and no empty-title shell windows. Sort by most recently used (keep your own MRU list, updated from a SetWinEventHook EVENT_SYSTEM_FOREGROUND hook).
 3. Show live window thumbnails with DwmRegisterThumbnail, plus each app's icon and window title.
 4. Switch to the selected window reliably. SetForegroundWindow alone is unreliable, so use the AttachThreadInput / ALT-key-injection workaround, and restore the window first if it's minimized. **[Changed 2026-12-01: AttachThreadInput only as a fallback, because it can freeze OmniTab if the other app hangs.]**

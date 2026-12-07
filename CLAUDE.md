@@ -44,6 +44,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - While switching, the hook swallows every key except Alt, Shift, Ctrl and the Windows keys; the last Alt key's release, Esc or a click on a tile ends it; a display change only hides the switcher for 300 ms.
 - One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.
 - AttachThreadInput is only a fallback for switching windows.
+- Delete closes the selected window with a posted SC_CLOSE (one per press, never with Ctrl, not before the panels show); its tile goes once the window is gone, and the selection keeps its place.
 - A switch to a minimized window waits once, up to 200 ms, for it to come to the front (the restore leaves no window in front for a moment).
 - Look: 90 % see-through by default, colours following Windows' mode, on a normal window with an extended DWM frame (not AllowsTransparency); blurred (Windows' acrylic, sent WM_NCACTIVATE before it shows), solid and light colours are settings in the menu's Look submenu.
 - A tray program without a console; what the console showed goes to %LOCALAPPDATA%\OmniTab\omnitab.log, written on the app's thread, never the hook's.

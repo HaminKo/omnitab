@@ -345,6 +345,114 @@ public sealed class SwitcherListsTests
     }
 
     [TestMethod]
+    public void AfterAClosedWindowTheNextOneTakesItsPlaceAndIsSelected()
+    {
+        SwitcherLists before = Open(All, cursor: Primary);
+        before.MoveTo(2);
+
+        SwitcherLists after = before.WithWindows(Without(Five, 3));
+
+        Assert.AreEqual(Five[3], after.Selected);
+        CollectionAssert.AreEqual(new[] { 2, 2, 2 }, after.Panels.Select(after.ShownSelection).ToList());
+        CollectionAssert.AreEqual(new[] { Left, Primary, Right }, after.Panels.Select(panel => panel.Monitor).ToList());
+        Assert.AreEqual(Primary, after.Active?.Monitor);
+    }
+
+    [TestMethod]
+    public void AfterTheLastWindowClosedTheNewLastIsSelected()
+    {
+        SwitcherLists before = Open(All, cursor: Primary);
+        before.MoveTo(4);
+
+        Assert.AreEqual(Five[3], before.WithWindows(Without(Five, 5)).Selected);
+    }
+
+    [TestMethod]
+    public void AfterAnotherWindowClosedTheSelectionKeepsItsWindow()
+    {
+        SwitcherLists before = Open(All, cursor: Primary);
+        before.MoveTo(3);
+
+        SwitcherLists after = before.WithWindows(Without(Five, 1));
+
+        Assert.AreEqual(Five[3], after.Selected);
+        Assert.AreEqual(2, after.Active?.Selection.Index);
+    }
+
+    [TestMethod]
+    public void AfterADialogClosedItsMainWindowTakesItsPlaceAndIsSelected()
+    {
+        SwitcherLists before = Open(All, cursor: Primary);
+        before.MoveTo(1);
+        WindowInfo main = Window(20, Primary);
+
+        SwitcherLists after = before.WithWindows([Five[0], main, Five[2], Five[3], Five[4]]);
+
+        Assert.AreEqual(main, after.Selected);
+    }
+
+    [TestMethod]
+    public void AfterTheOnlyWindowClosedNothingIsSelected()
+    {
+        SwitcherLists before = SwitcherLists.Open([Five[0]], Three, All, Primary.Handle, 0, frontIsFirst: false, backward: false);
+
+        SwitcherLists after = before.WithWindows([]);
+
+        Assert.IsNull(after.Selected);
+        Assert.AreEqual(3, after.Panels.Count);
+        Assert.IsTrue(after.Panels.All(panel => after.ShownSelection(panel) == -1));
+    }
+
+    [TestMethod]
+    public void AfterAClosedWindowThePanelsShareOneSelectionStill()
+    {
+        SwitcherLists after = Open(All, cursor: Primary).WithWindows(Without(Five, 2));
+
+        after.MoveForward();
+
+        CollectionAssert.AreEqual(new[] { 2, 2, 2 }, after.Panels.Select(after.ShownSelection).ToList());
+    }
+
+    [TestMethod]
+    public void AfterAClosedWindowTheOnlyPanelStaysOnItsMonitor()
+    {
+        // Opened with the mouse on the right monitor, which may be elsewhere by now.
+        SwitcherLists after = Open(Cursor, cursor: Right).WithWindows(Without(Five, 2));
+
+        Assert.AreEqual(Right, after.Panels.Single().Monitor);
+        Assert.AreEqual(Right, after.Active?.Monitor);
+    }
+
+    [TestMethod]
+    public void WithTheFilterAfterAClosedWindowEachPanelKeepsItsOwnSelection()
+    {
+        // Left lists 1 and 4 and starts on 4, as 1 is in front; the primary lists 2 and 5, the right 3.
+        SwitcherLists before = Open(AllFiltered, cursor: Primary);
+        before.MoveForward();
+        before.Follow(Left.Handle);
+
+        SwitcherLists after = before.WithWindows(Without(Five, 4));
+
+        Assert.AreEqual(Left, after.Active?.Monitor);
+        CollectionAssert.AreEqual(
+            new nint[] { 1, 5, 3 },
+            after.Panels.Select(panel => panel.Selected?.Handle ?? 0).ToList(),
+            "left: 4 closed, 1 is the last; the primary keeps 5; the right keeps 3");
+        Assert.AreEqual(Five[0], after.Selected);
+        Assert.AreEqual(-1, after.ShownSelection(after.Panels[1]), "only the active panel shows its selection");
+    }
+
+    [TestMethod]
+    public void WithTheFilterAfterAMonitorsLastWindowClosedItsPanelSelectsNothing()
+    {
+        SwitcherLists after = Open(AllFiltered, cursor: Right).WithWindows(Without(Five, 3));
+
+        Assert.IsNull(after.Selected);
+        Assert.AreEqual(0, after.Panels[2].Windows.Count);
+        Assert.AreEqual(Five[1], after.Panels[1].Selected);
+    }
+
+    [TestMethod]
     public void WithoutTheFilterTheSelectionDoesntFollowTheMouse()
     {
         Assert.IsFalse(Open(All, cursor: Primary).FollowsMouse);
@@ -354,6 +462,11 @@ public sealed class SwitcherListsTests
     private static WindowInfo Window(int handle, MonitorInfo monitor)
     {
         return new WindowInfo { Handle = handle, IsVisible = true, Title = $"Window {handle} on {monitor.Handle}", Monitor = monitor.Handle };
+    }
+
+    private static List<WindowInfo> Without(IEnumerable<WindowInfo> windows, int handle)
+    {
+        return windows.Where(window => window.Handle != handle).ToList();
     }
 
     private static List<nint> Handles(IEnumerable<WindowInfo> windows)

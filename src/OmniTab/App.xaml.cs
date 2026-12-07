@@ -28,7 +28,14 @@ public partial class App : Application
     // made longer by more changes meanwhile, so the switcher never stays hidden for long.
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromMilliseconds(300);
 
+    // While a window asked to close is still listed, how often it's checked: its tile goes at
+    // the first check after it closed.
+    private static readonly TimeSpan CloseCheckInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly MruOrder _mru = new();
+
+    // The windows asked to close in this switch whose tiles are still listed.
+    private readonly Dictionary<nint, WindowInfo> _closing = [];
     private Settings _settings = new();
     private Mutex? _instanceLock;
     private ForegroundWatcher? _foregroundWatcher;
@@ -41,6 +48,7 @@ public partial class App : Application
     private DispatcherTimer? _revealTimer;
     private DispatcherTimer? _followTimer;
     private DispatcherTimer? _reopenTimer;
+    private DispatcherTimer? _closeTimer;
 
     // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
     // ones listed; 0 in the user's copy.
@@ -101,7 +109,16 @@ public partial class App : Application
 
         _instanceLock = instanceLock;
         _testProcess = testProcess;
-        _foregroundWatcher = new ForegroundWatcher(_mru.MoveToFront);
+        // Not while switching: a window that comes to the front then (the one Windows activates
+        // when the window in front closes) would move the tiles of the switcher laid out again.
+        // Open asks for the window in front anyway, and a switch moves its window first.
+        _foregroundWatcher = new ForegroundWatcher(hwnd =>
+        {
+            if (_switcher == null)
+            {
+                _mru.MoveToFront(hwnd);
+            }
+        });
 
         Overlays overlays = new(ignoresMouse: testProcess != 0);
         overlays.TileClicked += OnTileClicked;
@@ -119,6 +136,8 @@ public partial class App : Application
         _followTimer.Tick += (_, _) => FollowMouse();
         _reopenTimer = new DispatcherTimer { Interval = ReopenDelay };
         _reopenTimer.Tick += (_, _) => Reopen();
+        _closeTimer = new DispatcherTimer { Interval = CloseCheckInterval };
+        _closeTimer.Tick += (_, _) => CheckClosing();
 
         // Each copy its own file: the test copy never reads or writes the user's.
         SettingsFile settingsFile = new(testProcess == 0 ? SettingsFile.UserPath : GuiTestContract.SettingsPath);
@@ -392,6 +411,18 @@ public partial class App : Application
                 MoveByRow(switcher, up: command == SwitchCommand.Up);
                 ShowSelection(switcher);
                 break;
+            case SwitchCommand.CloseWindow:
+                // Only a window whose tile was seen selected: not before the panels show.
+                if (_overlays?.IsShown == true)
+                {
+                    CloseWindow(switcher.Selected, "Delete");
+                }
+                else
+                {
+                    Console.WriteLine("Delete before the switcher showed: nothing closed.");
+                }
+
+                break;
             case SwitchCommand.Switch:
                 // Hidden first, so it isn't over the window coming to the front.
                 CloseSwitcher();
@@ -476,6 +507,90 @@ public partial class App : Application
         }
     }
 
+    // Asks the window to close, as its title bar's X does. The switcher stays open, and the
+    // tile goes once the window is gone (CheckClosing); a window that asks "Save changes?"
+    // first keeps its tile meanwhile.
+    private void CloseWindow(WindowInfo? window, string cause)
+    {
+        if (window == null)
+        {
+            Console.WriteLine($"{cause}: no window to close.");
+            return;
+        }
+
+        CloseRequest request = WindowCloser.Close(window.Handle, out int error);
+        string result = request switch
+        {
+            CloseRequest.Sent => "asked it to close",
+            CloseRequest.Elevated => "not closed: it runs as administrator, and Windows keeps OmniTab's messages from it",
+            CloseRequest.Gone => "it was closed already",
+            _ => $"FAILED, error {error}",
+        };
+        Console.WriteLine($"{cause}: close {Describe(window)}: {result}");
+        if (request is CloseRequest.Sent or CloseRequest.Gone)
+        {
+            _closing[window.Handle] = window;
+            _closeTimer?.Start();
+        }
+    }
+
+    // Every CloseCheckInterval while a window asked to close still has a tile: once one is
+    // gone, the switcher is laid out again without it.
+    private void CheckClosing()
+    {
+        List<WindowInfo> gone = [];
+        foreach (WindowInfo window in _closing.Values)
+        {
+            if (WindowCloser.IsGone(window.Handle))
+            {
+                gone.Add(window);
+            }
+        }
+
+        foreach (WindowInfo window in gone)
+        {
+            _closing.Remove(window.Handle);
+            Console.WriteLine($"Closed: {Describe(window)}");
+        }
+
+        if (_closing.Count == 0)
+        {
+            _closeTimer?.Stop();
+        }
+
+        if (gone.Count > 0 && _switcher is SwitcherLists switcher)
+        {
+            LayOutAgain(switcher);
+        }
+    }
+
+    // After a window closed: the windows are read again, and the panels stay where they are,
+    // each keeping its selected window, or its place when that window closed
+    // (SwitcherLists.WithWindows). A panel left with nothing to show hides. While the switcher
+    // waits to show again after a display change, Reopen reads the windows anyway.
+    private void LayOutAgain(SwitcherLists before)
+    {
+        if (_reopenTimer?.IsEnabled == true)
+        {
+            return;
+        }
+
+        Stopwatch timer = Stopwatch.StartNew();
+        IReadOnlyList<WindowInfo> list = _mru.Arrange(WindowReader.ReadAll(_testProcess));
+        SwitcherLists switcher = before.WithWindows(list);
+        _switcher = switcher;
+
+        // At once if the panels show already; else the reveal timer shows them as usual.
+        if (_overlays?.Prepare(switcher, PanelLook.For(_settings)) == true && _revealTimer?.IsEnabled != true)
+        {
+            _overlays.Reveal();
+        }
+
+        timer.Stop();
+        Console.WriteLine($"    Laid out again: {list.Count} windows ({timer.ElapsedMilliseconds} ms)");
+        PrintPanels(switcher, list);
+    }
+
     private void ShowSelection(SwitcherLists switcher)
     {
         _overlays?.ShowSelection();
@@ -487,6 +602,8 @@ public partial class App : Application
         _revealTimer?.Stop();
         _followTimer?.Stop();
         _reopenTimer?.Stop();
+        _closeTimer?.Stop();
+        _closing.Clear();
         _overlays?.Dismiss();
         _switcher = null;
     }
@@ -576,6 +693,12 @@ public partial class App : Application
             Console.WriteLine("    The window in front has no tile.");
         }
 
+        PrintPanels(switcher, list);
+    }
+
+    // The switcher's list with a > on the selected window; with the window filter, each panel's.
+    private static void PrintPanels(SwitcherLists switcher, IReadOnlyList<WindowInfo> list)
+    {
         if (!switcher.IsFiltered)
         {
             // One selection, shared by every panel.

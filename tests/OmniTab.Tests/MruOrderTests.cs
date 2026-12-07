@@ -91,6 +91,34 @@ public sealed class MruOrderTests
     }
 
     [TestMethod]
+    public void AClosedDialogLeavesItsPlaceToItsMainWindow()
+    {
+        // Dialog 4 of window 2 was in front; window 2 itself never was. Then the dialog closes.
+        MruOrder mru = new();
+        mru.MoveToFront(3);
+        mru.MoveToFront(4);
+        WindowInfo dialog = Window(4) with { Owner = 2 };
+        CollectionAssert.AreEqual(new List<nint> { 4, 3, 1 }, Arrange(mru, Window(1), Window(2) with { LastActivePopup = 4 }, dialog, Window(3)));
+
+        CollectionAssert.AreEqual(new List<nint> { 2, 3, 1 }, Arrange(mru, Window(1), Window(2), Window(3)));
+        CollectionAssert.AreEqual(new List<nint> { 2, 3 }, mru.Handles.ToList());
+    }
+
+    [TestMethod]
+    public void AClosedDialogsMainWindowSeenLaterMovesUpToTheDialogsPlace()
+    {
+        MruOrder mru = new();
+        mru.MoveToFront(2);
+        mru.MoveToFront(3);
+        mru.MoveToFront(4);
+        WindowInfo dialog = Window(4) with { Owner = 2 };
+        Arrange(mru, Window(1), Window(2) with { LastActivePopup = 4 }, dialog, Window(3));
+
+        CollectionAssert.AreEqual(new List<nint> { 2, 3, 1 }, Arrange(mru, Window(1), Window(2), Window(3)));
+        CollectionAssert.AreEqual(new List<nint> { 2, 3 }, mru.Handles.ToList(), "window 2 once");
+    }
+
+    [TestMethod]
     public void ADialogInFrontMovesItsGroupsTile()
     {
         // Dialog 4 of window 2 was in front and is closed now (hidden), so the group's tile is window 2.

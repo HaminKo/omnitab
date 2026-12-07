@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 9 (closing windows from the switcher)
+- Now: To do 9, step B (the X on the hovered tile)
 - Next: To do 11
 - Updated: 2026-12-07
 

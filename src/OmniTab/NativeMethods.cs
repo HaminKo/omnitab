@@ -45,6 +45,9 @@ internal static class NativeMethods
     public const int MDT_EFFECTIVE_DPI = 0;
     public const uint WM_GETICON = 0x007F;
     public const uint WM_DISPLAYCHANGE = 0x007E;
+    public const uint WM_SYSCOMMAND = 0x0112;
+    public const nint SC_CLOSE = 0xF060;
+    public const int ERROR_ACCESS_DENIED = 5;
     public const nint ICON_BIG = 1;
     public const nint ICON_SMALL2 = 2;
     public const uint SMTO_ABORTIFHUNG = 0x0002;
@@ -345,6 +348,11 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     public static extern nint SendMessageW(nint hWnd, uint Msg, nint wParam, nint lParam);
+
+    // Fails with ERROR_ACCESS_DENIED for a window of a program running as administrator (UIPI).
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool PostMessageW(nint hWnd, uint Msg, nint wParam, nint lParam);
 
     // Returns 0 when the window didn't answer in time, or its program hangs.
     [DllImport("user32.dll")]

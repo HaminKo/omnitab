@@ -47,6 +47,15 @@ The menu saves the settings in `%APPDATA%\OmniTab\settings.json`:
 
 You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each click in its menu writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next click in the menu keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
 
+## Closing windows
+
+While the switcher shows, press Delete to close the selected window, the way its title bar's X does. The switcher stays open: the window's tile goes once the window has closed, and the next tile takes its place, selected. Letting go of Alt then switches as usual.
+
+- A program can still ask first, for example "Save changes?". Its tile stays until it has closed, and the question waits in that window, so nothing is lost.
+- A dialog's tile, such as Notepad's "Save as", closes only the dialog. Its main window then takes the tile, and a second Delete closes that.
+- Holding Delete closes one window; press it again for the next. Delete right after Alt+Tab, before the switcher shows, closes nothing.
+- A window of a program running as administrator can't be closed from OmniTab: Windows doesn't allow it. Its tile stays, and the [log](#log) says why.
+
 ## Log
 
 OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from and the git commit its code is based on; each Alt+Tab with its window list, which way each switch worked, and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.

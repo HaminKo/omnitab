@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -176,6 +177,49 @@ public sealed class SwitcherLists
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The switcher after a window closed: the same panels on the same monitors, the same one
+    /// active, listing these windows (read again). Each panel keeps its selected window, or its
+    /// place when that window is gone: so the next tile, or the last one when it was the last.
+    /// </summary>
+    /// <param name="windows">The windows that get a tile, in the switcher's order.</param>
+    public SwitcherLists WithWindows(IReadOnlyList<WindowInfo> windows)
+    {
+        Selection? shared = IsFiltered ? null : new Selection(windows.Count, frontIsFirst: false);
+        List<PanelList> panels = [];
+        PanelList? active = null;
+        foreach (PanelList before in Panels)
+        {
+            IReadOnlyList<WindowInfo> own = IsFiltered
+                ? windows.Where(window => window.Monitor == before.Monitor.Handle).ToList()
+                : windows;
+            Selection selection = shared ?? new Selection(own.Count, frontIsFirst: false);
+            int kept = before.Selected is WindowInfo selected ? IndexOf(own, selected.Handle) : 0;
+            selection.MoveTo(kept >= 0 ? kept : Math.Min(before.Selection.Index, own.Count - 1));
+            PanelList panel = new(before.Monitor, own, selection);
+            panels.Add(panel);
+            if (before == Active)
+            {
+                active = panel;
+            }
+        }
+
+        return new SwitcherLists(panels, active, IsFiltered);
+    }
+
+    private static int IndexOf(IReadOnlyList<WindowInfo> windows, nint handle)
+    {
+        for (int i = 0; i < windows.Count; i++)
+        {
+            if (windows[i].Handle == handle)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static PanelList? Find(IReadOnlyList<PanelList> panels, nint monitor)

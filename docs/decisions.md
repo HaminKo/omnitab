@@ -2,6 +2,15 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-07: Delete closes the selected window; its tile goes once the window is gone (To do 9 step A)
+- Delete while the switcher shows posts WM_SYSCOMMAND / SC_CLOSE to the selected tile's window, what its title bar's X and Alt+F4 send: the program may ask first, nothing is ended by force, and a hung program can't block OmniTab. One window per press (not the key's repeats), never with Ctrl (Ctrl+Alt+Del while switching), and not before the panels show (no tile was seen selected).
+- The switcher stays open. Every 50 ms while a window asked to close is still listed, OmniTab checks whether it's gone: destroyed, hidden (programs that go on in the tray) or cloaked (Store apps). Then the windows are read again and the panels laid out again on the same monitors, each keeping its selected window, or its place when that window closed (`SwitcherLists.WithWindows`). A panel left empty hides; when the last window closed, Alt's release ends the switch as with no windows.
+- While switching, a window coming to the front no longer moves up the MRU order: the window Windows activates when the front window closes would move every tile. A closed window's MRU place goes to the top of its group, so a closed dialog's main window takes the dialog's tile.
+- A window running as administrator: PostMessage fails with access denied (UIPI); the tile stays and the log says so.
+- Decided by: the owner ("go with your suggestions", 2026-12-07); Claude's suggestions, with the MRU rules and Delete-before-showing added after the review.
+- Rejected: a WinEvent destroy hook (doesn't see hidden or cloaked windows); WM_CLOSE sent directly (the X sends SC_CLOSE, which programs may handle themselves); ending the process; Delete's auto-repeat (a held key would close a row of windows); laying out again with Open (in active-monitor mode the panel would jump to the mouse's monitor).
+- Known gaps, no case seen (review notes): a window that hides only for a moment while closing counts as gone, and has no tile until the next Alt+Tab; a display change while a close waits puts the selection back to its start.
+
 ## 2026-12-07: A switch to a minimized window waits once, up to 200 ms, for it to come to the front (To do 10)
 - Only for a window whose restore was started: the first SetForegroundWindow that says yes is followed by a check every 5 ms, for up to 200 ms, before the next way is tried. Other switches check once, as before.
 - Reason: while the restore runs no window is in front for 10 to 12 ms (measured, docs/research/gui-testing.md), so the check right after SetForegroundWindow logged the switch as FAILED or reached for AttachThreadInput, and skipped the MRU update.

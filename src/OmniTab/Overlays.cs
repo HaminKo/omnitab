@@ -23,6 +23,10 @@ internal sealed class Overlays
     private SwitcherLists? _lists;
     private IReadOnlyList<MonitorInfo> _monitors = [];
 
+    // The icons read in this switch, by window, null for none: laid out again after a window
+    // closed, the panels don't wait for a slow program's icon again.
+    private readonly Dictionary<nint, ImageSource?> _icons = [];
+
     /// <param name="ignoresMouse">For the GUI test's copy: <see cref="Overlay.IgnoresMouse"/>.</param>
     public Overlays(bool ignoresMouse)
     {
@@ -35,6 +39,9 @@ internal sealed class Overlays
 
     /// <summary>How many panels this switch uses: one per monitor, or the active monitor's.</summary>
     public int Count => _used.Count;
+
+    /// <summary>Whether a panel of this switch shows.</summary>
+    public bool IsShown => _used.Any(used => used.Overlay.IsVisible);
 
     /// <summary>The monitors, read again; the panels are made again first if they changed.</summary>
     public IReadOnlyList<MonitorInfo> ReadMonitors()
@@ -49,8 +56,9 @@ internal sealed class Overlays
     }
 
     /// <summary>
-    /// Lays out the switcher's panels, still hidden, each with its own list. False when no
-    /// panel has anything to show.
+    /// Lays out the switcher's panels, each with its own list: still hidden at an Alt+Tab, in
+    /// place when laid out again after a window closed. A panel left with nothing to show
+    /// hides. False when no panel has anything to show.
     /// </summary>
     /// <param name="lists">The panels and what they list, for the monitors <see cref="ReadMonitors"/> gave.</param>
     /// <param name="look">The panels' background and colours.</param>
@@ -64,7 +72,14 @@ internal sealed class Overlays
             if (_overlays.FirstOrDefault(overlay => overlay.Monitor == panel.Monitor) is Overlay overlay)
             {
                 _used.Add((overlay, panel));
-                any |= overlay.Prepare(panel.Windows, lists.ShownSelection(panel), sayIfEmpty: lists.IsFiltered, look);
+                if (overlay.Prepare(panel.Windows, lists.ShownSelection(panel), sayIfEmpty: lists.IsFiltered, look))
+                {
+                    any = true;
+                }
+                else
+                {
+                    overlay.Dismiss();
+                }
             }
         }
 
@@ -86,29 +101,30 @@ internal sealed class Overlays
         // At the largest scale; WPF shrinks them on the other monitors.
         int pixels = Overlay.IconPixels(prepared.Max(used => used.Overlay.Monitor.Scale));
         HashSet<uint> slowThreads = [];
-        Dictionary<nint, ImageSource?> icons = [];
         foreach (WindowInfo window in prepared.SelectMany(used => used.Panel.Windows))
         {
-            if (!icons.ContainsKey(window.Handle))
+            if (!_icons.ContainsKey(window.Handle))
             {
-                icons[window.Handle] = IconReader.Read(window.Handle, pixels, slowThreads);
+                _icons[window.Handle] = IconReader.Read(window.Handle, pixels, slowThreads);
             }
         }
 
         foreach ((Overlay overlay, PanelList panel) in prepared)
         {
-            overlay.Reveal(panel.Windows.Select(window => icons[window.Handle]).ToList());
+            overlay.Reveal(panel.Windows.Select(window => _icons[window.Handle]).ToList());
             NoteScale(overlay);
         }
     }
 
-    /// <summary>Hides every panel and lets go of their thumbnails.</summary>
+    /// <summary>Hides every panel and lets go of their thumbnails and icons.</summary>
     public void Dismiss()
     {
         foreach (Overlay overlay in _overlays)
         {
             overlay.Dismiss();
         }
+
+        _icons.Clear();
     }
 
     /// <summary>Moves each panel's selection border to the tile it shows as selected.</summary>

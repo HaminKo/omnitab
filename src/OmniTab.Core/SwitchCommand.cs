@@ -24,6 +24,9 @@ public enum SwitchCommand
     /// <summary>Select the tile in the row below.</summary>
     Down,
 
+    /// <summary>Delete: close the selected window; the switcher stays open.</summary>
+    CloseWindow,
+
     /// <summary>Alt was released: switch to the selected window.</summary>
     Switch,
 

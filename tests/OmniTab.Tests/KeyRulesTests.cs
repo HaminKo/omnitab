@@ -135,6 +135,50 @@ public sealed class KeyRulesTests
     }
 
     [TestMethod]
+    public void DeleteClosesOneWindowPerPress()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.CloseWindow), Down(rules, VirtualKeys.Delete));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, VirtualKeys.Delete));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, VirtualKeys.Delete));
+        Assert.IsTrue(rules.IsSwitching);
+        Assert.AreEqual(Swallowed(SwitchCommand.CloseWindow), Down(rules, VirtualKeys.Delete));
+    }
+
+    [TestMethod]
+    public void CtrlDeleteClosesNothing()
+    {
+        KeyRules rules = Switching();
+
+        // Ctrl+Alt+Del while switching.
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, VirtualKeys.Delete, ctrl: true));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, VirtualKeys.Delete));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void DeleteHeldSinceBeforeTheSwitcherClosesNothing()
+    {
+        KeyRules rules = new();
+        Down(rules, VirtualKeys.Delete, alt: false);
+        Down(rules, LeftAlt, alt: false);
+        Down(rules, Tab);
+
+        Assert.AreEqual(Passed(), Down(rules, VirtualKeys.Delete));
+        Assert.AreEqual(Passed(), Up(rules, VirtualKeys.Delete));
+    }
+
+    [TestMethod]
+    public void DeletePassesWhenNotSwitching()
+    {
+        KeyRules rules = new();
+
+        Assert.AreEqual(Passed(), Down(rules, VirtualKeys.Delete, alt: false));
+        Assert.AreEqual(Passed(), Up(rules, VirtualKeys.Delete, alt: false));
+    }
+
+    [TestMethod]
     public void HoldingTabKeepsMoving()
     {
         KeyRules rules = Switching();
@@ -388,7 +432,7 @@ public sealed class KeyRulesTests
         int[] keys =
         [
             VirtualKeys.LeftAlt, VirtualKeys.RightAlt, VirtualKeys.Shift, VirtualKeys.Control, Tab, Escape,
-            VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, LetterA, F4, VirtualKeys.LeftWindows,
+            VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, VirtualKeys.Delete, LetterA, F4, VirtualKeys.LeftWindows,
             VirtualKeys.LeftShift, VirtualKeys.RightControl,
         ];
         Random random = new(seed);
@@ -433,6 +477,7 @@ public sealed class KeyRulesTests
             }
 
             bool wasSwitching = rules.IsSwitching;
+            bool wasHeld = wayOfHeldKey.ContainsKey(key);
             KeyResult result = rules.OnKey(new KeyEvent(
                 key,
                 isDown,
@@ -459,6 +504,13 @@ public sealed class KeyRulesTests
             else
             {
                 Assert.IsFalse(result.Swallow, $"release without a press swallowed at step {step}");
+            }
+
+            // A window closes only at a fresh press, never with Ctrl (Ctrl+Alt+Del).
+            if (result.Command == SwitchCommand.CloseWindow)
+            {
+                Assert.IsFalse(wasHeld, $"a repeat closed a window at step {step}");
+                Assert.IsFalse(held.Contains(VirtualKeys.Control) || held.Contains(VirtualKeys.RightControl), $"Ctrl+Delete closed a window at step {step}");
             }
 
             bool opens = result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack;
