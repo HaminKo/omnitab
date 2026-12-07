@@ -26,7 +26,7 @@ Claude's view (2026-12-06): with these few settings the menu does each in one cl
 - Which reason: (a), (b) or (c)? Suggested: (b), a window with a line of explanation under each setting.
 - Apply at once, or OK and Cancel? Suggested: at once, as the menu does.
 - Does the menu keep its settings items? Suggested: yes, with "Settings..." above them.
-- Does a left-click on the tray icon open the window? Suggested: yes.
+- Does a left-click on the tray icon open the window? Suggested: yes. **Changed 2026-12-06:** no: a left-click opens the menu (the owner, docs/decisions.md); the window opens from the menu's "Settings..." item.
 
 ## Test
 - Claude: unit tests for any new logic in Core; the GUI test opens the window with the menu message, changes a setting through UI Automation (without moving the mouse; whether the window takes the front is for the build session), and checks the file and the next Alt+Tab; a screenshot of the window.

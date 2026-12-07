@@ -29,6 +29,11 @@ internal static class NativeMethods
     public const long WS_EX_NOACTIVATE = 0x08000000;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWCP_ROUND = 2;
+    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+    public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    public const int DWMSBT_AUTO = 0;
+    public const int DWMSBT_TRANSIENTWINDOW = 3;
+    public const uint WM_NCACTIVATE = 0x0086;
     public const uint WM_MOUSEACTIVATE = 0x0021;
     public const int MA_NOACTIVATE = 3;
     public const nint HWND_TOPMOST = -1;
@@ -334,6 +339,9 @@ internal static class NativeMethods
     // minimized window, the size of its last image (docs/research/overlay.md).
     [DllImport("dwmapi.dll")]
     public static extern int DwmQueryThumbnailSourceSize(nint hThumbnail, out SIZE pSize);
+
+    [DllImport("user32.dll")]
+    public static extern nint SendMessageW(nint hWnd, uint Msg, nint wParam, nint lParam);
 
     // Returns 0 when the window didn't answer in time, or its program hangs.
     [DllImport("user32.dll")]

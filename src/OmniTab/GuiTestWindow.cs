@@ -74,12 +74,17 @@ public static class GuiTestContract
     /// </summary>
     public const string RegistryKey = @"Software\OmniTab-gui-test";
 
-    /// <summary>The settings as <see cref="SettingsMessage"/>'s wParam: one bit for each.</summary>
+    /// <summary>
+    /// The settings as <see cref="SettingsMessage"/>'s wParam: one bit for each of the first
+    /// three, two for the background and two for the colours.
+    /// </summary>
     public static nint ToMessage(Settings settings)
     {
         return (settings.Monitors == MonitorMode.Active ? 1 : 0)
             | (settings.ActiveMonitor == ActiveMonitorMode.Foreground ? 2 : 0)
-            | (settings.OnlyWindowsOnThisMonitor ? 4 : 0);
+            | (settings.OnlyWindowsOnThisMonitor ? 4 : 0)
+            | ((nint)settings.Background << 3)
+            | ((nint)settings.Colours << 5);
     }
 
     /// <summary>The settings in <see cref="SettingsMessage"/>'s wParam.</summary>
@@ -90,6 +95,8 @@ public static class GuiTestContract
             Monitors = (wParam & 1) != 0 ? MonitorMode.Active : MonitorMode.All,
             ActiveMonitor = (wParam & 2) != 0 ? ActiveMonitorMode.Foreground : ActiveMonitorMode.Cursor,
             OnlyWindowsOnThisMonitor = (wParam & 4) != 0,
+            Background = (PanelBackground)((wParam >> 3) & 3),
+            Colours = (PanelColours)((wParam >> 5) & 3),
         };
     }
 

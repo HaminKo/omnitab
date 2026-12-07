@@ -25,9 +25,10 @@ internal static class Screenshots
     /// out at the primary's scale, docs/research/overlay.md); skipped without such a monitor.
     /// "switcher" and "minimized": the primary monitor's panel. "empty": with the window filter,
     /// the panel of the first monitor that isn't the primary, which has none of the test's
-    /// windows; skipped with one monitor.
+    /// windows; skipped with one monitor. "light" and "blurred": the primary monitor's panel in
+    /// light colours, and with a blurred background in dark colours.
     /// </summary>
-    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "empty"];
+    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "empty", "light", "blurred"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
@@ -87,9 +88,10 @@ internal static class Screenshots
                 continue;
             }
 
-            if (name == "empty")
+            Settings? settings = SettingsFor(name);
+            if (settings != null)
             {
-                app.Send(new Settings { OnlyWindowsOnThisMonitor = true });
+                app.Send(settings);
             }
 
             if (name == "minimized")
@@ -128,11 +130,23 @@ internal static class Screenshots
             app.Send(SwitchCommand.Cancel);
             WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
             Program.CheckFrontNotTaken(app, "the window in front is still the same");
-            if (name == "empty")
+            if (settings != null)
             {
                 app.Send(new Settings());
             }
         }
+    }
+
+    // The settings a screen is taken with; null for the defaults.
+    private static Settings? SettingsFor(string name)
+    {
+        return name switch
+        {
+            "empty" => new Settings { OnlyWindowsOnThisMonitor = true },
+            "light" => new Settings { Colours = PanelColours.Light },
+            "blurred" => new Settings { Background = PanelBackground.Blurred, Colours = PanelColours.Dark },
+            _ => null,
+        };
     }
 
     // The first monitor whose scale isn't the primary's; null when they all have the same.

@@ -28,7 +28,7 @@ Build a Windows 11 Alt+Tab replacement called "OmniTab" that can show the window
 ## Settings & polish
 - Save settings as JSON in %APPDATA%\OmniTab\settings.json.
 - Tray menu: display mode, active-monitor definition, window filter, "Start with Windows" (HKCU Run key), "Pause OmniTab" (gives Alt+Tab back to Windows), Exit.
-- Look should match Windows 11: Mica/acrylic background if available (fall back to semi-transparent dark), rounded corners, accent-color highlight on the selected tile. **[Changed 2026-12-01: semi-transparent dark first; Mica/acrylic is tried in To do 7.]**
+- Look should match Windows 11: Mica/acrylic background if available (fall back to semi-transparent dark), rounded corners, accent-color highlight on the selected tile. **[Changed 2026-12-01: semi-transparent dark first; Mica/acrylic is tried in To do 7.]** **[Changed 2026-12-06: semi-transparent dark stays the default; a blurred (acrylic) or solid background and light colours are settings, in a Look submenu of the tray menu.]**
 - If the hook fails or the app crashes, native Alt+Tab must keep working. Never leave the Alt key stuck down.
 
 ## Known limitation to document

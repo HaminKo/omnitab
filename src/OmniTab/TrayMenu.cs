@@ -13,6 +13,12 @@ public enum TrayMenuItem
     MouseMonitor,
     FrontWindowMonitor,
     OnlyWindowsOnThisMonitor,
+    BackgroundSeeThrough,
+    BackgroundBlurred,
+    BackgroundSolid,
+    ColoursFollowWindows,
+    ColoursDark,
+    ColoursLight,
     StartWithWindows,
     Pause,
     Exit,
@@ -52,25 +58,41 @@ internal sealed class TrayMenu : IDisposable
         _paused = paused;
         void Change(Func<Settings, Settings> change) => changeSettings(change(_settings()));
 
-        AddHeading("Show the switcher on");
-        Add(TrayMenuItem.EveryMonitor, "Every monitor", () => Change(s => s with { Monitors = MonitorMode.All }));
-        Add(TrayMenuItem.ActiveMonitorOnly, "The active monitor only", () => Change(s => s with { Monitors = MonitorMode.Active }));
-        Strip.Items.Add(new ToolStripSeparator());
-        AddHeading("Active monitor");
-        Add(TrayMenuItem.MouseMonitor, "The mouse's monitor", () => Change(s => s with { ActiveMonitor = ActiveMonitorMode.Cursor }));
-        Add(TrayMenuItem.FrontWindowMonitor, "The front window's monitor", () => Change(s => s with { ActiveMonitor = ActiveMonitorMode.Foreground }));
-        Strip.Items.Add(new ToolStripSeparator());
+        ToolStripItemCollection items = Strip.Items;
+        AddHeading(items, "Show the switcher on");
+        Add(items, TrayMenuItem.EveryMonitor, "Every monitor", () => Change(s => s with { Monitors = MonitorMode.All }));
+        Add(items, TrayMenuItem.ActiveMonitorOnly, "The active monitor only", () => Change(s => s with { Monitors = MonitorMode.Active }));
+        items.Add(new ToolStripSeparator());
+        AddHeading(items, "Active monitor");
+        Add(items, TrayMenuItem.MouseMonitor, "The mouse's monitor", () => Change(s => s with { ActiveMonitor = ActiveMonitorMode.Cursor }));
+        Add(items, TrayMenuItem.FrontWindowMonitor, "The front window's monitor", () => Change(s => s with { ActiveMonitor = ActiveMonitorMode.Foreground }));
+        items.Add(new ToolStripSeparator());
         Add(
+            items,
             TrayMenuItem.OnlyWindowsOnThisMonitor,
             "Each monitor shows only its own windows",
             () => Change(s => s with { OnlyWindowsOnThisMonitor = !s.OnlyWindowsOnThisMonitor }));
-        Strip.Items.Add(new ToolStripSeparator());
+
+        // Set once and rarely changed, so in a submenu (docs/decisions.md).
+        ToolStripMenuItem look = new("Look");
+        items.Add(look);
+        ToolStripItemCollection lookItems = look.DropDownItems;
+        AddHeading(lookItems, "Background");
+        Add(lookItems, TrayMenuItem.BackgroundSeeThrough, "See-through", () => Change(s => s with { Background = PanelBackground.SeeThrough }));
+        Add(lookItems, TrayMenuItem.BackgroundBlurred, "Blurred", () => Change(s => s with { Background = PanelBackground.Blurred }));
+        Add(lookItems, TrayMenuItem.BackgroundSolid, "Solid", () => Change(s => s with { Background = PanelBackground.Solid }));
+        lookItems.Add(new ToolStripSeparator());
+        AddHeading(lookItems, "Colours");
+        Add(lookItems, TrayMenuItem.ColoursFollowWindows, "Follow Windows", () => Change(s => s with { Colours = PanelColours.FollowWindows }));
+        Add(lookItems, TrayMenuItem.ColoursDark, "Dark", () => Change(s => s with { Colours = PanelColours.Dark }));
+        Add(lookItems, TrayMenuItem.ColoursLight, "Light", () => Change(s => s with { Colours = PanelColours.Light }));
+        items.Add(new ToolStripSeparator());
 
         // Read again at the click: Task Manager may have turned it off since the menu opened.
-        Add(TrayMenuItem.StartWithWindows, "Start with Windows", () => setStartWithWindows(!startsWithWindows()));
-        Add(TrayMenuItem.Pause, "Pause OmniTab", () => setPaused(!paused()));
-        Strip.Items.Add(new ToolStripSeparator());
-        Add(TrayMenuItem.Exit, "Exit", () =>
+        Add(items, TrayMenuItem.StartWithWindows, "Start with Windows", () => setStartWithWindows(!startsWithWindows()));
+        Add(items, TrayMenuItem.Pause, "Pause OmniTab", () => setPaused(!paused()));
+        items.Add(new ToolStripSeparator());
+        Add(items, TrayMenuItem.Exit, "Exit", () =>
         {
             Strip.Close();
             exit();
@@ -79,8 +101,10 @@ internal sealed class TrayMenu : IDisposable
 
         // A click on an item, left or right (WinForms picks an item with either), keeps the
         // menu open with the ticks shown again, so several settings change in one go (the
-        // owner's choice). Esc or a click elsewhere closes it, and Exit.
-        Strip.Closing += (_, e) => e.Cancel |= e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
+        // owner's choice); in the Look submenu, both stay open. Esc or a click elsewhere
+        // closes it, and Exit.
+        Strip.Closing += KeepOpenAfterClick;
+        look.DropDown.Closing += KeepOpenAfterClick;
     }
 
     public ContextMenuStrip Strip { get; } = new();
@@ -110,17 +134,28 @@ internal sealed class TrayMenu : IDisposable
         _items[TrayMenuItem.MouseMonitor].Enabled = activeOnly;
         _items[TrayMenuItem.FrontWindowMonitor].Enabled = activeOnly;
         _items[TrayMenuItem.OnlyWindowsOnThisMonitor].Checked = settings.OnlyWindowsOnThisMonitor;
+        _items[TrayMenuItem.BackgroundSeeThrough].Checked = settings.Background == PanelBackground.SeeThrough;
+        _items[TrayMenuItem.BackgroundBlurred].Checked = settings.Background == PanelBackground.Blurred;
+        _items[TrayMenuItem.BackgroundSolid].Checked = settings.Background == PanelBackground.Solid;
+        _items[TrayMenuItem.ColoursFollowWindows].Checked = settings.Colours == PanelColours.FollowWindows;
+        _items[TrayMenuItem.ColoursDark].Checked = settings.Colours == PanelColours.Dark;
+        _items[TrayMenuItem.ColoursLight].Checked = settings.Colours == PanelColours.Light;
         _items[TrayMenuItem.StartWithWindows].Checked = _startsWithWindows();
         _items[TrayMenuItem.Pause].Checked = _paused();
     }
 
-    // A greyed-out line above a group of items.
-    private void AddHeading(string text)
+    private static void KeepOpenAfterClick(object? sender, ToolStripDropDownClosingEventArgs e)
     {
-        Strip.Items.Add(new ToolStripMenuItem(text) { Enabled = false });
+        e.Cancel |= e.CloseReason == ToolStripDropDownCloseReason.ItemClicked;
     }
 
-    private void Add(TrayMenuItem item, string text, Action onClick)
+    // A greyed-out line above a group of items.
+    private static void AddHeading(ToolStripItemCollection items, string text)
+    {
+        items.Add(new ToolStripMenuItem(text) { Enabled = false });
+    }
+
+    private void Add(ToolStripItemCollection items, TrayMenuItem item, string text, Action onClick)
     {
         ToolStripMenuItem menuItem = new(text);
         menuItem.Click += (_, _) =>
@@ -133,7 +168,7 @@ internal sealed class TrayMenu : IDisposable
                 ShowSettings();
             }
         };
-        Strip.Items.Add(menuItem);
+        items.Add(menuItem);
         _items[item] = menuItem;
     }
 }

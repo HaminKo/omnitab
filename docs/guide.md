@@ -7,6 +7,9 @@ Right-click OmniTab's tray icon to choose:
 - **Show the switcher on**: Every monitor, or The active monitor only.
 - **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the desktop or the taskbar is in front). Greyed out while the switcher shows on every monitor.
 - **Each monitor shows only its own windows**: each monitor's panel lists only the windows on that monitor.
+- **Look**, a submenu:
+  - **Background**: See-through (what's behind shows faintly), Blurred (Windows' frosted glass, as in Windows' own menus and flyouts), or Solid. With Windows' transparency effects turned off, Blurred looks solid.
+  - **Colours**: Follow Windows (light or dark as Windows' mode, in Settings > Personalization > Colors > Choose your default Windows mode), Dark, or Light.
 
 The menu stays open after each choice, so you can change several at once. Press Esc or click elsewhere to close it.
 
@@ -30,13 +33,17 @@ The menu saves the settings in `%APPDATA%\OmniTab\settings.json`:
 {
   "monitors": "active",
   "activeMonitor": "cursor",
-  "onlyWindowsOnThisMonitor": false
+  "onlyWindowsOnThisMonitor": false,
+  "background": "seeThrough",
+  "colours": "followWindows"
 }
 ```
 
 - `monitors`: `all` (every monitor) or `active` (one monitor).
 - `activeMonitor`: which monitor is the active one: `cursor` (the monitor the mouse is on) or `foreground` (the monitor of the window in front).
 - `onlyWindowsOnThisMonitor`: `false` (every panel lists every window) or `true` (each monitor's panel lists only the windows on that monitor).
+- `background`: `seeThrough`, `blurred` or `solid`.
+- `colours`: `followWindows`, `dark` or `light`.
 
 You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each click in its menu writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next click in the menu keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
 

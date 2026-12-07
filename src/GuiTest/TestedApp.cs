@@ -35,6 +35,7 @@ internal sealed class TestedApp : IDisposable
     private readonly Process _process;
     private readonly ConcurrentQueue<string> _output = new();
     private bool _stopped;
+    private int _menuSettings;
 
     public TestedApp()
     {
@@ -86,7 +87,9 @@ internal sealed class TestedApp : IDisposable
     {
         try
         {
-            // Sharing delete: while it's open, the copy's save can still move its new file over it.
+            // Sharing delete doesn't let the copy's save move its new file over it while it's
+            // open: that save fails (measured: docs/research/gui-testing.md). So the steps read
+            // it only after the copy has saved (Program.ClickSetting).
             using FileStream file = new(GuiTestContract.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using StreamReader reader = new(file);
             Settings settings = Settings.Parse(reader.ReadToEnd(), out string? problem);
@@ -151,6 +154,12 @@ internal sealed class TestedApp : IDisposable
 
     /// <summary>The test copy's last console lines, for a failed check's message.</summary>
     public IEnumerable<string> LastLines => _output;
+
+    /// <summary>
+    /// How many clicks on a setting in its menu the test copy has handled: it writes a line
+    /// for each, "Settings: ... From the menu. ...", after saving its settings file or failing to.
+    /// </summary>
+    public int MenuSettingsHandled => Volatile.Read(ref _menuSettings);
 
     /// <summary>
     /// Posts a command to the test copy's command window, as the keyboard hook would send it
@@ -425,6 +434,11 @@ internal sealed class TestedApp : IDisposable
         }
 
         _output.Enqueue(line);
+        if (line.StartsWith("Settings: ", StringComparison.Ordinal) && line.Contains(" From the menu.", StringComparison.Ordinal))
+        {
+            Interlocked.Increment(ref _menuSettings);
+        }
+
         while (_output.Count > KeptLines && _output.TryDequeue(out _))
         {
         }

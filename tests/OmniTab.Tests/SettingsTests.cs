@@ -7,25 +7,34 @@ namespace OmniTab.Tests;
 public sealed class SettingsTests
 {
     [TestMethod]
-    public void TheDefaultsAreAllMonitorsAllWindowsAndTheMouse()
+    public void TheDefaultsAreAllMonitorsAllWindowsTheMouseSeeThroughAndWindowsColours()
     {
         Settings defaults = new();
 
         Assert.AreEqual(MonitorMode.All, defaults.Monitors);
         Assert.AreEqual(ActiveMonitorMode.Cursor, defaults.ActiveMonitor);
         Assert.IsFalse(defaults.OnlyWindowsOnThisMonitor);
+        Assert.AreEqual(PanelBackground.SeeThrough, defaults.Background);
+        Assert.AreEqual(PanelColours.FollowWindows, defaults.Colours);
     }
 
     [TestMethod]
     public void ReadsEverySetting()
     {
         Settings settings = Settings.Parse(
-            """{ "monitors": "active", "activeMonitor": "foreground", "onlyWindowsOnThisMonitor": true }""",
+            """{ "monitors": "active", "activeMonitor": "foreground", "onlyWindowsOnThisMonitor": true, "background": "blurred", "colours": "light" }""",
             out string? problem);
 
         Assert.IsNull(problem);
         Assert.AreEqual(
-            new Settings { Monitors = MonitorMode.Active, ActiveMonitor = ActiveMonitorMode.Foreground, OnlyWindowsOnThisMonitor = true },
+            new Settings
+            {
+                Monitors = MonitorMode.Active,
+                ActiveMonitor = ActiveMonitorMode.Foreground,
+                OnlyWindowsOnThisMonitor = true,
+                Background = PanelBackground.Blurred,
+                Colours = PanelColours.Light,
+            },
             settings);
     }
 
@@ -33,6 +42,7 @@ public sealed class SettingsTests
     [DataRow("{}")]
     [DataRow("""{ "monitors": "all" }""")]
     [DataRow("""{ "activeMonitor": "cursor", "onlyWindowsOnThisMonitor": false }""")]
+    [DataRow("""{ "background": "seeThrough", "colours": "followWindows" }""")]
     public void AKeyLeftOutKeepsItsDefault(string json)
     {
         Assert.AreEqual(new Settings(), Settings.Parse(json, out string? problem));
@@ -66,6 +76,9 @@ public sealed class SettingsTests
     [DataRow("""{ "monitors": null }""")]
     [DataRow("""{ "monitor": "active" }""")]
     [DataRow("""{ "monitors": "active", "onlyWindowsOnThisMonitor": "yes" }""")]
+    [DataRow("""{ "background": "blurry" }""")]
+    [DataRow("""{ "background": "see-through" }""")]
+    [DataRow("""{ "colors": "light" }""")]
     public void ABrokenFileGivesTheDefaultsAndSaysWhy(string json)
     {
         Settings settings = Settings.Parse(json, out string? problem);
@@ -92,6 +105,18 @@ public sealed class SettingsTests
     }
 
     [TestMethod]
+    [DataRow(PanelBackground.SeeThrough, PanelColours.FollowWindows)]
+    [DataRow(PanelBackground.Blurred, PanelColours.Dark)]
+    [DataRow(PanelBackground.Solid, PanelColours.Light)]
+    public void TheLookReadsBackTheSame(PanelBackground background, PanelColours colours)
+    {
+        Settings settings = new() { OnlyWindowsOnThisMonitor = true, Background = background, Colours = colours };
+
+        Assert.AreEqual(settings, Settings.Parse(settings.ToJson(), out string? problem));
+        Assert.IsNull(problem);
+    }
+
+    [TestMethod]
     public void WritesEveryKeyAsTheGuideNamesIt()
     {
         string json = new Settings { Monitors = MonitorMode.Active, ActiveMonitor = ActiveMonitorMode.Foreground }.ToJson();
@@ -99,6 +124,8 @@ public sealed class SettingsTests
         Assert.Contains("\"monitors\": \"active\"", json);
         Assert.Contains("\"activeMonitor\": \"foreground\"", json);
         Assert.Contains("\"onlyWindowsOnThisMonitor\": false", json);
+        Assert.Contains("\"background\": \"seeThrough\"", json);
+        Assert.Contains("\"colours\": \"followWindows\"", json);
     }
 
     [TestMethod]

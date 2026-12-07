@@ -16,7 +16,7 @@ Setup: a throwaway WPF program (PerMonitorV2), four 600x450 px windows on the pr
 - The thumbnail covered the red WPF square in all four: DWM draws a thumbnail on top of the window's own content. So the selection border, icon and title go around the thumbnail, never over it.
 - All four got DWM's rounded corners and a 1 px light-grey border, Windows' default for inactive windows. DWMWA_BORDER_COLOR could change it (To do 7).
 - The window in front stayed in front after all four were shown: these settings don't take the focus.
-- Acrylic on a window that is never active shows only its flat fallback colour. This backs the 2026-12-01 decision (docs/decisions.md). For To do 7: Mica is likely the same (untested). Other tools blur behind inactive windows with the undocumented SetWindowCompositionAttribute (general knowledge, untested).
+- Acrylic on a window that is never active shows only its flat fallback colour. This backs the 2026-12-01 decision (docs/decisions.md). For To do 7: Mica is likely the same (untested). Other tools blur behind inactive windows with the undocumented SetWindowCompositionAttribute (general knowledge, untested). **Changed in To do 7 step A:** sent WM_NCACTIVATE before it shows, the same window does blur ("A blurred background on a panel that's never active" below).
 - Not covered: one source window, one monitor at 150 %, no minimized window (step C).
 
 Chosen: B (docs/decisions.md, 2026-12-02).
@@ -45,7 +45,7 @@ Setup: the same throwaway program read the icons of the switcher's windows on th
 - Placed with SetWindowPos in physical pixels, centred in the primary monitor's work area. Placed again after WPF's Show(), which also puts it above the taskbar.
 - `TileLayout` (Core) works in physical pixels; WPF's elements get pixels / scale, where the scale comes from GetDpiForWindow.
 - ~~Window sizes: DWMWA_EXTENDED_FRAME_BOUNDS, the visible frame without the invisible resize borders. For a minimized window, the restored size from GetWindowPlacement. A window minimized from maximized therefore gets its restored shape, not the maximized one. The restored size also includes the invisible resize borders (about 7 px a side at 100 %), so the shape is a little off. Both left as is; step C reads thumbnail sizes anyway.~~ Replaced in step C: the thumbnail's source size (above).
-- Selection colour: WPF's `SystemColors.AccentColorLight2` (new in .NET 9), the accent shade WinUI uses on dark backgrounds. Read at every Alt+Tab.
+- Selection colour: WPF's `SystemColors.AccentColorLight2` (new in .NET 9), the accent shade WinUI uses on dark backgrounds. Read at every Alt+Tab. **Added in To do 7 step A:** in light colours `AccentColorDark1`, the shade WinUI uses on light backgrounds.
 - Panel colour: #202020 at 90 %. Measured with a throwaway harness on the real overlay: exactly 10 % of the screen behind shows through, but white text behind it is still faintly readable, which acrylic's blur would hide (To do 7). 80 % was tried first and was too distracting.
 - Shown 100 ms after Alt+Tab by a DispatcherTimer. Hidden before the switch, so it isn't over the window coming to the front.
 - Measured with 5 and 28 made-up windows at 150 %: the panel was centred, 28 tiles fitted in 5 rows, and the window in front kept the focus.
@@ -93,6 +93,23 @@ The owner's OmniTab console, four monitors, about 560 to 585 top-level windows, 
 - Normal Alt+Tabs, monitors unchanged: 19 to 22 ms (4 runs).
 - Cause of the slow ones not known: the log line lumps reading the windows, the thumbnails and making the panels. Guess, not measured: Windows was still setting up the new monitor. Not fixed in step D (only the first one or two Alt+Tabs after a change; the switch still works).
 
+## The look's settings (To do 7 step A)
+- `PanelLook` (src/OmniTab), made at each Alt+Tab from the settings: the panel's brush (see-through: 90 % of #202020 or #F3F3F3; solid: the same, opaque; blurred: transparent, over Windows' acrylic) and the text, tile and slot colours for dark or light. Follow Windows reads `SystemUsesLightTheme` under HKCU `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` (the taskbar's mode); dark when it can't be read.
+- `Overlay.Prepare` sets DWMWA_SYSTEMBACKDROP_TYPE (transient window for blurred, otherwise auto, the value a window has before it's set) and DWMWA_USE_IMMERSIVE_DARK_MODE (only for blurred in dark: it also darkens DWM's 1 px border, which the other backgrounds keep light grey as before). `Reveal` sends WM_NCACTIVATE, TRUE for blurred and FALSE otherwise, before Show().
+- Screenshots (`light`, `blurred`): the default look is unchanged. Blurred over the screenshots' white backdrop with black text is a flat mid grey (the text fully blurred); white titles stay readable on it, with less contrast than on 90 % dark.
+
+## A blurred background on a panel that's never active (measured 2026-12-06, To do 7 step A)
+Setup: a throwaway WPF program (PerMonitorV2), six 480x320 px windows made like the overlay (WS_EX_NOACTIVATE and WS_EX_TOOLWINDOW, topmost, ShowActivated=false, the DWM frame extended over the window, WPF's background transparent, rounded corners), on the primary monitor (150 %). Behind them a window of black and white bands about 60 px wide, with red text across; each panel had a DWM thumbnail in its corner. The screen was captured (CopyFromScreen) 50, 150, 300, 600 and 1500 ms after showing, then the panels were hidden, shown again and captured again. Measured along rows of each panel: the brightness range (0 when nothing behind shows) and the largest step between neighbouring pixels (sharp band edges: about 25 at 90 % dark; blurred: 2).
+- DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_TRANSIENTWINDOW (acrylic) with dark mode, nothing more: flat grey (range 0), as in To do 3.
+- **The same, plus WM_NCACTIVATE with wParam TRUE sent to the panel before Show(): blurred** at the first capture (50 to 65 ms after showing) and every capture after, also after hiding and showing again. Range 38 to 75 (it depends on where the panel sits over the bands), largest step 2. In the picture it is Windows 11's acrylic: the bands and the red text blurred. Two runs, the same numbers.
+- Sent after Show() instead: flat on the first showing, blurred from the second. FALSE then TRUE after Show(): the same. So Windows reads the frame's active state when the window shows.
+- A hook answering every WM_NCACTIVATE with DefWindowProc(TRUE) made no difference: without it the panel stayed blurred through hiding and showing. **Added after the review:** another window taking the front while the panel shows (a new window, activated): still blurred 400 ms and 2 s after, with and without the hook (the same numbers as before the change, range 38 and 39).
+- Light mode (DWMWA_USE_IMMERSIVE_DARK_MODE = 0): light acrylic, blurred the same way.
+- The window in front stayed in front; every panel showed its thumbnail.
+- The undocumented SetWindowCompositionAttribute: ACCENT_ENABLE_ACRYLICBLURBEHIND with an 80 % tint gave a faint blur (range 8.7, step 4.9); ACCENT_ENABLE_BLURBEHIND under a 60 % WPF tint fainter (4.3, 2.1). Not needed.
+- Mica wasn't tried: it shows the wallpaper, not what's behind the window.
+- With Windows' transparency effects off, Windows draws acrylic as a plain colour (general knowledge, not tested).
+
 ## Notifications above the panel (measured 2026-12-04, after To do 5 step A)
 ~~The owner saw Windows' notifications (toasts) show above the switcher's panel.~~ Wrong: what showed above it were the popups of the owner's own notification hook, normal always-on-top windows; that hook's Windows toast goes only into the notification center (no banner). See "The notification hook's popups" below. What follows stays true for Windows' own toast banners, which no case has shown above the switcher yet.
 - Measured with GetWindowBand (user32, undocumented): the toast window (class `Windows.UI.Core.CoreWindow`, title `New notification`, process ShellExperienceHost) and Notification Center are in z-order band 4, the touch keyboard's host (TextInputHost) in 3, Start and Search in 6. Every topmost window EnumWindows lists, the taskbar included, is in band 1: the band of every window a normal program makes, OmniTab's panels too.
@@ -111,6 +128,8 @@ The owner's notification hook (a Claude Code hook, path in docs/local.md) shows 
 - Owner's test (2026-12-04): a test popup fired while Alt+Tab was held showed under the panels; works.
 
 ## Sources
+- DWMWA_SYSTEMBACKDROP_TYPE: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type
+- WM_NCACTIVATE: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-ncactivate
 - DwmQueryThumbnailSourceSize: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmquerythumbnailsourcesize
 - WM_GETICON: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-geticon
 - SHGetPropertyStoreForWindow: https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetpropertystoreforwindow

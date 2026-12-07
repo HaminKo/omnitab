@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using OmniTab;
 using OmniTab.Core;
 using static GuiTest.Checks;
@@ -73,6 +74,8 @@ internal static class Program
             ClickMinimized(app, windows);
             ActiveMonitorOnly(app, windows);
             OnlyWindowsOnThisMonitor(app, windows);
+            Look(app);
+            LookFromTheMenu(app);
             SettingFromTheMenu(app);
             StartWithWindows(app);
             PauseAndGoOn(app);
@@ -368,9 +371,111 @@ internal static class Program
 
     // A setting from the menu: saved in the test copy's own settings file, and used from the
     // next Alt+Tab on. Its ticks aren't checked: the test copy's menu doesn't open.
+    // The look's settings: a solid panel is light or dark as set, or as Windows' mode when it
+    // follows Windows; a blurred one has Windows' acrylic. Whether the acrylic shows is for the
+    // "blurred" screenshot: what's behind the panel here is the user's.
+    private static void Look(TestedApp app)
+    {
+        PanelColour(app, new Settings { Background = PanelBackground.Solid, Colours = PanelColours.Light }, light: true, "with a solid background in light colours, the panel is light");
+        PanelColour(app, new Settings { Background = PanelBackground.Solid, Colours = PanelColours.Dark }, light: false, "in dark colours, dark");
+        bool windowsLight = WindowsUsesLightMode();
+        PanelColour(
+            app,
+            new Settings { Background = PanelBackground.Solid },
+            windowsLight,
+            $"following Windows, {(windowsLight ? "light" : "dark")} as Windows' mode is");
+
+        app.Send(new Settings { Background = PanelBackground.Blurred });
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("with a blurred background, Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        int backdrop = 0;
+        WaitUntil(
+            "the panel has Windows' acrylic as its backdrop",
+            () => DwmGetWindowAttribute(app.ShownPanel(), DWMWA_SYSTEMBACKDROP_TYPE, out backdrop, sizeof(int)) == 0 && backdrop == DWMSBT_TRANSIENTWINDOW,
+            () => $"backdrop type {backdrop}");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+        app.Send(new Settings());
+    }
+
+    // Opens the switcher with these settings, and checks the colour in the primary monitor's
+    // panel, in its padding, where only its background shows.
+    private static void PanelColour(TestedApp app, Settings settings, bool light, string what)
+    {
+        app.Send(settings);
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil($"\"{settings.Describe()}\": Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        int brightness = -1;
+        WaitUntil(
+            what,
+            () =>
+            {
+                brightness = PaddingBrightness(app.ShownPanel());
+                return light ? brightness > 200 : brightness is >= 0 and < 60;
+            },
+            () => $"brightness {brightness} of 255 at the panel's left edge");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+    }
+
+    // The screen's brightness, 0 to 255, 8 px inside the panel's left edge half-way down: in
+    // its padding (16 DIP), past DWM's 1 px border. -1 when the panel is gone.
+    private static int PaddingBrightness(nint panel)
+    {
+        if (!GetWindowRect(panel, out RECT rect))
+        {
+            return -1;
+        }
+
+        using Bitmap pixel = new(1, 1);
+        using (Graphics graphics = Graphics.FromImage(pixel))
+        {
+            graphics.CopyFromScreen(rect.Left + 8, (rect.Top + rect.Bottom) / 2, 0, 0, new Size(1, 1));
+        }
+
+        Color colour = pixel.GetPixel(0, 0);
+        return (colour.R + colour.G + colour.B) / 3;
+    }
+
+    // Windows' mode, the taskbar's, which OmniTab follows: read here on its own, as the user's
+    // setting, never changed.
+    private static bool WindowsUsesLightMode()
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return key?.GetValue("SystemUsesLightTheme") is int value && value != 0;
+    }
+
+    // The Look submenu's items save the look in the test copy's settings file; the defaults
+    // are clicked back, for the steps after.
+    private static void LookFromTheMenu(TestedApp app)
+    {
+        ClickSetting(app, TrayMenuItem.BackgroundBlurred);
+        ClickSetting(app, TrayMenuItem.ColoursLight);
+        WaitUntil(
+            "the Look submenu's Blurred and Light are saved",
+            () => TestedApp.SavedSettings() is { Background: PanelBackground.Blurred, Colours: PanelColours.Light },
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        ClickSetting(app, TrayMenuItem.BackgroundSeeThrough);
+        ClickSetting(app, TrayMenuItem.ColoursFollowWindows);
+        WaitUntil(
+            "and See-through and Follow Windows, the defaults",
+            () => TestedApp.SavedSettings() == new Settings(),
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+    }
+
+    // Clicks a setting in the menu and waits until the test copy has saved it, so the settings
+    // file is read only after: a read while the copy moves its new file in makes that save
+    // fail (measured: docs/research/gui-testing.md).
+    private static void ClickSetting(TestedApp app, TrayMenuItem item)
+    {
+        int before = app.MenuSettingsHandled;
+        app.Click(item);
+        WaitUntil($"the menu's {item} is used and saved", () => app.MenuSettingsHandled > before, app.State);
+    }
+
     private static void SettingFromTheMenu(TestedApp app)
     {
-        app.Click(TrayMenuItem.ActiveMonitorOnly);
+        ClickSetting(app, TrayMenuItem.ActiveMonitorOnly);
         WaitUntil(
             "the menu's \"The active monitor only\" is saved in the test copy's settings file",
             () => TestedApp.SavedSettings()?.Monitors == MonitorMode.Active,
@@ -384,7 +489,7 @@ internal static class Program
     {
         WaitUntil("OmniTab's test copy starts again", () => app.CommandWindow() != 0, app.State, 10);
         OpenOnOneMonitor(app, MouseScreen, "it reads the setting from its file: Alt+Tab shows one panel, on the mouse's monitor");
-        app.Click(TrayMenuItem.EveryMonitor);
+        ClickSetting(app, TrayMenuItem.EveryMonitor);
         WaitUntil(
             "the menu's \"Every monitor\" is saved",
             () => TestedApp.SavedSettings() == new Settings(),

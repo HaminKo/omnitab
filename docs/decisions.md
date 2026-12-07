@@ -2,6 +2,19 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-06: A left-click on the tray icon opens the menu too (To do 7 step B)
+- A left-click opens the same menu as a right-click, from To do 7 step B (the tray menu).
+- Reason: the owner, after testing To do 7 step A: "also left click should open up the menu as well".
+- Decided by: the owner.
+- Rejected: left-click doing nothing (To do 6); left-click opening a settings window (To do 12's suggestion: if To do 12 is built, its window opens from a "Settings..." item in the menu instead).
+
+## 2026-12-06: The panels stay 90 % dark by default; blurred, solid and light are settings in a Look submenu (To do 7 step A)
+- The switcher's panels keep their look by default: 90 % see-through, dark while Windows' mode is dark (as on the owner's PC; light when it's light). Two new settings, in a "Look" submenu of the tray menu and in settings.json: the background (See-through, the default; Blurred; Solid) and the colours (Follow Windows, the default, which follows Windows' mode, the taskbar's; Dark; Light).
+- Blurred is Windows' own acrylic (DWMSBT_TRANSIENTWINDOW). It shows on the never-active panel when the panel is sent WM_NCACTIVATE (TRUE) before it shows (measured: docs/research/overlay.md).
+- Reason: the owner, on Claude's plan to replace the look with blur and light mode: "i think the panels are actually fine, but lets add those other options as something we can change in settings". A submenu because these are set once and rarely changed, so the second click costs little and the main menu stays short (14 rows instead of about 24).
+- Decided by: the owner (the settings, the submenu); the blur method and following the taskbar's mode were Claude's suggestions, which the owner accepted.
+- Rejected: replacing the 90 % dark look with blur (Claude's first plan); the settings flat in the menu (about 24 rows); only in settings.json until a settings window (To do 12); the undocumented SetWindowCompositionAttribute (a fainter blur, and not needed); Mica (it shows the wallpaper, not what's behind); following the app mode instead of the taskbar's (Windows' own Alt+Tab likely follows the taskbar's, not checked).
+
 ## 2026-12-06: The tray menu stays open after a click (To do 6 step C)
 - A click on an item, left or right, picks it and keeps the menu open with its ticks shown again, so several settings change in one go. Esc, a click elsewhere or Exit closes it. Enter on an item should do the same (the same close reason; not tried).
 - Reason: the owner, testing step C: "I don't like how if i right click an option it closes the window". WinForms' menu picks an item with the right button too, and closes: the log showed a right-click turning Start with Windows off.
@@ -41,7 +54,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 - Rejected: a tray notification (the to-do's first suggestion): the second copy has no icon, so it would have to tell the running copy to show it (a message between the two, ~30 lines), and Windows' Do not disturb hides it.
 
 ## 2026-12-06: The tray menu, Pause and Start with Windows (To do 6)
-- A flat menu, one click per setting: "Show the switcher on" (Every monitor / The active monitor only), "Active monitor" (The mouse's monitor / The front window's monitor; greyed out with Every monitor), "Each monitor shows only its own windows", Start with Windows, Pause OmniTab, Exit. Right-click opens it; left-click does nothing. Ticks are read again each time it opens.
+- A flat menu, one click per setting: "Show the switcher on" (Every monitor / The active monitor only), "Active monitor" (The mouse's monitor / The front window's monitor; greyed out with Every monitor), "Each monitor shows only its own windows", Start with Windows, Pause OmniTab, Exit. Right-click opens it; left-click does nothing (**changed 2026-12-06:** left-click opens it too, from To do 7 step B). Ticks are read again each time it opens.
 - Each click saves settings.json: a temporary file first, then swapped in. A file that was broken when read is first kept as settings.broken.json, so a hand edit with a typo isn't lost.
 - Pause removes the hook completely and lasts until Exit; it isn't saved. The window order is still kept while paused.
 - Start with Windows points the Run key at the running exe, also a build's. While a copy from the build folder runs, nothing can build OmniTab (the folder is locked), so for daily use it's meant for To do 7's published copy.

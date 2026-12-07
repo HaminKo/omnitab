@@ -23,9 +23,34 @@ public enum ActiveMonitorMode
     Foreground,
 }
 
+/// <summary>The panels' background.</summary>
+public enum PanelBackground
+{
+    /// <summary>90 % of the panel's colour, so what's behind shows faintly (the default).</summary>
+    SeeThrough,
+
+    /// <summary>Windows' acrylic: what's behind, blurred and tinted.</summary>
+    Blurred,
+
+    /// <summary>The panel's colour, nothing behind showing.</summary>
+    Solid,
+}
+
+/// <summary>The panels' colours.</summary>
+public enum PanelColours
+{
+    /// <summary>Light or dark as Windows' mode, the taskbar's, is (the default).</summary>
+    FollowWindows,
+
+    Dark,
+
+    Light,
+}
+
 /// <summary>
 /// OmniTab's settings, as in <c>%APPDATA%\OmniTab\settings.json</c>:
-/// <c>{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "onlyWindowsOnThisMonitor": false }</c>.
+/// <c>{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "onlyWindowsOnThisMonitor": false,
+/// "background": "seeThrough" | "blurred" | "solid", "colours": "followWindows" | "dark" | "light" }</c>.
 /// A key left out keeps its default; a new <see cref="Settings"/> holds the defaults. Read and
 /// saved by <see cref="SettingsFile"/>.
 /// </summary>
@@ -51,6 +76,10 @@ public sealed record Settings
 
     /// <summary>The window filter: each monitor's panel lists only its own windows.</summary>
     public bool OnlyWindowsOnThisMonitor { get; init; }
+
+    public PanelBackground Background { get; init; }
+
+    public PanelColours Colours { get; init; }
 
     /// <summary>
     /// The settings in this text. When it isn't a settings object, the defaults, and in
@@ -89,6 +118,18 @@ public sealed record Settings
             : ActiveMonitor == ActiveMonitorMode.Cursor ? "one panel, on the mouse's monitor"
             : "one panel, on the monitor of the window in front (or the mouse's)";
         string windows = OnlyWindowsOnThisMonitor ? "each monitor's own windows" : "all windows";
-        return $"{monitors}, {windows}";
+        string background = Background switch
+        {
+            PanelBackground.Blurred => "blurred",
+            PanelBackground.Solid => "solid",
+            _ => "see-through",
+        };
+        string colours = Colours switch
+        {
+            PanelColours.Dark => "dark",
+            PanelColours.Light => "light",
+            _ => "Windows' light or dark",
+        };
+        return $"{monitors}, {windows}, a {background} background in {colours} colours";
     }
 }

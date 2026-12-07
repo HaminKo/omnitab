@@ -9,7 +9,7 @@ OmniTab looks at home on Windows 11, comes as one exe, and the README tells a vi
 - docs/spec.md, "Look" and Deliverables; docs/decisions.md (look, publish).
 
 ## Approach
-Split: step A the look; step B the publish profile; step C the README.
+Split: step A the look; step B the publish profile; step C the README. **Changed 2026-12-06:** four steps, see Progress.
 - Acrylic or Mica (DWMWA_SYSTEMBACKDROP_TYPE): Windows normally draws it only on active windows (untested). Cheapest tests first: does it show on the overlay as is; does sending the overlay WM_NCACTIVATE make it show; does it still show thumbnails. If none works, the dark look stays.
 - Light and dark mode: follow Windows' app mode.
 - Publish profile: win-x64, self-contained, single file, native libraries included, compressed. No trimming (WPF doesn't support it). Measure size and start time.
@@ -24,3 +24,10 @@ The owner, 2026-12-06 (testing To do 6 step C): "I also don't like the GUI, I wa
 ## Test
 - Claude: the checks; screenshots in light and dark; the published exe starts, opens the overlay in the GUI test and exits.
 - User: the look beside Windows' own switcher; the exe copied to another folder works; the README's uninstall steps leave nothing behind.
+
+## Progress
+Split again 2026-12-06 (the owner accepted Claude's suggestion): the look had two things to test, the panels and the tray menu, so they are two steps.
+- [x] Step A: the panels' look (2026-12-06, tested by the owner). The owner: "i think the panels are actually fine, but lets add those other options as something we can change in settings". Built: a "Look" submenu (Background: See-through, the default / Blurred / Solid; Colours: Follow Windows, the default / Dark / Light), saved as `background` and `colours` in settings.json; `PanelLook` (src/OmniTab) makes the brushes at each Alt+Tab. Blurred is Windows' acrylic, shown by sending the panel WM_NCACTIVATE before Show() (docs/research/overlay.md). The default look is unchanged (screenshot identical pixel for pixel). GUI test: solid light/dark/Follow Windows by a pixel in the padding, blurred by the DWM backdrop attribute, the submenu's clicks saved; screenshots `light` and `blurred`. The test now waits for the copy's save line before reading the settings file (a read during the save made it fail, docs/research/gui-testing.md).
+- [ ] Step B: the tray menu's look, and OmniTab's icon (the tray's and the exe's). Also: a left-click on the icon opens the menu (the owner, 2026-12-06, docs/decisions.md); WinForms' NotifyIcon opens its ContextMenuStrip only on a right-click. The Look submenu needs the restyle too, and stays open after a click like the main menu (`KeepOpenAfterClick`).
+- [ ] Step C: the publish profile.
+- [ ] Step D: the README.

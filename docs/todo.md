@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 7, step A (the look)
+- Now: To do 7, step B (the tray menu's look and the icon)
 - Next: To do 8, 10, 9
 - Updated: 2026-12-06
 

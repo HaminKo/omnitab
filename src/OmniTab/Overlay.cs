@@ -39,15 +39,9 @@ internal sealed class Overlay : Window
 
     private const string NoWindowsText = "No windows on this monitor";
 
-    // 90 %: at 80 % the text of the window behind showed through clearly enough to distract.
-    private static readonly Brush PanelBrush = Frozen(Color.FromArgb(0xE6, 0x20, 0x20, 0x20));
-    private static readonly Brush SelectedTileBrush = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush HoveredTileBrush = Frozen(Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush SlotBrush = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
-
     private readonly MonitorInfo _monitor;
     private readonly nint _hwnd;
-    private readonly Canvas _canvas = new() { Background = PanelBrush };
+    private readonly Canvas _canvas = new();
     private readonly List<Border> _tiles = [];
     private readonly List<Image> _icons = [];
 
@@ -61,7 +55,7 @@ internal sealed class Overlay : Window
 
     // The prepared panel's size in pixels; 0 x 0 before it's prepared.
     private PixelSize _panelSize;
-    private Brush _selectionBrush = Brushes.White;
+    private PanelLook _look = new(PanelBackground.SeeThrough, light: false);
     private int _selected = -1;
 
     // The tile under the mouse, and the tile the left mouse button went down on; -1 for none.
@@ -159,7 +153,8 @@ internal sealed class Overlay : Window
     /// <param name="windows">The windows, in the switcher's order.</param>
     /// <param name="selected">The selected window's place in the list; -1 for none.</param>
     /// <param name="sayIfEmpty">Without windows, show a line that this monitor has none (the window filter).</param>
-    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, bool sayIfEmpty)
+    /// <param name="look">Its background and colours.</param>
+    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, bool sayIfEmpty, PanelLook look)
     {
         ReleaseThumbnails();
         _canvas.Children.Clear();
@@ -172,6 +167,7 @@ internal sealed class Overlay : Window
         _panelSize = default;
         Layout = null;
         IsPrepared = false;
+        UseLook(look);
 
         PixelRect work = _monitor.WorkArea;
         // Made while the panel is hidden, as their sizes give the tiles their shapes: the
@@ -199,9 +195,6 @@ internal sealed class Overlay : Window
         }
 
         Layout = layout;
-
-        // Read each time, so a changed accent colour shows at the next Alt+Tab.
-        _selectionBrush = Frozen(SystemColors.AccentColorLight2);
         for (int i = 0; i < layout.Tiles.Count; i++)
         {
             AddTile(layout.Tiles[i], windows[i].Title, scale);
@@ -223,6 +216,10 @@ internal sealed class Overlay : Window
             _icons[i].Source = icons[i];
         }
 
+        // Windows draws acrylic only on a window whose frame is active, and reads that when the
+        // window shows: so the panel, which is never active, is told it is just before
+        // (docs/research/overlay.md). Otherwise not, as before.
+        SendMessageW(_hwnd, WM_NCACTIVATE, _look.IsBlurred ? 1 : 0, 0);
         Show();
 
         // In pixels, and to the top of the topmost windows, above the taskbar.
@@ -263,7 +260,7 @@ internal sealed class Overlay : Window
     // Only this line of text, on a panel just big enough for it.
     private void PrepareMessage(string message)
     {
-        TextBlock text = new() { Text = message, Foreground = Brushes.White, FontSize = MessageFontSize };
+        TextBlock text = new() { Text = message, Foreground = _look.Text, FontSize = MessageFontSize };
         AutomationProperties.SetAutomationId(text, GuiTestContract.NoWindowsId);
         Canvas.SetLeft(text, MessagePadding);
         Canvas.SetTop(text, MessagePadding);
@@ -295,11 +292,20 @@ internal sealed class Overlay : Window
         Place(0);
     }
 
-    private static Brush Frozen(Color color)
+    // The panel's colour, and for a blurred background Windows' acrylic, dark or light, which
+    // Reveal makes show.
+    private void UseLook(PanelLook look)
     {
-        SolidColorBrush brush = new(color);
-        brush.Freeze();
-        return brush;
+        _look = look;
+        _canvas.Background = look.Panel;
+        // Otherwise auto, as before the setting: what a window has until it's set.
+        int backdrop = look.IsBlurred ? DWMSBT_TRANSIENTWINDOW : DWMSBT_AUTO;
+        DwmSetWindowAttribute(_hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
+
+        // Dark mode tints the acrylic dark. Only then: it also darkens DWM's 1 px border, which
+        // the other backgrounds keep light grey, as before.
+        int dark = look.IsBlurred && !look.IsLight ? 1 : 0;
+        DwmSetWindowAttribute(_hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
     }
 
     private static void PlaceOnCanvas(FrameworkElement element, PixelRect rect, double scale)
@@ -421,7 +427,7 @@ internal sealed class Overlay : Window
         TextBlock text = new()
         {
             Text = title,
-            Foreground = Brushes.White,
+            Foreground = _look.Text,
             FontSize = TitleFontSize,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
@@ -436,7 +442,7 @@ internal sealed class Overlay : Window
 
         // Under the live thumbnail: shows where DWM couldn't make one, or the window has
         // see-through parts.
-        Rectangle shape = new() { Fill = SlotBrush, RadiusX = SlotCornerRadius, RadiusY = SlotCornerRadius };
+        Rectangle shape = new() { Fill = _look.Slot, RadiusX = SlotCornerRadius, RadiusY = SlotCornerRadius };
         PlaceOnCanvas(shape, tile.Thumbnail, scale);
         _canvas.Children.Add(shape);
     }
@@ -483,9 +489,9 @@ internal sealed class Overlay : Window
         }
 
         bool selected = index == _selected;
-        _tiles[index].BorderBrush = selected ? _selectionBrush : Brushes.Transparent;
-        _tiles[index].Background = selected ? SelectedTileBrush
-            : index == _hoveredTile ? HoveredTileBrush
+        _tiles[index].BorderBrush = selected ? _look.Selection : Brushes.Transparent;
+        _tiles[index].Background = selected ? _look.SelectedTile
+            : index == _hoveredTile ? _look.HoveredTile
             : Brushes.Transparent;
         AutomationProperties.SetItemStatus(_titles[index], selected ? GuiTestContract.SelectedStatus : "");
     }

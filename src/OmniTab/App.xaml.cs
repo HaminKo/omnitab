@@ -535,7 +535,7 @@ public partial class App : Application
         }
 
         _switcher = switcher;
-        if (_overlays != null && _overlays.Prepare(switcher))
+        if (_overlays != null && _overlays.Prepare(switcher, PanelLook.For(_settings)))
         {
             _revealTimer?.Start();
         }

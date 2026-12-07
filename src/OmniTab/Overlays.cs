@@ -53,7 +53,8 @@ internal sealed class Overlays
     /// panel has anything to show.
     /// </summary>
     /// <param name="lists">The panels and what they list, for the monitors <see cref="ReadMonitors"/> gave.</param>
-    public bool Prepare(SwitcherLists lists)
+    /// <param name="look">The panels' background and colours.</param>
+    public bool Prepare(SwitcherLists lists, PanelLook look)
     {
         _used = [];
         _lists = lists;
@@ -63,7 +64,7 @@ internal sealed class Overlays
             if (_overlays.FirstOrDefault(overlay => overlay.Monitor == panel.Monitor) is Overlay overlay)
             {
                 _used.Add((overlay, panel));
-                any |= overlay.Prepare(panel.Windows, lists.ShownSelection(panel), sayIfEmpty: lists.IsFiltered);
+                any |= overlay.Prepare(panel.Windows, lists.ShownSelection(panel), sayIfEmpty: lists.IsFiltered, look);
             }
         }
 
