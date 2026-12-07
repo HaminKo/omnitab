@@ -88,6 +88,25 @@ public sealed class KeyRulesTests
     }
 
     [TestMethod]
+    [DataRow(VirtualKeys.LeftAlt, VirtualKeys.RightAlt)]
+    [DataRow(VirtualKeys.RightAlt, VirtualKeys.LeftAlt)]
+    public void TappingTheOtherAltWhileOneIsHeldKeepsSwitching(int heldAlt, int tappedAlt)
+    {
+        KeyRules rules = new();
+        Down(rules, heldAlt, alt: false);
+        Down(rules, Tab);
+        Up(rules, Tab);
+
+        Assert.AreEqual(Passed(), Down(rules, tappedAlt));
+        Assert.AreEqual(Passed(), Up(rules, tappedAlt));
+        Assert.IsTrue(rules.IsSwitching);
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Tab));
+        Up(rules, Tab);
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, heldAlt, alt: false));
+        Assert.IsFalse(rules.IsSwitching);
+    }
+
+    [TestMethod]
     public void TabWithoutAltAndCtrlAltTabPass()
     {
         KeyRules rules = new();
@@ -342,6 +361,20 @@ public sealed class KeyRulesTests
         // The hook is gone by the next press.
         Assert.AreEqual(HookMissedAlt, rules.OnAltCheck(altDown: true));
         Assert.AreEqual(Passed(), Down(rules, Tab));
+    }
+
+    [TestMethod]
+    public void AnAltReleaseTheHookMissedDoesntKeepTheNextSwitchOpen()
+    {
+        KeyRules rules = new();
+
+        // Left Alt went up where the hook couldn't see it; the Alt check forgets it.
+        Down(rules, LeftAlt, alt: false);
+        rules.OnAltCheck(altDown: false);
+
+        Down(rules, VirtualKeys.RightAlt, alt: false);
+        Down(rules, Tab);
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, VirtualKeys.RightAlt, alt: false));
     }
 
     // Long random key sequences, including keys the hook never sees and Alt checks at any

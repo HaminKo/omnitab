@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-07: Only the last Alt key's release ends a switch (To do 8)
+- Releasing one Alt key while the other is still held doesn't switch; the release of the last one does. `KeyRules` decides it from its own set of Alt keys the hook saw go down, which the timer's Alt check already empties whenever Windows says Alt is up.
+- With the Korean layout in front, Right Alt is the Hangul key, not Alt (docs/research/alt-tab.md); while switching it's swallowed like any other key. Nothing special is done for it.
+- Reason: one condition in plain code, unit-tested, no change in the hook.
+- Decided by: the owner ("go with your suggestions"; Claude's suggestion).
+- Rejected: the to-do's first design, the hook asking Windows (GetAsyncKeyState) whether the other Alt is down and passing that as `AltDown` (written before `KeyRules` kept the set; it changes what `AltDown` means for Alt keys and puts the rule where unit tests can't reach). Its one advantage: no stale entry after an Alt release the hook missed (Ctrl+Alt+Del, a UAC prompt). The Alt check forgets such a release only once it finds both Alt keys up, so if the other Alt goes down within 0.5 s and stays down through each check, a switch made with it ends by the check's cancel instead of switching, until both Alt keys are up at a check (found by the review; no case seen). Accepted: rare, and the keyboard rules still hold.
+
 ## 2026-12-06: The README installs by building the exe, and its picture is the GUI test's screenshot (To do 7 step D)
 - Install: build `publish\OmniTab.exe` from the repo with the .NET 10 SDK, copy it to a folder where it stays; `dotnet run` only to try it. No download until a release (the repo is private). The README says "clone this repo" without the URL, which holds the login.
 - Picture: docs/images/switcher.png, the GUI test's `switcher` screenshot (one panel of the test's plain windows), until the owner takes a whole-desktop one ("Before a public release" in docs/todo.md).

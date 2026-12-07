@@ -29,8 +29,8 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// Alt is never swallowed, and every other key goes one way from its press to its
 /// release (swallowed or passed on, never mixed), so no program and no key state in
 /// Windows sees a press without its release. While switching, every key but the
-/// modifiers is swallowed; switching ends with Alt's release (or the timer's Alt check
-/// when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
+/// modifiers is swallowed; switching ends with the last Alt key's release (or the timer's
+/// Alt check when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
 /// </summary>
 public sealed class KeyRules
 {
@@ -62,8 +62,10 @@ public sealed class KeyRules
                 _altKeysDown.Remove(key.VirtualKey);
             }
 
-            // Never swallowed: a release Windows doesn't see leaves Alt stuck down.
-            bool switches = !key.IsDown && IsSwitching;
+            // Never swallowed: a release Windows doesn't see leaves Alt stuck down. Only the
+            // last Alt key's release switches: one tapped by accident while the other is held
+            // doesn't. A release the hook missed is forgotten at the next Alt check.
+            bool switches = !key.IsDown && IsSwitching && _altKeysDown.Count == 0;
             return new KeyResult(false, switches ? Close(SwitchCommand.Switch) : SwitchCommand.None);
         }
 

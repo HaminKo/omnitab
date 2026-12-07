@@ -1,16 +1,15 @@
 ## Where we are
-- Now: To do 8 (two Alt keys)
-- Next: To do 10, 9
-- Updated: 2026-12-06
+- Now: To do 10 (minimized switch logged as FAILED)
+- Next: To do 9
+- Updated: 2026-12-07
 
 ## To do
 Next number: 13. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 8: Releasing one Alt while the other is held ends the switch (small; user 2026-12-02): docs/todo/08-two-alt-keys.md
+- To do 10: Switching to a minimized window is logged as FAILED (small; user 2026-12-03): docs/todo/10-minimized-switch.md
 
 ### Bugs me
-- To do 10: Switching to a minimized window is logged as FAILED (small; user 2026-12-03): docs/todo/10-minimized-switch.md
 - To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
 ### Someday
