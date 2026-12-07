@@ -1,16 +1,15 @@
 ## Where we are
-- Now: To do 10 (minimized switch logged as FAILED)
-- Next: To do 9
+- Now: To do 9 (closing windows from the switcher)
+- Next: none
 - Updated: 2026-12-07
 
 ## To do
 Next number: 13. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 10: Switching to a minimized window is logged as FAILED (small; user 2026-12-03): docs/todo/10-minimized-switch.md
+- To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
 ### Bugs me
-- To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
 
 ### Someday
 - To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md

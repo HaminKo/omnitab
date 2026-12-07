@@ -2,6 +2,12 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-07: A switch to a minimized window waits once, up to 200 ms, for it to come to the front (To do 10)
+- Only for a window whose restore was started: the first SetForegroundWindow that says yes is followed by a check every 5 ms, for up to 200 ms, before the next way is tried. Other switches check once, as before.
+- Reason: while the restore runs no window is in front for 10 to 12 ms (measured, docs/research/gui-testing.md), so the check right after SetForegroundWindow logged the switch as FAILED or reached for AttachThreadInput, and skipped the MRU update.
+- Decided by: the owner ("go with your suggestions"; Claude's suggestion, 200 ms).
+- Rejected: a wait after every way (a window that never comes would cost one wait per way); a longer limit (no restore near 200 ms measured; the owner's log shows one if it happens); the GUI test accepting AttachThreadInput for this click (the log line is the point of the to-do; a run disturbed by the owner's work fails and is run again).
+
 ## 2026-12-07: Only the last Alt key's release ends a switch (To do 8)
 - Releasing one Alt key while the other is still held doesn't switch; the release of the last one does. `KeyRules` decides it from its own set of Alt keys the hook saw go down, which the timer's Alt check already empties whenever Windows says Alt is up.
 - With the Korean layout in front, Right Alt is the Hangul key, not Alt (docs/research/alt-tab.md); while switching it's swallowed like any other key. Nothing special is done for it.

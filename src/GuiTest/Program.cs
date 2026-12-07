@@ -54,6 +54,14 @@ internal static class Program
             return 1;
         }
 
+        // After a switch the test gives the front back to the window in front now; with none it
+        // can't, and a check would fail. The screenshots switch to no window.
+        if (!screenshots && GetForegroundWindow() == 0)
+        {
+            Console.WriteLine("No window is in front, so the test couldn't give the front back after a switch. Click a window, then run the test again.");
+            return 1;
+        }
+
         Stopwatch watch = Stopwatch.StartNew();
         using TestWindows windows = new(screenshots ? Screenshots.BackdropAreas(names) : []);
 
@@ -235,6 +243,17 @@ internal static class Program
         WaitUntil($"a click on test window {number}'s tile hides the switcher", () => !app.IsSwitcherShown(), app.State);
         WaitForFront(app, window, $"and brings test window {number} to the front");
         WaitUntil("and restores it from minimized", () => !IsIconic(window), () => "it's still minimized");
+
+        // Only the log shows which way worked. While the restore runs no window is in front
+        // for a moment, which OmniTab once took for a failure (To do 10).
+        string prefix = $"Click: switch to OmniTab test window {number} ";
+        string Logged() => app.LastLines.LastOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal)) ?? "";
+        WaitUntil("the test copy logs the switch", () => Logged().Length > 0, () => "no line starting with \"" + prefix + "\"");
+        string logged = Logged();
+        Check(
+            logged.Contains("worked", StringComparison.Ordinal) && !logged.Contains("AttachThreadInput", StringComparison.Ordinal),
+            $"as worked, without AttachThreadInput: {logged[(logged.IndexOf("]: ", StringComparison.Ordinal) + 3)..]}",
+            logged);
         GiveFrontBack(app, front);
     }
 
