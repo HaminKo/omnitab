@@ -13,6 +13,12 @@ internal static class NativeMethods
     // Sent by Windows to top-level windows when the monitors changed.
     public const int WM_DISPLAYCHANGE = 0x007E;
 
+    // Sent by Windows to top-level windows when a setting changed; with SPI_SETWORKAREA, a
+    // monitor's work area (the taskbar appeared, moved or changed size).
+    public const int WM_SETTINGCHANGE = 0x001A;
+    public const nint SPI_SETWORKAREA = 0x002F;
+    public const uint SMTO_ABORTIFHUNG = 0x0002;
+
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const int MDT_EFFECTIVE_DPI = 0;
 
@@ -48,6 +54,11 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool PostMessageW(nint hWnd, int msg, nint wParam, nint lParam);
+
+    // Returns 0 when the window didn't answer in time, or its program hangs.
+    [DllImport("user32.dll")]
+    public static extern nint SendMessageTimeoutW(
+        nint hWnd, int msg, nint wParam, nint lParam, uint fuFlags, uint uTimeout, out nint lpdwResult);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern nint FindWindowExW(nint hWndParent, nint hWndChildAfter, string? lpszClass, string? lpszWindow);

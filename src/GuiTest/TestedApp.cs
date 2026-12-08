@@ -296,14 +296,35 @@ internal sealed class TestedApp : IDisposable
     /// </summary>
     public void SendDisplayChange()
     {
+        if (!PostMessageW(DisplayWatcher("a display change"), WM_DISPLAYCHANGE, 0, 0))
+        {
+            throw new CheckFailed($"Windows refused to post a display change to OmniTab's display watcher; {State()}");
+        }
+    }
+
+    /// <summary>
+    /// Sends WM_SETTINGCHANGE with SPI_SETWORKAREA to the test copy's display watcher, as Windows
+    /// does when the taskbar changes a monitor's work area; the work areas stay as they are.
+    /// Sent, not posted: Windows refuses to post it (error 1159, ERROR_MESSAGE_SYNC_ONLY).
+    /// </summary>
+    public void SendWorkAreaChange()
+    {
+        if (SendMessageTimeoutW(DisplayWatcher("a work-area change"), WM_SETTINGCHANGE, SPI_SETWORKAREA, 0, SMTO_ABORTIFHUNG, 1000, out _) == 0)
+        {
+            throw new CheckFailed($"OmniTab's display watcher didn't take a work-area change within 1 s; {State()}");
+        }
+    }
+
+    private nint DisplayWatcher(string what)
+    {
         // A top-level window, hidden; the user's copy has one of the same title.
         nint watcher = OwnWindow(0, GuiTestContract.DisplayWatcherTitle);
         if (watcher == 0)
         {
-            throw new CheckFailed($"OmniTab's display watcher isn't there for a display change; {State()}");
+            throw new CheckFailed($"OmniTab's display watcher isn't there for {what}; {State()}");
         }
 
-        PostMessageW(watcher, WM_DISPLAYCHANGE, 0, 0);
+        return watcher;
     }
 
     /// <summary>The switcher's windows, one per monitor, shown or not; none before they're made.</summary>

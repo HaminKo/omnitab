@@ -11,8 +11,9 @@ namespace OmniTab;
 /// The switcher's panels, one per monitor, each showing its list and selection from
 /// <see cref="SwitcherLists"/>; in active-monitor mode only the active monitor's shows; with
 /// the window filter, a monitor without windows says so. Made
-/// at start, and made again at an Alt+Tab when the monitors changed: one plugged in or out,
-/// another scale or work area, another primary.
+/// at start, and made again when the monitors changed (one plugged in or out, another scale or
+/// work area, another primary, or only another handle from Windows): 1 s after a display or
+/// work-area change, or at an Alt+Tab before that.
 /// </summary>
 internal sealed class Overlays
 {
@@ -50,8 +51,16 @@ internal sealed class Overlays
     /// <summary>The monitors, read again; the panels are made again first if they changed.</summary>
     public IReadOnlyList<MonitorInfo> ReadMonitors()
     {
+        return ReadMonitors(out _);
+    }
+
+    /// <inheritdoc cref="ReadMonitors()"/>
+    /// <param name="madeAgain">Whether the panels were made again.</param>
+    public IReadOnlyList<MonitorInfo> ReadMonitors(out bool madeAgain)
+    {
         IReadOnlyList<MonitorInfo> monitors = MonitorReader.ReadAll();
-        if (!monitors.SequenceEqual(_monitors))
+        madeAgain = !monitors.SequenceEqual(_monitors);
+        if (madeAgain)
         {
             MakeFor(monitors);
         }

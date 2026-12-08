@@ -84,6 +84,7 @@ internal static class Program
             OpenMoveAndCancel(app);
             OpenBackward(app);
             DisplayChange(app);
+            ReadAgainAfterChange(app);
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
             CloseWithDelete(app, windows);
@@ -202,6 +203,42 @@ internal static class Program
         Thread.Sleep(ReopenWait);
         Check(!app.IsSwitcherShown(), "Esc right after a display change: it doesn't show again", app.State());
         CheckFrontNotTaken(app, "and no window was switched to");
+    }
+
+    // With the switcher closed, a display or work-area change has the monitors read again 1 s
+    // later, and the panels made again only if they differ, so the next Alt+Tab doesn't
+    // (To do 11). The changes are fake ones, with the monitors as they are: the panels stay.
+    private static void ReadAgainAfterChange(TestedApp app)
+    {
+        ReadAgainAfter(app, app.SendDisplayChange, " The display changed (WM_DISPLAYCHANGE).", "a display change");
+        ReadAgainAfter(app, app.SendWorkAreaChange, " The work area changed (WM_SETTINGCHANGE, SPI_SETWORKAREA).", "a work-area change");
+    }
+
+    private static void ReadAgainAfter(TestedApp app, Action send, string changed, string change)
+    {
+        List<nint> panels = app.Switchers();
+
+        // Only lines logged after this change: an earlier change's "read again" line may come
+        // meanwhile, but before this change's line. Each has its time in ms, so none repeats.
+        HashSet<string> before = [.. app.LastLines];
+        send();
+        string ReadAgain()
+        {
+            List<string> lines = app.LastLines.Where(line => !before.Contains(line)).ToList();
+            int at = lines.FindIndex(line => line.EndsWith(changed, StringComparison.Ordinal));
+            return at < 0 ? "" : lines.Skip(at + 1).FirstOrDefault(line => line.Contains(" Monitors read again ", StringComparison.Ordinal)) ?? "";
+        }
+
+        WaitUntil(
+            $"with the switcher closed, {change} has the monitors read again about 1 s later",
+            () => ReadAgain().Length > 0,
+            () => $"no line \"... Monitors read again ...\" after \"...{changed}\"");
+        Check(ReadAgain().Contains(": unchanged, the panels kept (", StringComparison.Ordinal), "and the panels kept, as the monitors are the same", ReadAgain());
+        Check(
+            app.Switchers().Order().SequenceEqual(panels.Order()),
+            "the same panel windows as before",
+            $"before: {string.Join(", ", panels.Select(hwnd => $"{hwnd:X}"))}; now: {string.Join(", ", app.Switchers().Select(hwnd => $"{hwnd:X}"))}");
+        Check(!app.IsSwitcherShown(), "and none shows", app.State());
     }
 
     // Releasing Alt switches to the selected tile's window; the next Alt+Tab has that window

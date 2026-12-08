@@ -45,6 +45,8 @@ internal static class NativeMethods
     public const int MDT_EFFECTIVE_DPI = 0;
     public const uint WM_GETICON = 0x007F;
     public const uint WM_DISPLAYCHANGE = 0x007E;
+    public const uint WM_SETTINGCHANGE = 0x001A;
+    public const nint SPI_SETWORKAREA = 0x002F;
     public const uint WM_SYSCOMMAND = 0x0112;
     public const nint SC_CLOSE = 0xF060;
     public const int ERROR_ACCESS_DENIED = 5;

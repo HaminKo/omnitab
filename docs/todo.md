@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 11, step B (make the panels again after a display change)
+- Now: To do 11, step C (make only the panels whose monitor changed)
 - Next: none
 - Updated: 2026-12-08
 

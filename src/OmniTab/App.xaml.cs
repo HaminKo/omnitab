@@ -28,6 +28,12 @@ public partial class App : Application
     // made longer by more changes meanwhile, so the switcher never stays hidden for long.
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromMilliseconds(300);
 
+    // With the switcher closed, the monitors are read again this long after the last display
+    // or work-area change, and the panels made again if they differ, so the next Alt+Tab
+    // doesn't (about 200 ms on four monitors; To do 11). Long enough for the taskbar on a
+    // monitor just connected to change its work area (a guess; not measured).
+    private static readonly TimeSpan RereadDelay = TimeSpan.FromSeconds(1);
+
     // While a window asked to close is still listed, how often it's checked: its tile goes at
     // the first check after it closed.
     private static readonly TimeSpan CloseCheckInterval = TimeSpan.FromMilliseconds(50);
@@ -48,6 +54,7 @@ public partial class App : Application
     private DispatcherTimer? _revealTimer;
     private DispatcherTimer? _followTimer;
     private DispatcherTimer? _reopenTimer;
+    private DispatcherTimer? _rereadTimer;
     private DispatcherTimer? _closeTimer;
 
     // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
@@ -138,6 +145,8 @@ public partial class App : Application
         _followTimer.Tick += (_, _) => FollowMouse();
         _reopenTimer = new DispatcherTimer { Interval = ReopenDelay };
         _reopenTimer.Tick += (_, _) => Reopen();
+        _rereadTimer = new DispatcherTimer { Interval = RereadDelay };
+        _rereadTimer.Tick += (_, _) => ReadMonitorsAgain();
         _closeTimer = new DispatcherTimer { Interval = CloseCheckInterval };
         _closeTimer.Tick += (_, _) => CheckClosing();
 
@@ -164,7 +173,9 @@ public partial class App : Application
         Dispatcher dispatcher = Dispatcher;
 
         // Through the dispatcher too, so a display change comes after the commands posted before it.
-        _displayWatcher = new DisplayWatcher(() => dispatcher.InvokeAsync(OnDisplayChanged));
+        _displayWatcher = new DisplayWatcher(
+            () => dispatcher.InvokeAsync(OnDisplayChanged),
+            () => dispatcher.InvokeAsync(OnWorkAreaChanged));
         if (testProcess != 0)
         {
             // Ends with its test, also one stopped with Ctrl+C, so none is left running.
@@ -500,10 +511,12 @@ public partial class App : Application
     // Alt's release or Esc ends it as usual. ReopenDelay after the first change, Reopen shows
     // it again on the monitors as they are then; a change after that hides it again.
     // Each change is logged, also with the switcher closed: after plugging in a monitor, the
-    // log shows how long Windows kept changing the monitors (To do 11).
+    // log shows how long Windows kept changing the monitors (To do 11). With the switcher
+    // closed, the panels are made again RereadDelay later (ReadMonitorsAgain).
     private void OnDisplayChanged()
     {
         Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} The display changed (WM_DISPLAYCHANGE).");
+        RestartRereadTimer();
         if (_switcher == null)
         {
             return;
@@ -517,6 +530,47 @@ public partial class App : Application
             Console.WriteLine($"The monitors changed: the switcher hides and shows again in {ReopenDelay.TotalMilliseconds} ms.");
             _reopenTimer?.Start();
         }
+    }
+
+    // A monitor's work area changed, as when the taskbar appears on a monitor just connected,
+    // after its display change. An open switcher is left as it is.
+    private void OnWorkAreaChanged()
+    {
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} The work area changed (WM_SETTINGCHANGE, SPI_SETWORKAREA).");
+        RestartRereadTimer();
+    }
+
+    // Started again at every change, so the monitors are read once, after the last one.
+    private void RestartRereadTimer()
+    {
+        _rereadTimer?.Stop();
+        _rereadTimer?.Start();
+    }
+
+    // RereadDelay after the last display or work-area change: the panels made again now if the
+    // monitors differ, rather than at the next Alt+Tab. With the switcher open, the timer goes
+    // on and this waits until it's closed, so its panels never change under it (a work-area
+    // change while it's open is left until then). Also while paused, so the panels are ready
+    // when it goes on.
+    private void ReadMonitorsAgain()
+    {
+        if (_switcher != null)
+        {
+            return;
+        }
+
+        _rereadTimer?.Stop();
+        if (_overlays == null)
+        {
+            return;
+        }
+
+        long start = Stopwatch.GetTimestamp();
+        _overlays.ReadMonitors(out bool madeAgain);
+        Console.WriteLine(
+            $"{DateTime.Now:HH:mm:ss.fff} Monitors read again {RereadDelay.TotalSeconds:0} s after the last change: "
+            + $"{(madeAgain ? "they differed, the panels made again" : "unchanged, the panels kept")} "
+            + $"({Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms).");
     }
 
     // The switcher shown again after a display change, on the monitors as they are now, each
