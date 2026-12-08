@@ -34,8 +34,11 @@ internal sealed class Overlays
         MakeFor(MonitorReader.ReadAll());
     }
 
-    /// <summary>A tile was clicked on any panel: its window.</summary>
+    /// <summary>A tile was clicked on any panel, elsewhere than on its X: its window.</summary>
     public event Action<WindowInfo>? TileClicked;
+
+    /// <summary>A tile's X was clicked on any panel: the tile's window.</summary>
+    public event Action<WindowInfo>? CloseClicked;
 
     /// <summary>How many panels this switch uses: one per monitor, or the active monitor's.</summary>
     public int Count => _used.Count;
@@ -143,13 +146,26 @@ internal sealed class Overlays
     }
 
     /// <summary>
-    /// For the GUI test: as a click on the tile at this place in its list, on the active panel
-    /// (the mouse's monitor's) if it shows, else on a shown one.
+    /// For the GUI test: as a click on the tile at this place in its list, or on its X, on the
+    /// active panel (the mouse's monitor's) if it shows, else on a shown one.
     /// </summary>
-    public void ClickTile(int index)
+    public void ClickTile(int index, bool onClose)
     {
         Overlay? active = _used.FirstOrDefault(used => used.Panel == _lists?.Active && used.Overlay.IsVisible).Overlay;
-        (active ?? _overlays.FirstOrDefault(overlay => overlay.IsVisible))?.ClickTile(index);
+        (active ?? _overlays.FirstOrDefault(overlay => overlay.IsVisible))?.ClickTile(index, onClose);
+    }
+
+    /// <summary>
+    /// For the GUI test's screenshot: shows the tile at this place in its list as under the
+    /// mouse, or with the mouse on its X, on every shown panel, so the screenshot's has it
+    /// wherever the user's mouse is.
+    /// </summary>
+    public void HoverTile(int index, bool onClose)
+    {
+        foreach ((Overlay overlay, _) in _used)
+        {
+            overlay.HoverTile(index, onClose);
+        }
     }
 
     // A shown panel has its monitor's scale in WPF (docs/research/overlay.md); it's stretched
@@ -187,16 +203,18 @@ internal sealed class Overlays
     private Overlay Make(MonitorInfo monitor)
     {
         Overlay overlay = new(monitor) { IgnoresMouse = _ignoresMouse };
-        overlay.TileClicked += index => OnTileClicked(overlay, index);
+        overlay.TileClicked += index => Raise(TileClicked, overlay, index);
+        overlay.CloseClicked += index => Raise(CloseClicked, overlay, index);
         return overlay;
     }
 
-    private void OnTileClicked(Overlay overlay, int index)
+    // With the window of the tile at this place in this panel's list.
+    private void Raise(Action<WindowInfo>? clicked, Overlay overlay, int index)
     {
         PanelList? panel = _used.FirstOrDefault(used => used.Overlay == overlay).Panel;
         if (panel != null && index >= 0 && index < panel.Windows.Count)
         {
-            TileClicked?.Invoke(panel.Windows[index]);
+            clicked?.Invoke(panel.Windows[index]);
         }
     }
 }

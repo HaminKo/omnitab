@@ -122,6 +122,7 @@ public partial class App : Application
 
         Overlays overlays = new(ignoresMouse: testProcess != 0);
         overlays.TileClicked += OnTileClicked;
+        overlays.CloseClicked += OnCloseClicked;
         DispatcherTimer revealTimer = new() { Interval = RevealDelay };
         revealTimer.Tick += (_, _) =>
         {
@@ -177,7 +178,8 @@ public partial class App : Application
             // and the mouse the user's.
             _guiTestWindow = new GuiTestWindow(
                 command => dispatcher.InvokeAsync(() => OnCommand(command)),
-                tile => dispatcher.InvokeAsync(() => overlays.ClickTile(tile)),
+                (tile, onClose) => dispatcher.InvokeAsync(() => overlays.ClickTile(tile, onClose)),
+                (tile, onClose) => dispatcher.InvokeAsync(() => overlays.HoverTile(tile, onClose)),
                 settings => dispatcher.InvokeAsync(() => UseSettings(settings, "From the test, not saved.")),
                 item => dispatcher.InvokeAsync(() => menu.Click(item)),
                 (show, x, y) => dispatcher.InvokeAsync(() =>
@@ -471,6 +473,16 @@ public partial class App : Application
         _keyboardHook?.EndSwitch();
         CloseSwitcher();
         SwitchTo(window, "Click");
+    }
+
+    // The same as Delete on the tile, which needn't be selected: the switcher stays open, and
+    // the selection keeps its window.
+    private void OnCloseClicked(WindowInfo window)
+    {
+        if (_switcher != null)
+        {
+            CloseWindow(window, "Click on X");
+        }
     }
 
     // A monitor plugged in or out, another resolution or another primary, while the switcher

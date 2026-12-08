@@ -422,6 +422,10 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool GetCursorPos(out POINT lpPoint);
 
+    /// <summary>The most milliseconds between a double-click's two presses, as set in Windows.</summary>
+    [DllImport("user32.dll")]
+    public static extern uint GetDoubleClickTime();
+
     [DllImport("user32.dll")]
     public static extern nint SetWinEventHook(
         uint eventMin, uint eventMax, nint hmodWinEventProc, WinEventProc pfnWinEventProc,

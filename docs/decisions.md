@@ -2,6 +2,16 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-07: An X on the tile under the mouse closes its window, as Delete does (To do 9 step B)
+- The tile under the mouse shows an X at the right end of its title row, red with the mouse on it. A click on it closes that tile's window the way Delete does (`App.CloseWindow`), also when the tile isn't selected; the selection keeps its window. A click elsewhere on the tile switches, as before. Press on one and release on the other: nothing.
+- The title always leaves room for the X, also while it's hidden, so the text doesn't move under the mouse.
+- After a window closed, the panel laid out again shows the hover where the mouse is, so the X of the tile that took the closed one's place shows at once, and a click there closes that window (as in Windows' Alt+Tab). Not at the first showing after Alt+Tab: as before, the hover waits for the mouse.
+- A double-click on an X closes one window: an X click whose press comes within Windows' double-click time of the last X click's is ignored (the log says so). Otherwise the second click could land on the next tile's X.
+- A tile whose title row is less than twice as wide as it is high (tall windows at the smallest thumbnails) has no X, so its title row still switches; Delete still closes it.
+- Left as is (review note): a second click on the X of a window that is still asking "Save changes?" posts SC_CLOSE again, as a second Delete does.
+- Decided by: the owner ("go with your suggestions", 2026-12-07); the double-click rule, the tiny tiles and the first showing came from the review.
+- Rejected: the title using the full width and shortening only under the mouse (the text would jump); WPF's ClickCount for the double-click (it compares points in the window, which moves when the panel shrinks).
+
 ## 2026-12-07: Delete closes the selected window; its tile goes once the window is gone (To do 9 step A)
 - Delete while the switcher shows posts WM_SYSCOMMAND / SC_CLOSE to the selected tile's window, what its title bar's X and Alt+F4 send: the program may ask first, nothing is ended by force, and a hung program can't block OmniTab. One window per press (not the key's repeats), never with Ctrl (Ctrl+Alt+Del while switching), and not before the panels show (no tile was seen selected).
 - The switcher stays open. Every 50 ms while a window asked to close is still listed, OmniTab checks whether it's gone: destroyed, hidden (programs that go on in the tray) or cloaked (Store apps). Then the windows are read again and the panels laid out again on the same monitors, each keeping its selected window, or its place when that window closed (`SwitcherLists.WithWindows`). A panel left empty hides; when the last window closed, Alt's release ends the switch as with no windows.

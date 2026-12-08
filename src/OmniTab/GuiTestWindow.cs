@@ -27,8 +27,8 @@ public static class GuiTestContract
 
     /// <summary>
     /// WM_APP + 2, posted to that window with a tile's place in the list as wParam: a click on
-    /// that tile. Posted mouse messages reach WPF only now and then, depending on where the
-    /// real mouse is (docs/research/gui-testing.md).
+    /// that tile, or with 1 as lParam on its X. Posted mouse messages reach WPF only now and
+    /// then, depending on where the real mouse is (docs/research/gui-testing.md).
     /// </summary>
     public const int ClickMessage = 0x8002;
 
@@ -51,6 +51,13 @@ public static class GuiTestContract
     /// menu with its corner there, without taking the front, or closes it.
     /// </summary>
     public const int ShowMenuMessage = 0x8005;
+
+    /// <summary>
+    /// WM_APP + 6, posted to that window with a tile's place in the list as wParam, and 1 as
+    /// lParam for its X: shows that tile as under the mouse, or with the mouse on its X, for a
+    /// screenshot. The test copy's panels show nothing for the user's mouse.
+    /// </summary>
+    public const int HoverMessage = 0x8006;
 
     /// <summary>
     /// The title of the hidden window that takes WM_DISPLAYCHANGE (<see cref="DisplayWatcher"/>),
@@ -137,34 +144,38 @@ public enum MenuShow
 }
 
 /// <summary>
-/// The test copy's hidden message-only window: the GUI test posts the switcher's commands
-/// and clicks to it instead of pressing keys and clicking, which would reach the window in
-/// front and move the user's mouse; settings for a check; and the clicks on the menu, which
-/// has no tray icon there, and its opening and closing.
+/// The test copy's hidden message-only window: the GUI test posts the switcher's commands,
+/// clicks and hovers to it instead of pressing keys and moving the mouse, which would reach
+/// the window in front and move the user's mouse; settings for a check; and the clicks on the
+/// menu, which has no tray icon there, and its opening and closing.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
     private readonly Action<SwitchCommand> _onCommand;
-    private readonly Action<int> _onClick;
+    private readonly Action<int, bool> _onClick;
+    private readonly Action<int, bool> _onHover;
     private readonly Action<Settings> _onSettings;
     private readonly Action<TrayMenuItem> _onMenu;
     private readonly Action<MenuShow, int, int> _onShowMenu;
     private readonly HwndSource _source;
 
     /// <param name="onCommand">Runs a posted command.</param>
-    /// <param name="onClick">Clicks the tile at this place in the list.</param>
+    /// <param name="onClick">Clicks the tile at this place in the list, or its X (true).</param>
+    /// <param name="onHover">Shows the tile at this place in the list as under the mouse, or with the mouse on its X (true).</param>
     /// <param name="onSettings">Uses these settings.</param>
     /// <param name="onMenu">Clicks this menu item.</param>
     /// <param name="onShowMenu">Opens the menu at this point, or closes it.</param>
     public GuiTestWindow(
         Action<SwitchCommand> onCommand,
-        Action<int> onClick,
+        Action<int, bool> onClick,
+        Action<int, bool> onHover,
         Action<Settings> onSettings,
         Action<TrayMenuItem> onMenu,
         Action<MenuShow, int, int> onShowMenu)
     {
         _onCommand = onCommand;
         _onClick = onClick;
+        _onHover = onHover;
         _onSettings = onSettings;
         _onMenu = onMenu;
         _onShowMenu = onShowMenu;
@@ -191,7 +202,12 @@ internal sealed class GuiTestWindow : IDisposable
         else if (msg == GuiTestContract.ClickMessage)
         {
             handled = true;
-            _onClick((int)wParam);
+            _onClick((int)wParam, lParam == 1);
+        }
+        else if (msg == GuiTestContract.HoverMessage)
+        {
+            handled = true;
+            _onHover((int)wParam, lParam == 1);
         }
         else if (msg == GuiTestContract.SettingsMessage)
         {

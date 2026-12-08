@@ -1,16 +1,15 @@
 ## Where we are
-- Now: To do 9, step B (the X on the hovered tile)
-- Next: To do 11
-- Updated: 2026-12-07
+- Now: To do 11 (slow first Alt+Tab after plugging in a monitor)
+- Next: none
+- Updated: 2026-12-08
 
 ## To do
 Next number: 13. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 9: Closing windows from the switcher (medium; user 2026-12-03): docs/todo/09-close-windows.md
+- To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md
 
 ### Bugs me
-- To do 11: The first Alt+Tab after plugging in a monitor is slow (small; user 2026-12-06): docs/todo/11-slow-after-plug-in.md
 
 ### Someday
 - To do 12: A settings window (medium; user 2026-12-06): docs/todo/12-settings-window.md

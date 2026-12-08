@@ -37,6 +37,10 @@ internal sealed class PanelLook
     private static readonly Brush DarkSlot = Frozen(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF));
     private static readonly Brush LightSlot = Frozen(Color.FromArgb(0x20, 0x00, 0x00, 0x00));
 
+    // Windows 11's red behind a title bar's X under the mouse, with the X white, dark or light.
+    private static readonly Brush CloseRed = Frozen(Color.FromRgb(0xC4, 0x2B, 0x1C));
+    private static readonly Brush CloseOnRed = Frozen(Colors.White);
+
     public PanelLook(PanelBackground background, bool light)
     {
         Background = background;
@@ -81,6 +85,12 @@ internal sealed class PanelLook
 
     /// <summary>The selected tile's border: the accent colour.</summary>
     public Brush Selection { get; }
+
+    /// <summary>Behind a tile's X with the mouse on it.</summary>
+    public Brush CloseHovered => CloseRed;
+
+    /// <summary>A tile's X with the mouse on it; elsewhere it has <see cref="Text"/>'s colour.</summary>
+    public Brush CloseHoveredText => CloseOnRed;
 
     /// <summary>The look these settings give now.</summary>
     public static PanelLook For(Settings settings)

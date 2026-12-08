@@ -87,6 +87,7 @@ internal static class Program
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
             CloseWithDelete(app, windows);
+            CloseWithX(app, windows);
             ActiveMonitorOnly(app, windows);
             OnlyWindowsOnThisMonitor(app, windows);
             Look(app);
@@ -325,6 +326,33 @@ internal static class Program
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
         CheckFrontNotTaken(app, "closing windows left the window in front as it was");
+        windows.CloseMore();
+    }
+
+    // A click on a tile's X closes its window as Delete does, also when that tile isn't
+    // selected: the switcher stays open, the tile goes, and the selection keeps its window.
+    // Test window 8 is opened for this.
+    private static void CloseWithX(TestedApp app, TestWindows windows)
+    {
+        (nint eight, _) = windows.OpenMore(8, withDialog: false, refusesClose: false);
+        List<string> before = OpenWithOneMore(app, "test window 8");
+        int at = before.IndexOf(TestWindows.TitleOf(8));
+        Check(at >= 0, "test window 8 has a tile", app.State());
+        WaitUntil("one tile is selected", () => SelectedIndex(app) >= 0, app.State);
+        if (SelectedIndex(app) == at)
+        {
+            MoveAndCheck(app, SwitchCommand.Forward, (at + 1) % before.Count, "Tab selects another tile than test window 8's");
+        }
+
+        string selected = before[SelectedIndex(app)];
+        app.ClickClose(at);
+        WaitUntil("a click on its tile's X closes test window 8", () => !IsWindow(eight), app.State);
+        List<string> without = before.Where((_, index) => index != at).ToList();
+        WaitForTitles(app, without, "its tile goes, and the switcher stays open");
+        CheckSelected(app, without.IndexOf(selected), $"\"{selected}\" is still selected");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        CheckFrontNotTaken(app, "the click on the X left the window in front as it was");
         windows.CloseMore();
     }
 

@@ -24,19 +24,24 @@ internal static class Screenshots
     /// The screens, in the order they're taken. "scale": the panel on a monitor at another
     /// scale than the primary's, first, so it's that panel's first showing (the one WPF lays
     /// out at the primary's scale, docs/research/overlay.md); skipped without such a monitor.
-    /// "switcher" and "minimized": the primary monitor's panel. "empty": with the window filter,
+    /// "switcher" and "minimized": the primary monitor's panel; "hover": the same with tile 2
+    /// under the mouse, the mouse on its X. "empty": with the window filter,
     /// the panel of the first monitor that isn't the primary, which has none of the test's
     /// windows; skipped with one monitor. "light" and "blurred": the primary monitor's panel in
     /// light colours, and with a blurred background in dark colours. "menu" and "menu-light":
     /// the tray menu with its Look submenu open, on the primary monitor, dark and light.
     /// </summary>
-    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "empty", "light", "blurred", "menu", "menu-light"];
+    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "hover", "empty", "light", "blurred", "menu", "menu-light"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
 
     // The test window minimized and selected in "minimized".
     private const int Minimized = 4;
+
+    // The tile with the mouse on its X in "hover": not the selected one, so its hover
+    // background shows too.
+    private const int Hovered = 2;
 
     // A margin for the panel to be drawn after it shows: without any wait the pictures were
     // the same (3 runs, docs/research/gui-testing.md).
@@ -132,6 +137,10 @@ internal static class Screenshots
             {
                 Program.WaitForTiles(app);
                 Program.CheckSelected(app, 0, "tile 1 is selected");
+                if (name == "hover")
+                {
+                    app.HoverClose(Hovered - 1);
+                }
             }
 
             Thread.Sleep(Drawn);

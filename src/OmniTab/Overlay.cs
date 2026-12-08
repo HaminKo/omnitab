@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -17,7 +18,8 @@ namespace OmniTab;
 /// one tile per window (its icon, title and live thumbnail) and a border around the selected
 /// one; with the window filter and no windows on its monitor, only a line saying so. A normal
 /// window with its DWM frame extended over it, so it's see-through (docs/research/overlay.md).
-/// A click on a tile raises <see cref="TileClicked"/>.
+/// The tile under the mouse shows an X at the right end of its title row. A click on a tile
+/// raises <see cref="TileClicked"/>, a click on its X <see cref="CloseClicked"/>.
 /// </summary>
 internal sealed class Overlay : Window
 {
@@ -36,14 +38,24 @@ internal sealed class Overlay : Window
     private const double SlotCornerRadius = 4;
     private const double MessageFontSize = 15;
     private const double MessagePadding = 24;
+    private const double CloseGlyphSize = 10;
+    private const double CloseCornerRadius = 4;
 
     private const string NoWindowsText = "No windows on this monitor";
+
+    // ChromeClose, the X of Windows 11's title bars; Segoe MDL2 Assets has it too.
+    private const string CloseGlyph = "";
+    private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
     private readonly MonitorInfo _monitor;
     private readonly nint _hwnd;
     private readonly Canvas _canvas = new();
     private readonly List<Border> _tiles = [];
     private readonly List<Image> _icons = [];
+
+    // Each tile's X, hidden unless the mouse is on its tile; hidden, it keeps its place, so
+    // the title doesn't run under it.
+    private readonly List<Border> _closeButtons = [];
 
     // The titles also tell UI Automation (the GUI test, a screen reader) which tile is which,
     // and which is selected.
@@ -59,8 +71,16 @@ internal sealed class Overlay : Window
     private int _selected = -1;
 
     // The tile under the mouse, and the tile the left mouse button went down on; -1 for none.
+    // Each with whether it's on the tile's X.
     private int _hoveredTile = -1;
+    private bool _hoveredOnClose;
     private int _pressedTile = -1;
+    private bool _pressedOnClose;
+
+    // When the button went down, and when it went down for the last click on an X that
+    // closed: MouseEventArgs.Timestamp, in milliseconds. For a double-click's second click.
+    private int _pressedAt;
+    private int? _lastClosePress;
 
     /// <param name="monitor">The monitor it shows on, for as long as it lives.</param>
     public Overlay(MonitorInfo monitor)
@@ -101,23 +121,31 @@ internal sealed class Overlay : Window
         // On the panel, as the tile's border is under its title and thumbnail.
         _canvas.MouseLeftButtonDown += OnMouseDown;
         _canvas.MouseLeftButtonUp += OnMouseUp;
-        _canvas.MouseMove += (_, e) => Hover(TileUnder(e));
+        _canvas.MouseMove += (_, e) =>
+        {
+            (int tile, bool onClose) = PartUnder(e);
+            Hover(tile, onClose);
+        };
 
         // A release off the panel isn't seen, so a press is forgotten when the mouse leaves.
         _canvas.MouseLeave += (_, _) =>
         {
             _pressedTile = -1;
-            Hover(-1);
+            _pressedOnClose = false;
+            Hover(-1, false);
         };
     }
 
-    /// <summary>A tile was clicked: its place in the list.</summary>
+    /// <summary>A tile was clicked, elsewhere than on its X: its place in the list.</summary>
     public event Action<int>? TileClicked;
 
+    /// <summary>A tile's X was clicked: the tile's place in the list.</summary>
+    public event Action<int>? CloseClicked;
+
     /// <summary>
-    /// In the GUI test's copy: the mouse picks no tile, so the user's real clicks can't make a
-    /// test run fail; they still land on the panel, not on the window under it. The test
-    /// clicks with <see cref="ClickTile"/>.
+    /// In the GUI test's copy: the mouse picks no tile and shows no X, so the user's real
+    /// clicks can't make a test run fail; they still land on the panel, not on the window under
+    /// it. The test clicks with <see cref="ClickTile"/> and hovers with <see cref="HoverTile"/>.
     /// </summary>
     public bool IgnoresMouse
     {
@@ -160,10 +188,13 @@ internal sealed class Overlay : Window
         _canvas.Children.Clear();
         _tiles.Clear();
         _icons.Clear();
+        _closeButtons.Clear();
         _titles.Clear();
         _selected = -1;
         _hoveredTile = -1;
+        _hoveredOnClose = false;
         _pressedTile = -1;
+        _pressedOnClose = false;
         _panelSize = default;
         Layout = null;
         IsPrepared = false;
@@ -211,6 +242,7 @@ internal sealed class Overlay : Window
     /// <param name="icons">The windows' icons, in the list's order; null where a window has none.</param>
     public void Reveal(IReadOnlyList<ImageSource?> icons)
     {
+        bool laidOutAgain = IsVisible;
         for (int i = 0; i < _icons.Count && i < icons.Count; i++)
         {
             _icons[i].Source = icons[i];
@@ -224,6 +256,10 @@ internal sealed class Overlay : Window
 
         // In pixels, and to the top of the topmost windows, above the taskbar.
         Place(SWP_SHOWWINDOW);
+        if (laidOutAgain)
+        {
+            HoverAtCursor();
+        }
     }
 
     /// <summary>Hides the panel and lets go of its thumbnails.</summary>
@@ -232,19 +268,32 @@ internal sealed class Overlay : Window
         // Hidden first, so the tiles don't show empty for a moment.
         Hide();
         ReleaseThumbnails();
-        _hoveredTile = -1;
+        Hover(-1, false);
         _pressedTile = -1;
+        _pressedOnClose = false;
     }
 
     /// <summary>
-    /// For the GUI test: as a click on the tile at this place in the list, which only a
-    /// shown panel's tiles get.
+    /// For the GUI test: as a click on the tile at this place in the list, or on its X, which
+    /// only a shown panel's tiles get.
     /// </summary>
-    public void ClickTile(int index)
+    public void ClickTile(int index, bool onClose)
     {
         if (IsVisible && index >= 0 && index < _tiles.Count)
         {
-            TileClicked?.Invoke(index);
+            (onClose ? CloseClicked : TileClicked)?.Invoke(index);
+        }
+    }
+
+    /// <summary>
+    /// For the GUI test's screenshot: shows the tile at this place in the list as under the
+    /// mouse, or with the mouse on its X; -1 for none.
+    /// </summary>
+    public void HoverTile(int index, bool onClose)
+    {
+        if (IsVisible && index >= -1 && index < _tiles.Count)
+        {
+            Hover(index, onClose);
         }
     }
 
@@ -434,7 +483,28 @@ internal sealed class Overlay : Window
         };
         AutomationProperties.SetAutomationId(text, GuiTestContract.TileId(_titles.Count));
         _titles.Add(text);
+
+        // At the layout's place for it, which is where a click closes: docked first, so it keeps
+        // its width on a tile too narrow for the icon as well. Its colours are Paint's.
+        Border close = new()
+        {
+            Width = tile.CloseButton.Width / scale,
+            CornerRadius = new CornerRadius(CloseCornerRadius),
+            Visibility = Visibility.Hidden,
+            Child = new TextBlock
+            {
+                Text = CloseGlyph,
+                FontFamily = IconFont,
+                FontSize = CloseGlyphSize,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        DockPanel.SetDock(close, Dock.Right);
+        _closeButtons.Add(close);
+
         DockPanel titleRow = new();
+        titleRow.Children.Add(close);
         titleRow.Children.Add(icon);
         titleRow.Children.Add(text);
         PlaceOnCanvas(titleRow, tile.Title, scale);
@@ -447,36 +517,72 @@ internal sealed class Overlay : Window
         _canvas.Children.Add(shape);
     }
 
-    // A click is a press and a release on the same tile. It switches at the release: at the
-    // press, the window coming to the front would get the release without its press.
+    // A click is a press and a release on the same tile, both on its X or both elsewhere on it;
+    // one on each does nothing. It acts at the release: at the press, the window coming to the
+    // front would get the release without its press.
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
-        _pressedTile = TileUnder(e);
+        (_pressedTile, _pressedOnClose) = PartUnder(e);
+        _pressedAt = e.Timestamp;
+
+        // So the X shows when the mouse hasn't moved since the tiles were laid out.
+        Hover(_pressedTile, _pressedOnClose);
     }
 
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
     {
-        int tile = TileUnder(e);
-        bool clicked = tile >= 0 && tile == _pressedTile;
+        (int tile, bool onClose) = PartUnder(e);
+        bool clicked = tile >= 0 && tile == _pressedTile && onClose == _pressedOnClose;
         _pressedTile = -1;
-        if (clicked)
+        if (!clicked)
+        {
+            return;
+        }
+
+        if (!onClose)
         {
             TileClicked?.Invoke(tile);
         }
+        else if (_lastClosePress is int last && unchecked(_pressedAt - last) < (int)GetDoubleClickTime())
+        {
+            // By then the first click's window may have closed, and the next tile's X be under
+            // the mouse (HoverAtCursor): a double-click closes one window, not two.
+            Console.WriteLine("Click on X: a double-click's second click, ignored.");
+        }
+        else
+        {
+            _lastClosePress = _pressedAt;
+            CloseClicked?.Invoke(tile);
+        }
     }
 
-    // A lighter background under the mouse; the selection doesn't move.
-    private void Hover(int index)
+    // A lighter background and the X under the mouse, the X red with the mouse on it; the
+    // selection doesn't move.
+    private void Hover(int index, bool onClose)
     {
-        if (index == _hoveredTile)
+        onClose = index >= 0 && onClose;
+        if (index == _hoveredTile && onClose == _hoveredOnClose)
         {
             return;
         }
 
         int before = _hoveredTile;
         _hoveredTile = index;
+        _hoveredOnClose = onClose;
         Paint(before);
         Paint(_hoveredTile);
+    }
+
+    // Laid out again while it shows, under a mouse that may not move: after a close, the next
+    // tile may have taken the closed one's place, and its X shows at once, as a click there
+    // closes it. Not in the test copy, where the user's mouse shows nothing.
+    private void HoverAtCursor()
+    {
+        if (!IgnoresMouse && GetCursorPos(out POINT cursor))
+        {
+            (int tile, bool onClose) = PartAt(cursor.X - _placement.X, cursor.Y - _placement.Y);
+            Hover(tile, onClose);
+        }
     }
 
     // The selected tile has the accent border and the lightest background; the selection
@@ -489,19 +595,33 @@ internal sealed class Overlay : Window
         }
 
         bool selected = index == _selected;
+        bool hovered = index == _hoveredTile;
         _tiles[index].BorderBrush = selected ? _look.Selection : Brushes.Transparent;
         _tiles[index].Background = selected ? _look.SelectedTile
-            : index == _hoveredTile ? _look.HoveredTile
+            : hovered ? _look.HoveredTile
             : Brushes.Transparent;
         AutomationProperties.SetItemStatus(_titles[index], selected ? GuiTestContract.SelectedStatus : "");
+
+        bool onClose = hovered && _hoveredOnClose;
+        Border close = _closeButtons[index];
+        close.Visibility = hovered ? Visibility.Visible : Visibility.Hidden;
+        close.Background = onClose ? _look.CloseHovered : Brushes.Transparent;
+        TextElement.SetForeground(close, onClose ? _look.CloseHoveredText : _look.Text);
     }
 
     // The canvas is laid out at the monitor's scale, so its points times that scale are the
     // layout's pixels.
-    private int TileUnder(MouseEventArgs e)
+    private (int Tile, bool OnClose) PartUnder(MouseEventArgs e)
     {
         Point point = e.GetPosition(_canvas);
-        return Layout?.TileAt((int)(point.X * _monitor.Scale), (int)(point.Y * _monitor.Scale)) ?? -1;
+        return PartAt((int)(point.X * _monitor.Scale), (int)(point.Y * _monitor.Scale));
+    }
+
+    // The tile at this point of the panel, in the layout's pixels, and whether it's on its X.
+    private (int Tile, bool OnClose) PartAt(int x, int y)
+    {
+        int tile = Layout?.TileAt(x, y) ?? -1;
+        return (tile, Layout?.IsOnCloseButton(tile, x, y) == true);
     }
 
     private nint WndProc(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)

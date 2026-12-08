@@ -195,6 +195,21 @@ internal sealed class TestedApp : IDisposable
         Post(GuiTestContract.ClickMessage, tile, $"a click on tile {tile + 1}");
     }
 
+    /// <summary>Posts a click on the X of the tile at this place in the list, as <see cref="Click(int)"/> does.</summary>
+    public void ClickClose(int tile)
+    {
+        Post(GuiTestContract.ClickMessage, tile, $"a click on tile {tile + 1}'s X", 1);
+    }
+
+    /// <summary>
+    /// Posts that the test copy shows the tile at this place in the list with the mouse on its
+    /// X, for a screenshot: its panels show nothing for the user's mouse.
+    /// </summary>
+    public void HoverClose(int tile)
+    {
+        Post(GuiTestContract.HoverMessage, tile, $"the mouse on tile {tile + 1}'s X", 1);
+    }
+
     /// <summary>
     /// Posts a click on this item of the menu to the test copy's command window. The test
     /// copy has the tray icon's menu without the icon.

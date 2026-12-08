@@ -71,7 +71,12 @@ public sealed record TileMetrics
 /// <param name="Title">The row above the thumbnail, for the icon and the title.</param>
 /// <param name="Slot">The space for the thumbnail, in the window's shape within the clamps.</param>
 /// <param name="Thumbnail">The window's shape fitted into the slot and centred in it.</param>
-public sealed record Tile(int Row, PixelRect Bounds, PixelRect Title, PixelRect Slot, PixelRect Thumbnail);
+/// <param name="CloseButton">
+/// The X that closes the window, at the right end of the title row: a square as high as the
+/// row; 0 wide, so none, on a tile whose row is less than twice as wide as that, where it
+/// would leave too little of the row for a click that switches.
+/// </param>
+public sealed record Tile(int Row, PixelRect Bounds, PixelRect Title, PixelRect Slot, PixelRect Thumbnail, PixelRect CloseButton);
 
 /// <summary>
 /// Lays the switcher's tiles out in rows of equal height, like Windows 11: each tile in its
@@ -152,6 +157,12 @@ public sealed class TileLayout
         return -1;
     }
 
+    /// <summary>Whether this point of the panel, in pixels, is on the X of the tile at this place in the list.</summary>
+    public bool IsOnCloseButton(int index, int x, int y)
+    {
+        return index >= 0 && index < Tiles.Count && Tiles[index].CloseButton.Contains(x, y);
+    }
+
     private int NearestInRow(int index, int rowStep)
     {
         if (index < 0 || index >= Tiles.Count)
@@ -222,7 +233,9 @@ public sealed class TileLayout
                 PixelRect bounds = new(x, y, widths[i], tileHeight);
                 PixelRect title = new(x + metrics.Inset, y + metrics.Inset, slotWidth, metrics.TitleHeight);
                 PixelRect slot = new(x + metrics.Inset, title.Bottom + metrics.Inset, slotWidth, height);
-                tiles.Add(new Tile(row, bounds, title, slot, Fit(windows[i], slot)));
+                int closeWidth = slotWidth >= 2 * metrics.TitleHeight ? metrics.TitleHeight : 0;
+                PixelRect close = new(title.Right - closeWidth, title.Y, closeWidth, metrics.TitleHeight);
+                tiles.Add(new Tile(row, bounds, title, slot, Fit(windows[i], slot), close));
                 x += widths[i] + metrics.Gap;
             }
         }

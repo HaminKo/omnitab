@@ -42,4 +42,9 @@ Two steps, one chat each. Answers (owner, 2026-12-07, all as suggested): the swi
   - The owner's test: all good (Explorer, Notepad's save question and Save as, Calculator, Task Manager as administrator, held Delete, a quick Alt+Tab+Delete, Pause and Exit).
   - Left (review notes, decisions.md): a window hiding for a moment while closing loses its tile until the next Alt+Tab; a display change while a close waits resets the selection.
   - For B: a click on the X calls `App.CloseWindow(window, "Click on X")`, the same path as Delete. The test copy ignores the mouse, so the X gets a contract message like `ClickMessage`.
-- [ ] B: the X on the hovered tile. `TileLayout`: the X's square at the right end of each title row. Overlay: the X shown on hover, red under the mouse; a click on it closes, elsewhere on the tile switches. GUI test: a message that clicks a tile's X, a step, and a `hover` screenshot (a test message hovers a tile).
+- [x] B (2026-12-08): the X on the tile under the mouse. Owner's answers (all as suggested): titles always leave room for the X; Windows 11's ChromeClose glyph in the title colour, white on red #C42B1C under the mouse; a click needs its press and release on the same part; the X shows at once after a re-layout; the selection keeps its window.
+  - Core: `Tile.CloseButton` (a square as high as the title row at its right end; none on a tile whose row is less than twice as wide) and `TileLayout.IsOnCloseButton`.
+  - App: Overlay draws the X on the hovered tile and raises `CloseClicked`, which calls `App.CloseWindow(window, "Click on X")`; a double-click's second click (within `GetDoubleClickTime`) is ignored, so it closes one window.
+  - GUI test `CloseWithX` (test window 8, its tile goes, the switcher stays, the selection is kept), contract messages for a click on the X and a hover, and the `hover` screenshot.
+  - The owner's test: all good.
+  - Left (review note, decisions.md): a second click on a window that asks "Save changes?" posts SC_CLOSE again, as a second Delete does.

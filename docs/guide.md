@@ -51,8 +51,10 @@ You can also edit it by hand: choose Exit in the tray icon's menu first, and sta
 
 While the switcher shows, press Delete to close the selected window, the way its title bar's X does. The switcher stays open: the window's tile goes once the window has closed, and the next tile takes its place, selected. Letting go of Alt then switches as usual.
 
+With the mouse, point at a tile: an X shows at the right end of its title. Click the X to close that window; a click elsewhere on the tile still switches to it. The selection stays where it was. After a window closes, the X of the tile that slid under the mouse shows at once, so you can click again to close the next one. A double-click closes only one window.
+
 - A program can still ask first, for example "Save changes?". Its tile stays until it has closed, and the question waits in that window, so nothing is lost.
-- A dialog's tile, such as Notepad's "Save as", closes only the dialog. Its main window then takes the tile, and a second Delete closes that.
+- A dialog's tile, such as Notepad's "Save as", closes only the dialog. Its main window then takes the tile, and a second Delete or click closes that.
 - Holding Delete closes one window; press it again for the next. Delete right after Alt+Tab, before the switcher shows, closes nothing.
 - A window of a program running as administrator can't be closed from OmniTab: Windows doesn't allow it. Its tile stays, and the [log](#log) says why.
 

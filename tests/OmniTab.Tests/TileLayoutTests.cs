@@ -36,6 +36,7 @@ public sealed class TileLayoutTests
         Assert.AreEqual(new PixelRect(24, 24, 320, 24), tile.Title);
         Assert.AreEqual(new PixelRect(24, 56, 320, 200), tile.Slot);
         Assert.AreEqual(tile.Slot, tile.Thumbnail);
+        Assert.AreEqual(new PixelRect(320, 24, 24, 24), tile.CloseButton);
         Assert.AreEqual(new PixelSize(368, 280), layout.Panel);
     }
 
@@ -199,6 +200,40 @@ public sealed class TileLayoutTests
         Assert.AreEqual(-1, layout.TileAt(1040, 300));
     }
 
+    [TestMethod]
+    public void IsOnCloseButtonFindsTheXAtTheTitleRowsRightEnd()
+    {
+        // The first tile's title row is 24, 24, 320 x 24; its X the last 24 of it.
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 6), MaxPanel, Metrics);
+
+        Assert.IsTrue(layout.IsOnCloseButton(0, 320, 24));
+        Assert.IsTrue(layout.IsOnCloseButton(0, 343, 47));
+        Assert.IsFalse(layout.IsOnCloseButton(0, 319, 30), "on the title, left of the X");
+        Assert.IsFalse(layout.IsOnCloseButton(0, 330, 48), "below the X");
+        Assert.IsFalse(layout.IsOnCloseButton(0, 344, 30), "right of the X, in the inset");
+        Assert.IsFalse(layout.IsOnCloseButton(1, 330, 30), "another tile's X");
+        Assert.IsTrue(layout.IsOnCloseButton(1, 330 + 344, 30));
+        Assert.IsFalse(layout.IsOnCloseButton(-1, 330, 30));
+        Assert.IsFalse(layout.IsOnCloseButton(6, 330, 30));
+    }
+
+    [TestMethod]
+    public void ATileLessThanTwiceAsWideAsItsTitleRowIsHighHasNoX()
+    {
+        // One row 80 px plus its thumbnails high, so they're 32 high: a tall window's title row
+        // is 0.75 * 32 = 24 wide, an ordinary window's 1.6 * 32 = 51, more than twice its 24.
+        TileLayout layout = TileLayout.Arrange([new PixelSize(500, 3000), Ordinary], new PixelSize(400, 80 + 32), Metrics);
+
+        Assert.AreEqual(32, layout.ThumbnailHeight);
+        Tile tall = layout.Tiles[0];
+        Tile ordinary = layout.Tiles[1];
+        Assert.AreEqual(24, tall.Title.Width);
+        Assert.AreEqual(0, tall.CloseButton.Width);
+        Assert.IsFalse(layout.IsOnCloseButton(0, tall.Title.Right - 1, tall.Title.Y));
+        Assert.AreEqual(51, ordinary.Title.Width);
+        Assert.AreEqual(new PixelRect(ordinary.Title.Right - 24, ordinary.Title.Y, 24, 24), ordinary.CloseButton);
+    }
+
     private static List<PixelSize> Repeat(PixelSize size, int count)
     {
         return Enumerable.Repeat(size, count).ToList();
@@ -218,6 +253,7 @@ public sealed class TileLayoutTests
             Assert.IsTrue(Inside(tile.Title, tile.Bounds), $"title {i}");
             Assert.IsTrue(Inside(tile.Slot, tile.Bounds), $"slot {i}");
             Assert.IsTrue(Inside(tile.Thumbnail, tile.Slot), $"thumbnail {i}");
+            Assert.IsTrue(Inside(tile.CloseButton, tile.Title), $"X {i}");
             Assert.AreEqual(layout.Tiles[0].Bounds.Height, tile.Bounds.Height, $"height {i}");
             if (i > 0)
             {
