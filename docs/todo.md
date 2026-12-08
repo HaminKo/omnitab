@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 11 (slow first Alt+Tab after plugging in a monitor)
+- Now: To do 11, step A (measure a monitor plug-in, then plan step B)
 - Next: none
 - Updated: 2026-12-08
 

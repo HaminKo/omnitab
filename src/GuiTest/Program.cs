@@ -174,7 +174,20 @@ internal static class Program
         WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         MoveAndCheck(app, SwitchCommand.Forward, 1, "Tab selects tile 2");
         app.SendDisplayChange();
+        WaitUntil(
+            "the test copy logs the display change",
+            () => app.LastLines.Any(line => line.EndsWith(" The display changed (WM_DISPLAYCHANGE).", StringComparison.Ordinal)),
+            () => "no line \"... The display changed (WM_DISPLAYCHANGE).\"");
         WaitUntil("a display change hides it", () => !app.IsSwitcherShown(), app.State);
+
+        // The log's split of the time, for a slow Alt+Tab after plugging in a monitor (To do 11).
+        // Waited for at once, as the lines after it may push it out of the last lines kept.
+        string Again() => app.LastLines.LastOrDefault(line => line.Contains(" Again after the display change: ", StringComparison.Ordinal)) ?? "";
+        WaitUntil(
+            "it's laid out again, with its time split into its parts in the log",
+            () => Again().Contains(" top-level windows read in ", StringComparison.Ordinal)
+                && Again().Contains(" monitors in ", StringComparison.Ordinal) && Again().Contains(" in all)", StringComparison.Ordinal),
+            () => Again().Length > 0 ? Again() : "no line \"--- ... Again after the display change: ...\"");
         WaitUntil("and it shows again", app.IsSwitcherShown, app.State);
         CheckEveryMonitor(app, WaitForTiles(app));
         CheckSelected(app, 1, "still with tile 2 selected");

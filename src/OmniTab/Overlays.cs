@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Windows.Media;
 using OmniTab.Core;
@@ -91,17 +92,19 @@ internal sealed class Overlays
 
     /// <summary>
     /// Reads the windows' icons, once for all panels, and shows the prepared panels. The icons
-    /// wait until now, so a quick Alt+Tab doesn't read them.
+    /// wait until now, so a quick Alt+Tab doesn't read them. Returns how long reading the icons
+    /// took, for the log.
     /// </summary>
-    public void Reveal()
+    public TimeSpan Reveal()
     {
         List<(Overlay Overlay, PanelList Panel)> prepared = _used.Where(used => used.Overlay.IsPrepared).ToList();
         if (prepared.Count == 0)
         {
-            return;
+            return TimeSpan.Zero;
         }
 
         // At the largest scale; WPF shrinks them on the other monitors.
+        long start = Stopwatch.GetTimestamp();
         int pixels = Overlay.IconPixels(prepared.Max(used => used.Overlay.Monitor.Scale));
         HashSet<uint> slowThreads = [];
         foreach (WindowInfo window in prepared.SelectMany(used => used.Panel.Windows))
@@ -112,11 +115,14 @@ internal sealed class Overlays
             }
         }
 
+        TimeSpan icons = Stopwatch.GetElapsedTime(start);
         foreach ((Overlay overlay, PanelList panel) in prepared)
         {
             overlay.Reveal(panel.Windows.Select(window => _icons[window.Handle]).ToList());
             NoteScale(overlay);
         }
+
+        return icons;
     }
 
     /// <summary>Hides every panel and lets go of their thumbnails and icons.</summary>
@@ -181,11 +187,16 @@ internal sealed class Overlays
         }
     }
 
-    // One panel per monitor; the old panels are closed.
+    // One panel per monitor; the old panels are closed. Made again, the log says how long it
+    // took and which monitors differed, as the first Alt+Tab after plugging in a monitor can
+    // take seconds (To do 11).
     private void MakeFor(IReadOnlyList<MonitorInfo> monitors)
     {
+        long start = Stopwatch.GetTimestamp();
         List<Overlay> old = _overlays;
+        IReadOnlyList<MonitorInfo> before = _monitors;
         _overlays = monitors.Select(Make).ToList();
+        long made = Stopwatch.GetTimestamp();
         _used = [];
         _monitors = monitors;
         foreach (Overlay overlay in old)
@@ -196,8 +207,27 @@ internal sealed class Overlays
 
         if (old.Count > 0)
         {
-            Console.WriteLine($"    The monitors changed: the panels were made again, for {monitors.Count} monitors.");
+            Console.WriteLine(
+                $"    The monitors changed: the panels were made again for {monitors.Count} monitors in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms, "
+                + $"the old ones closed in {Stopwatch.GetElapsedTime(made).TotalMilliseconds:0} ms.");
+            foreach (MonitorInfo gone in before.Except(monitors))
+            {
+                Console.WriteLine($"      Gone: {Describe(gone)}");
+            }
+
+            foreach (MonitorInfo added in monitors.Except(before))
+            {
+                Console.WriteLine($"      New:  {Describe(added)}");
+            }
         }
+    }
+
+    private static string Describe(MonitorInfo monitor)
+    {
+        PixelRect bounds = monitor.Bounds;
+        PixelRect work = monitor.WorkArea;
+        return $"monitor {monitor.Handle:X}, {bounds.Width}x{bounds.Height} at {bounds.X},{bounds.Y}, "
+            + $"work area {work.Width}x{work.Height} at {work.X},{work.Y}, {monitor.Dpi * 100 / 96} %{(monitor.IsPrimary ? ", primary" : "")}";
     }
 
     private Overlay Make(MonitorInfo monitor)

@@ -128,8 +128,9 @@ public partial class App : Application
         {
             revealTimer.Stop();
             Stopwatch timer = Stopwatch.StartNew();
-            overlays.Reveal();
-            Console.WriteLine($"    Switcher shown: icons read and the panels drawn in {timer.ElapsedMilliseconds} ms.");
+            TimeSpan icons = overlays.Reveal();
+            Console.WriteLine(
+                $"    Switcher shown: icons read in {icons.TotalMilliseconds:0} ms, the panels drawn in {(timer.Elapsed - icons).TotalMilliseconds:0} ms.");
         };
         _overlays = overlays;
         _revealTimer = revealTimer;
@@ -177,7 +178,7 @@ public partial class App : Application
             // The test posts the commands and clicks, so the keyboard stays the user's copy's,
             // and the mouse the user's.
             _guiTestWindow = new GuiTestWindow(
-                command => dispatcher.InvokeAsync(() => OnCommand(command)),
+                command => Post(dispatcher, command),
                 (tile, onClose) => dispatcher.InvokeAsync(() => overlays.ClickTile(tile, onClose)),
                 (tile, onClose) => dispatcher.InvokeAsync(() => overlays.HoverTile(tile, onClose)),
                 settings => dispatcher.InvokeAsync(() => UseSettings(settings, "From the test, not saved.")),
@@ -317,7 +318,7 @@ public partial class App : Application
     {
         Dispatcher dispatcher = Dispatcher;
         return new KeyboardHook(
-            command => dispatcher.InvokeAsync(() => OnCommand(command)),
+            command => Post(dispatcher, command),
             installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
     }
 
@@ -377,7 +378,15 @@ public partial class App : Application
                 + " (tried again at the next Alt press).");
     }
 
-    private void OnCommand(SwitchCommand command)
+    // Stamped where it's posted (also on the hook's thread), so Open can log how long the
+    // command waited for the app's thread.
+    private void Post(Dispatcher dispatcher, SwitchCommand command)
+    {
+        long posted = Stopwatch.GetTimestamp();
+        dispatcher.InvokeAsync(() => OnCommand(command, posted));
+    }
+
+    private void OnCommand(SwitchCommand command, long posted)
     {
         // Posted by the hook before Pause removed it, or by the test while its copy is paused.
         if (_paused)
@@ -387,7 +396,7 @@ public partial class App : Application
 
         if (command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
         {
-            Open(backward: command == SwitchCommand.OpenBack);
+            Open(backward: command == SwitchCommand.OpenBack, posted);
             return;
         }
 
@@ -490,8 +499,11 @@ public partial class App : Application
     // at once. The switch goes on, as Alt is still held: the keys still move the selection, and
     // Alt's release or Esc ends it as usual. ReopenDelay after the first change, Reopen shows
     // it again on the monitors as they are then; a change after that hides it again.
+    // Each change is logged, also with the switcher closed: after plugging in a monitor, the
+    // log shows how long Windows kept changing the monitors (To do 11).
     private void OnDisplayChanged()
     {
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} The display changed (WM_DISPLAYCHANGE).");
         if (_switcher == null)
         {
             return;
@@ -515,7 +527,7 @@ public partial class App : Application
         _reopenTimer?.Stop();
         if (_switcher is SwitcherLists before)
         {
-            Open(backward: false, keep: before.SelectedWindows());
+            Open(backward: false, posted: 0, keep: before.SelectedWindows());
         }
     }
 
@@ -654,11 +666,15 @@ public partial class App : Application
                 + $"  [{NativeMethods.ReadText((buffer, size) => NativeMethods.GetClassNameW(hwnd, buffer, size))}]";
     }
 
+    // posted: the Stopwatch timestamp of the command (Post), so the log says how long it waited;
+    // 0 when shown again after a display change, which no command posted.
     // keep: shown again after a display change, with these windows selected again
     // (SwitcherLists.Reselect); null at an Alt+Tab.
-    private void Open(bool backward, IReadOnlyList<nint>? keep = null)
+    // The log line splits the time into its parts, as the first Alt+Tab after plugging in a
+    // monitor can take seconds (To do 11).
+    private void Open(bool backward, long posted, IReadOnlyList<nint>? keep = null)
     {
-        Stopwatch timer = Stopwatch.StartNew();
+        long start = Stopwatch.GetTimestamp();
         _reopenTimer?.Stop();
 
         // An event can come late, so the window in front is asked for.
@@ -674,7 +690,9 @@ public partial class App : Application
 
         // The window in front itself (a dialog rather than its main window), if it has a tile.
         nint frontMonitor = frontIsFirst ? MonitorReader.OfWindow(front) : 0;
+        long windowsRead = Stopwatch.GetTimestamp();
         IReadOnlyList<MonitorInfo> monitors = _overlays?.ReadMonitors() ?? MonitorReader.ReadAll();
+        long monitorsRead = Stopwatch.GetTimestamp();
         SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
         if (keep != null)
         {
@@ -694,12 +712,16 @@ public partial class App : Application
             _followTimer?.Start();
         }
 
-        timer.Stop();
+        long end = Stopwatch.GetTimestamp();
 
+        // The monitors' time includes making the panels again, which logs its own line.
+        static string Ms(long from, long to) => $"{Stopwatch.GetElapsedTime(from, to).TotalMilliseconds:0} ms";
         Console.WriteLine();
         Console.WriteLine(
-            $"--- {DateTime.Now:HH:mm:ss} {(keep != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
-            + $"({windows.Count} top-level windows read, thumbnails made and {_overlays?.Count ?? 0} panels laid out in {timer.ElapsedMilliseconds} ms)");
+            $"--- {DateTime.Now:HH:mm:ss.fff} {(keep != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
+            + $"({windows.Count} top-level windows read in {Ms(start, windowsRead)}, monitors in {Ms(windowsRead, monitorsRead)}, "
+            + $"thumbnails made and {_overlays?.Count ?? 0} panels laid out in {Ms(monitorsRead, end)}; {Ms(start, end)} in all"
+            + (posted != 0 ? $", after {Ms(posted, start)} waiting for the app's thread)" : ")"));
         if (list.Count > 0 && !frontIsFirst)
         {
             Console.WriteLine("    The window in front has no tile.");
