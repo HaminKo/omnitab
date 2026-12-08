@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-08: The panels are made again 1 s after a display or work-area change (To do 11, built in step B)
+- With the switcher closed, OmniTab reads the monitors 1 s after the last display change (WM_DISPLAYCHANGE) or work-area change (WM_SETTINGCHANGE, SPI_SETWORKAREA), and makes the panels again if they differ, so the next Alt+Tab doesn't. With the switcher open, a display change works as before (hide, show again 300 ms later); a work-area change while it's open is still left.
+- Reason: step A's measurement (a monitor disconnected and reconnected in Display settings, twice): the first Alt+Tab after each took 204 and 240 ms, against 10 to 20 ms, and making the 4 panels again was 180 to 230 ms of it; Windows' own calls took their normal time (docs/research/overlay.md). The work-area change is included because the taskbar on a monitor just connected can change it after the display change, which would make the panels again at the next Alt+Tab anyway. An Alt+Tab within that 1 s stays as today.
+- The 2,329 ms seen on 2026-12-06 after a cable plug-in is not explained by this: a real plug-in is still unmeasured, and the log keeps the split times for it.
+- Decided by: the owner ("go with your suggestions", 2026-12-08); Claude's suggestions.
+- Rejected: changing nothing (0.2 s once per monitor change is small, but the fix is small and low-risk, and it also moves the panels' making out of the Alt+Tab if the 2.3 s case was that); waiting for a cable plug-in first (no date); keeping a panel whose monitor only got a new handle from Windows (it would make today's case nearly free, but with the 1 s remake the work is already out of the Alt+Tab, and it would first need a measurement of whether Windows moves a hidden window when its monitor goes away).
+
 ## 2026-12-07: An X on the tile under the mouse closes its window, as Delete does (To do 9 step B)
 - The tile under the mouse shows an X at the right end of its title row, red with the mouse on it. A click on it closes that tile's window the way Delete does (`App.CloseWindow`), also when the tile isn't selected; the selection keeps its window. A click elsewhere on the tile switches, as before. Press on one and release on the other: nothing.
 - The title always leaves room for the X, also while it's hidden, so the text doesn't move under the mouse.

@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 11, step A (measure a monitor plug-in, then plan step B)
+- Now: To do 11, step B (make the panels again after a display change)
 - Next: none
 - Updated: 2026-12-08
 
