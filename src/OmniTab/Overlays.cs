@@ -11,9 +11,11 @@ namespace OmniTab;
 /// The switcher's panels, one per monitor, each showing its list and selection from
 /// <see cref="SwitcherLists"/>; in active-monitor mode only the active monitor's shows; with
 /// the window filter, a monitor without windows says so. Made
-/// at start, and made again when the monitors changed (one plugged in or out, another scale or
-/// work area, another primary, or only another handle from Windows): 1 s after a display or
-/// work-area change, or at an Alt+Tab before that.
+/// at start, and brought up to date when the monitors changed: 1 s after a display or
+/// work-area change, or at an Alt+Tab before that. A monitor that's the same screen as before
+/// (<see cref="MonitorInfo.IsSameScreen"/>: only its work area may differ) keeps its panel;
+/// one plugged in, or with another handle, place or scale, gets a new panel; a gone one's is
+/// closed.
 /// </summary>
 internal sealed class Overlays
 {
@@ -33,7 +35,7 @@ internal sealed class Overlays
     public Overlays(bool ignoresMouse)
     {
         _ignoresMouse = ignoresMouse;
-        MakeFor(MonitorReader.ReadAll());
+        UseMonitors(MonitorReader.ReadAll());
     }
 
     /// <summary>A tile was clicked on any panel, elsewhere than on its X: its window.</summary>
@@ -48,21 +50,21 @@ internal sealed class Overlays
     /// <summary>Whether a panel of this switch shows.</summary>
     public bool IsShown => _used.Any(used => used.Overlay.IsVisible);
 
-    /// <summary>The monitors, read again; the panels are made again first if they changed.</summary>
+    /// <summary>The monitors, read again; the panels are brought up to date first if they changed.</summary>
     public IReadOnlyList<MonitorInfo> ReadMonitors()
     {
         return ReadMonitors(out _);
     }
 
     /// <inheritdoc cref="ReadMonitors()"/>
-    /// <param name="madeAgain">Whether the panels were made again.</param>
-    public IReadOnlyList<MonitorInfo> ReadMonitors(out bool madeAgain)
+    /// <param name="changed">Whether the monitors changed, so the panels were brought up to date.</param>
+    public IReadOnlyList<MonitorInfo> ReadMonitors(out bool changed)
     {
         IReadOnlyList<MonitorInfo> monitors = MonitorReader.ReadAll();
-        madeAgain = !monitors.SequenceEqual(_monitors);
-        if (madeAgain)
+        changed = !monitors.SequenceEqual(_monitors);
+        if (changed)
         {
-            MakeFor(monitors);
+            UseMonitors(monitors);
         }
 
         return _monitors;
@@ -196,37 +198,57 @@ internal sealed class Overlays
         }
     }
 
-    // One panel per monitor; the old panels are closed. Made again, the log says how long it
-    // took and which monitors differed, as the first Alt+Tab after plugging in a monitor can
-    // take seconds (To do 11).
-    private void MakeFor(IReadOnlyList<MonitorInfo> monitors)
+    // One panel per monitor, in Windows' order: the same screen as before keeps its panel, with
+    // its new work area; another gets a new one; the panels of monitors gone are closed. Making
+    // all of them again took 0.15 to 1.3 s on four monitors after a change (To do 11), so the
+    // log says which panels were kept, made and closed, and how long that took.
+    private void UseMonitors(IReadOnlyList<MonitorInfo> monitors)
     {
         long start = Stopwatch.GetTimestamp();
-        List<Overlay> old = _overlays;
-        IReadOnlyList<MonitorInfo> before = _monitors;
-        _overlays = monitors.Select(Make).ToList();
+        List<Overlay> gone = [.. _overlays];
+        List<Overlay> overlays = new(monitors.Count);
+        List<string> lines = [];
+        int keptCount = 0;
+        foreach (MonitorInfo monitor in monitors)
+        {
+            if (gone.FirstOrDefault(overlay => overlay.Monitor.IsSameScreen(monitor)) is Overlay kept)
+            {
+                PixelRect work = kept.Monitor.WorkArea;
+                lines.Add(work == monitor.WorkArea
+                    ? $"      Kept: {Describe(monitor)}"
+                    : $"      Kept: {Describe(monitor)}; its work area was {work.Width}x{work.Height} at {work.X},{work.Y}");
+                gone.Remove(kept);
+                kept.KeepOn(monitor);
+                overlays.Add(kept);
+                keptCount++;
+            }
+            else
+            {
+                lines.Add($"      New:  {Describe(monitor)}");
+                overlays.Add(Make(monitor));
+            }
+        }
+
         long made = Stopwatch.GetTimestamp();
+        bool atStart = _overlays.Count == 0;
+        _overlays = overlays;
         _used = [];
         _monitors = monitors;
-        foreach (Overlay overlay in old)
+        foreach (Overlay overlay in gone)
         {
+            lines.Add($"      Gone: {Describe(overlay.Monitor)}");
             overlay.Dismiss();
             overlay.Close();
         }
 
-        if (old.Count > 0)
+        if (!atStart)
         {
             Console.WriteLine(
-                $"    The monitors changed: the panels were made again for {monitors.Count} monitors in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms, "
-                + $"the old ones closed in {Stopwatch.GetElapsedTime(made).TotalMilliseconds:0} ms.");
-            foreach (MonitorInfo gone in before.Except(monitors))
+                $"    The monitors changed: {keptCount} panels kept, {overlays.Count - keptCount} made in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms, "
+                + $"{gone.Count} closed in {Stopwatch.GetElapsedTime(made).TotalMilliseconds:0} ms.");
+            foreach (string line in lines)
             {
-                Console.WriteLine($"      Gone: {Describe(gone)}");
-            }
-
-            foreach (MonitorInfo added in monitors.Except(before))
-            {
-                Console.WriteLine($"      New:  {Describe(added)}");
+                Console.WriteLine(line);
             }
         }
     }

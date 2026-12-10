@@ -47,7 +47,7 @@ internal sealed class Overlay : Window
     private const string CloseGlyph = "";
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-    private readonly MonitorInfo _monitor;
+    private MonitorInfo _monitor;
     private readonly nint _hwnd;
     private readonly Canvas _canvas = new();
     private readonly List<Border> _tiles = [];
@@ -82,7 +82,10 @@ internal sealed class Overlay : Window
     private int _pressedAt;
     private int? _lastClosePress;
 
-    /// <param name="monitor">The monitor it shows on, for as long as it lives.</param>
+    /// <param name="monitor">
+    /// The monitor it shows on, for as long as it lives; only its work area may change
+    /// (<see cref="KeepOn"/>).
+    /// </param>
     public Overlay(MonitorInfo monitor)
     {
         _monitor = monitor;
@@ -161,6 +164,23 @@ internal sealed class Overlay : Window
 
     /// <summary>The monitor it shows on.</summary>
     public MonitorInfo Monitor => _monitor;
+
+    /// <summary>
+    /// Its monitor, read again after a display or work-area change: the same screen (<see
+    /// cref="MonitorInfo.IsSameScreen"/>), perhaps with another work area, which the next
+    /// <see cref="Prepare"/> centres the panel in. Nothing else needs doing: WPF handles a
+    /// display change only app-wide, and Prepare and Reveal place the panel again in pixels
+    /// (docs/research/overlay.md).
+    /// </summary>
+    public void KeepOn(MonitorInfo monitor)
+    {
+        if (!monitor.IsSameScreen(_monitor))
+        {
+            throw new ArgumentException("Another screen: a panel never changes monitor or scale.", nameof(monitor));
+        }
+
+        _monitor = monitor;
+    }
 
     /// <summary>
     /// The scale WPF draws the window at: its monitor's, except before a new panel is first

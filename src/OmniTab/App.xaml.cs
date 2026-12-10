@@ -29,9 +29,10 @@ public partial class App : Application
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromMilliseconds(300);
 
     // With the switcher closed, the monitors are read again this long after the last display
-    // or work-area change, and the panels made again if they differ, so the next Alt+Tab
-    // doesn't (about 200 ms on four monitors; To do 11). Long enough for the taskbar on a
-    // monitor just connected to change its work area (a guess; not measured).
+    // or work-area change, and the panels brought up to date if they differ, so the next
+    // Alt+Tab doesn't (making all four took 0.15 to 1.3 s; To do 11). Not always long enough
+    // for the taskbar on a monitor just connected to change its work area (measured
+    // 2026-12-08: it came later), but that change only re-centres the kept panels.
     private static readonly TimeSpan RereadDelay = TimeSpan.FromSeconds(1);
 
     // While a window asked to close is still listed, how often it's checked: its tile goes at
@@ -512,7 +513,7 @@ public partial class App : Application
     // it again on the monitors as they are then; a change after that hides it again.
     // Each change is logged, also with the switcher closed: after plugging in a monitor, the
     // log shows how long Windows kept changing the monitors (To do 11). With the switcher
-    // closed, the panels are made again RereadDelay later (ReadMonitorsAgain).
+    // closed, the panels are brought up to date RereadDelay later (ReadMonitorsAgain).
     private void OnDisplayChanged()
     {
         Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} The display changed (WM_DISPLAYCHANGE).");
@@ -547,8 +548,8 @@ public partial class App : Application
         _rereadTimer?.Start();
     }
 
-    // RereadDelay after the last display or work-area change: the panels made again now if the
-    // monitors differ, rather than at the next Alt+Tab. With the switcher open, the timer goes
+    // RereadDelay after the last display or work-area change: the panels brought up to date now
+    // if the monitors differ, rather than at the next Alt+Tab. With the switcher open, the timer goes
     // on and this waits until it's closed, so its panels never change under it (a work-area
     // change while it's open is left until then). Also while paused, so the panels are ready
     // when it goes on.
@@ -566,16 +567,16 @@ public partial class App : Application
         }
 
         long start = Stopwatch.GetTimestamp();
-        _overlays.ReadMonitors(out bool madeAgain);
+        _overlays.ReadMonitors(out bool changed);
         Console.WriteLine(
             $"{DateTime.Now:HH:mm:ss.fff} Monitors read again {RereadDelay.TotalSeconds:0} s after the last change: "
-            + $"{(madeAgain ? "they differed, the panels made again" : "unchanged, the panels kept")} "
+            + $"{(changed ? "they differed, the panels brought up to date as above" : "unchanged, the panels kept")} "
             + $"({Stopwatch.GetElapsedTime(start).TotalMilliseconds:0} ms).");
     }
 
     // The switcher shown again after a display change, on the monitors as they are now, each
     // panel with a window that was selected before (SwitcherLists.Reselect). The panels are
-    // made again when the monitors differ (Overlays.ReadMonitors).
+    // brought up to date when the monitors differ (Overlays.ReadMonitors).
     private void Reopen()
     {
         _reopenTimer?.Stop();

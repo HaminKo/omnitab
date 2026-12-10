@@ -206,7 +206,7 @@ internal static class Program
     }
 
     // With the switcher closed, a display or work-area change has the monitors read again 1 s
-    // later, and the panels made again only if they differ, so the next Alt+Tab doesn't
+    // later, and the panels brought up to date only if they differ, so the next Alt+Tab doesn't
     // (To do 11). The changes are fake ones, with the monitors as they are: the panels stay.
     private static void ReadAgainAfterChange(TestedApp app)
     {

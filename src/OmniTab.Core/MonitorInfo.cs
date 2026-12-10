@@ -10,4 +10,13 @@ public sealed record MonitorInfo(nint Handle, PixelRect Bounds, PixelRect WorkAr
 {
     /// <summary>The scale: 1.0 at 100 %, 1.5 at 150 %.</summary>
     public double Scale => Dpi / 96.0;
+
+    /// <summary>
+    /// The same screen as this one, read again: the same handle, place and scale; its work
+    /// area (the taskbar) may differ. Its panel is kept through a display change.
+    /// </summary>
+    public bool IsSameScreen(MonitorInfo other)
+    {
+        return Handle == other.Handle && Bounds == other.Bounds && Dpi == other.Dpi;
+    }
 }
