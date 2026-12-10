@@ -1,7 +1,7 @@
 ## Where we are
-- Now: To do 13, step B (first Alt+Tab after plugging in a monitor)
+- Now: To do 13, step C (the slow switch right after plugging in a monitor)
 - Next: none
-- Updated: 2026-12-09
+- Updated: 2026-12-10
 
 ## To do
 Next number: 14. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.

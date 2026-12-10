@@ -60,6 +60,20 @@ public static class GuiTestContract
     public const int HoverMessage = 0x8006;
 
     /// <summary>
+    /// WM_APP + 7, posted to that window: a display change at which every monitor counts as
+    /// new, so each gets a new panel, the first the spare. The test's fake WM_DISPLAYCHANGE
+    /// leaves the monitors as they are, which an open switcher stays open through; this one
+    /// hides it and shows it again, as a real plug-in does.
+    /// </summary>
+    public const int NewMonitorsMessage = 0x8007;
+
+    /// <summary>
+    /// The title of the hidden spare panel, made before a monitor is plugged in (To do 13); the
+    /// monitor that takes it gives it the panels' title.
+    /// </summary>
+    public const string SpareTitle = "OmniTab spare panel";
+
+    /// <summary>
     /// The title of the hidden window that takes WM_DISPLAYCHANGE (<see cref="DisplayWatcher"/>),
     /// in the user's copy and the test copy alike; the test posts a fake one to its copy's.
     /// </summary>
@@ -147,7 +161,8 @@ public enum MenuShow
 /// The test copy's hidden message-only window: the GUI test posts the switcher's commands,
 /// clicks and hovers to it instead of pressing keys and moving the mouse, which would reach
 /// the window in front and move the user's mouse; settings for a check; and the clicks on the
-/// menu, which has no tray icon there, and its opening and closing.
+/// menu, which has no tray icon there, and its opening and closing; and a display change at
+/// which every monitor counts as new.
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
@@ -157,6 +172,7 @@ internal sealed class GuiTestWindow : IDisposable
     private readonly Action<Settings> _onSettings;
     private readonly Action<TrayMenuItem> _onMenu;
     private readonly Action<MenuShow, int, int> _onShowMenu;
+    private readonly Action _onNewMonitors;
     private readonly HwndSource _source;
 
     /// <param name="onCommand">Runs a posted command.</param>
@@ -165,13 +181,15 @@ internal sealed class GuiTestWindow : IDisposable
     /// <param name="onSettings">Uses these settings.</param>
     /// <param name="onMenu">Clicks this menu item.</param>
     /// <param name="onShowMenu">Opens the menu at this point, or closes it.</param>
+    /// <param name="onNewMonitors">A display change at which every monitor counts as new.</param>
     public GuiTestWindow(
         Action<SwitchCommand> onCommand,
         Action<int, bool> onClick,
         Action<int, bool> onHover,
         Action<Settings> onSettings,
         Action<TrayMenuItem> onMenu,
-        Action<MenuShow, int, int> onShowMenu)
+        Action<MenuShow, int, int> onShowMenu,
+        Action onNewMonitors)
     {
         _onCommand = onCommand;
         _onClick = onClick;
@@ -179,6 +197,7 @@ internal sealed class GuiTestWindow : IDisposable
         _onSettings = onSettings;
         _onMenu = onMenu;
         _onShowMenu = onShowMenu;
+        _onNewMonitors = onNewMonitors;
         _source = new HwndSource(new HwndSourceParameters(GuiTestContract.WindowTitle)
         {
             ParentWindow = HWND_MESSAGE,
@@ -224,6 +243,11 @@ internal sealed class GuiTestWindow : IDisposable
             handled = true;
             (int x, int y) = GuiTestContract.PointFromMessage(lParam);
             _onShowMenu((MenuShow)(int)wParam, x, y);
+        }
+        else if (msg == GuiTestContract.NewMonitorsMessage)
+        {
+            handled = true;
+            _onNewMonitors();
         }
 
         return 0;

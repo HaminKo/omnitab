@@ -14,13 +14,22 @@ namespace OmniTab;
 /// at start, and brought up to date when the monitors changed: 1 s after a display or
 /// work-area change, or at an Alt+Tab before that. A monitor that's the same screen as before
 /// (<see cref="MonitorInfo.IsSameScreen"/>: only its work area may differ) keeps its panel;
-/// one plugged in, or with another handle, place or scale, gets a new panel; a gone one's is
-/// closed.
+/// one plugged in, or with another handle, place or scale, gets a new panel, the spare if
+/// there is one; a gone one's is closed.
 /// </summary>
 internal sealed class Overlays
 {
     private readonly bool _ignoresMouse;
     private List<Overlay> _overlays = [];
+
+    // A hidden panel without a monitor, made before it's needed: right after a monitor is
+    // plugged in, making a window takes about 1 s (To do 13), so a new monitor takes this one.
+    // Made at start, and again by MakeSpare after one was used; null meanwhile.
+    private Overlay? _spare;
+
+    // For the GUI test (CountEveryMonitorAsNew): the next time the monitors are read, every
+    // one counts as new.
+    private bool _everyMonitorNew;
 
     // The panels this switch uses, with what each lists; chosen at Prepare.
     private List<(Overlay Overlay, PanelList Panel)> _used = [];
@@ -36,6 +45,7 @@ internal sealed class Overlays
     {
         _ignoresMouse = ignoresMouse;
         UseMonitors(MonitorReader.ReadAll());
+        MakeSpare();
     }
 
     /// <summary>A tile was clicked on any panel, elsewhere than on its X: its window.</summary>
@@ -44,11 +54,49 @@ internal sealed class Overlays
     /// <summary>A tile's X was clicked on any panel: the tile's window.</summary>
     public event Action<WindowInfo>? CloseClicked;
 
+    /// <summary>A new monitor took the spare panel, so a new spare is due (<see cref="MakeSpare"/>).</summary>
+    public event Action? SpareTaken;
+
     /// <summary>How many panels this switch uses: one per monitor, or the active monitor's.</summary>
     public int Count => _used.Count;
 
     /// <summary>Whether a panel of this switch shows.</summary>
     public bool IsShown => _used.Any(used => used.Overlay.IsVisible);
+
+    /// <summary>
+    /// Makes a spare panel if there's none, and logs how long that took, so the log shows when
+    /// making a window is quick again after a monitor was plugged in.
+    /// </summary>
+    public void MakeSpare()
+    {
+        if (_spare != null)
+        {
+            return;
+        }
+
+        PartTimes parts = new();
+        _spare = NewPanel(parts);
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} Spare panel made in {parts.Milliseconds} ms ({parts}).");
+    }
+
+    /// <summary>
+    /// Whether the monitors now differ from the ones <see cref="ReadMonitors"/> last gave, the
+    /// open switcher's; the panels stay as they are.
+    /// </summary>
+    public bool MonitorsDiffer()
+    {
+        return _everyMonitorNew || !MonitorReader.ReadAll().SequenceEqual(_monitors);
+    }
+
+    /// <summary>
+    /// For the GUI test, whose display changes leave the monitors as they are: the next
+    /// <see cref="ReadMonitors"/> counts every monitor as new, so each gets a new panel, the
+    /// first the spare.
+    /// </summary>
+    public void CountEveryMonitorAsNew()
+    {
+        _everyMonitorNew = true;
+    }
 
     /// <summary>The monitors, read again; the panels are brought up to date first if they changed.</summary>
     public IReadOnlyList<MonitorInfo> ReadMonitors()
@@ -61,7 +109,7 @@ internal sealed class Overlays
     public IReadOnlyList<MonitorInfo> ReadMonitors(out bool changed)
     {
         IReadOnlyList<MonitorInfo> monitors = MonitorReader.ReadAll();
-        changed = !monitors.SequenceEqual(_monitors);
+        changed = _everyMonitorNew || !monitors.SequenceEqual(_monitors);
         if (changed)
         {
             UseMonitors(monitors);
@@ -205,11 +253,11 @@ internal sealed class Overlays
     }
 
     // One panel per monitor, in Windows' order: the same screen as before keeps its panel, with
-    // its new work area; another gets a new one; the panels of monitors gone are closed. Making
-    // all of them again took 0.15 to 1.3 s on four monitors after a change (To do 11), so the
-    // log says which panels were kept, made and closed, and how long that took; a new panel
-    // also how long each part of making it took (To do 13). At start too, as the time to
-    // compare with.
+    // its new work area; another gets a new one, the spare if there is one; the panels of
+    // monitors gone are closed. Making all of them again took 0.15 to 1.3 s on four monitors
+    // after a change (To do 11), so the log says which panels were kept, made and closed, and
+    // how long that took; a new panel also how long each part of making it took (To do 13). At
+    // start too, as the time to compare with.
     private void UseMonitors(IReadOnlyList<MonitorInfo> monitors)
     {
         long start = Stopwatch.GetTimestamp();
@@ -217,9 +265,10 @@ internal sealed class Overlays
         List<Overlay> overlays = new(monitors.Count);
         List<string> lines = [];
         int keptCount = 0;
+        bool spareTaken = false;
         foreach (MonitorInfo monitor in monitors)
         {
-            if (gone.FirstOrDefault(overlay => overlay.Monitor.IsSameScreen(monitor)) is Overlay kept)
+            if (!_everyMonitorNew && gone.FirstOrDefault(overlay => overlay.Monitor.IsSameScreen(monitor)) is Overlay kept)
             {
                 PixelRect work = kept.Monitor.WorkArea;
                 lines.Add(work == monitor.WorkArea
@@ -233,12 +282,20 @@ internal sealed class Overlays
             else
             {
                 PartTimes parts = new();
-                overlays.Add(Make(monitor, parts));
-                lines.Add($"      New:  {Describe(monitor)}; made in {parts.Milliseconds} ms ({parts})");
+                Overlay? spare = _spare;
+                _spare = null;
+                spareTaken |= spare != null;
+                Overlay overlay = spare ?? NewPanel(parts);
+                overlay.MoveTo(monitor, parts);
+                overlays.Add(overlay);
+                lines.Add(spare != null
+                    ? $"      New:  {Describe(monitor)}; the spare panel, moved there in {parts.Milliseconds} ms"
+                    : $"      New:  {Describe(monitor)}; made in {parts.Milliseconds} ms ({parts})");
             }
         }
 
         long made = Stopwatch.GetTimestamp();
+        _everyMonitorNew = false;
         bool atStart = _overlays.Count == 0;
         _overlays = overlays;
         _used = [];
@@ -252,11 +309,16 @@ internal sealed class Overlays
 
         Console.WriteLine(atStart
             ? $"Panels made at start: {overlays.Count} in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms."
-            : $"    The monitors changed: {keptCount} panels kept, {overlays.Count - keptCount} made in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms, "
-                + $"{gone.Count} closed in {Stopwatch.GetElapsedTime(made).TotalMilliseconds:0} ms.");
+            : $"    The monitors changed: {keptCount} panels kept, {overlays.Count - keptCount} made in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms"
+                + $"{(spareTaken ? " (one of them the spare, only moved)" : "")}, {gone.Count} closed in {Stopwatch.GetElapsedTime(made).TotalMilliseconds:0} ms.");
         foreach (string line in lines)
         {
             Console.WriteLine(line);
+        }
+
+        if (spareTaken)
+        {
+            SpareTaken?.Invoke();
         }
     }
 
@@ -268,9 +330,10 @@ internal sealed class Overlays
             + $"work area {work.Width}x{work.Height} at {work.X},{work.Y}, {monitor.Dpi * 100 / 96} %{(monitor.IsPrimary ? ", primary" : "")}";
     }
 
-    private Overlay Make(MonitorInfo monitor, PartTimes parts)
+    // Hidden at the primary monitor's corner, without a monitor yet (Overlay.MoveTo).
+    private Overlay NewPanel(PartTimes parts)
     {
-        Overlay overlay = new(monitor, parts) { IgnoresMouse = _ignoresMouse };
+        Overlay overlay = new(parts) { IgnoresMouse = _ignoresMouse };
         overlay.TileClicked += index => Raise(TileClicked, overlay, index);
         overlay.CloseClicked += index => Raise(CloseClicked, overlay, index);
         return overlay;

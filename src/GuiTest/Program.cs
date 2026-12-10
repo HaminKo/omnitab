@@ -157,6 +157,19 @@ internal static class Program
                 "and each part's time",
                 line);
         }
+
+        // Made after the panels, for a monitor plugged in later (To do 13).
+        string Spare() => app.LastLines.FirstOrDefault(line => line.Contains(" Spare panel made in ", StringComparison.Ordinal)) ?? "";
+        WaitUntil(
+            "and a spare panel for a monitor plugged in later",
+            () => Spare().Length > 0 && app.Spares().Count == 1,
+            () => $"{(Spare().Length > 0 ? Spare() : "no line \"... Spare panel made in ...\"")}; {app.Spares().Count} spare windows");
+        Check(
+            Spare().Contains(" ms (window ", StringComparison.Ordinal) && Spare().Contains(", handle ", StringComparison.Ordinal)
+                && Spare().Contains(", styles and DWM ", StringComparison.Ordinal),
+            "with each part's time",
+            Spare());
+        Check(app.Spares() is [nint spare] && !IsWindowVisible(spare), "and it's hidden", app.State());
     }
 
     private static void OpenMoveAndCancel(TestedApp app)
@@ -194,21 +207,39 @@ internal static class Program
         CheckFrontNotTaken(app, "the test's windows never came to the front");
     }
 
-    // A monitor plugged in or out while the switcher is open hides it, and it shows again on
-    // every monitor with the same tile selected (300 ms after the change, then its 100 ms
-    // delay). Esc meanwhile ends the switch: it doesn't show again.
-    // The display change is a fake one, with the monitors as they are.
+    // A display change that leaves the monitors as the open switcher has them leaves it open:
+    // an Alt+Tab right after a plug-in can find the new monitor before the change comes (To do
+    // 13). A monitor plugged in or out hides it, and it shows again on every monitor with the
+    // same tile selected (300 ms after the change, then its 100 ms delay), a new monitor's panel
+    // the spare one. Esc meanwhile ends the switch: it doesn't show again.
+    // The display changes are fake ones, with the monitors as they are; at the test's own
+    // message the test copy counts every monitor as new.
     private static void DisplayChange(TestedApp app)
     {
+        const string displayChanged = " The display changed (WM_DISPLAYCHANGE).";
+        const string everyMonitorNew = " The display changed (WM_DISPLAYCHANGE), every monitor counting as new (from the test).";
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         MoveAndCheck(app, SwitchCommand.Forward, 1, "Tab selects tile 2");
+        List<nint> panels = app.Switchers();
         app.SendDisplayChange();
         WaitUntil(
-            "the test copy logs the display change",
-            () => app.LastLines.Any(line => line.EndsWith(" The display changed (WM_DISPLAYCHANGE).", StringComparison.Ordinal)),
-            () => "no line \"... The display changed (WM_DISPLAYCHANGE).\"");
-        WaitUntil("a display change hides it", () => !app.IsSwitcherShown(), app.State);
+            "a display change with the monitors as the switcher has them: the test copy logs that it stays open",
+            () => LineAfter(app, displayChanged, " it stays open.").Length > 0,
+            () => $"no line \"... it stays open.\" after \"...{displayChanged}\"");
+        Check(
+            app.ShownSwitchers().Order().SequenceEqual(panels.Order()),
+            "and it shows still, the same panel windows",
+            $"before: {string.Join(", ", panels.Select(hwnd => $"{hwnd:X}"))}; {app.State()}");
+        CheckSelected(app, 1, "still with tile 2 selected");
+
+        nint spare = app.Spares().FirstOrDefault();
+        app.SendNewMonitorsChange();
+        WaitUntil(
+            "the test copy logs a display change with every monitor new",
+            () => app.LastLines.Any(line => line.EndsWith(everyMonitorNew, StringComparison.Ordinal)),
+            () => $"no line \"...{everyMonitorNew}\"");
+        WaitUntil("that display change hides it", () => !app.IsSwitcherShown(), app.State);
 
         // The log's split of the time, for a slow Alt+Tab after plugging in a monitor (To do 11).
         // Waited for at once, as the lines after it may push it out of the last lines kept.
@@ -221,26 +252,56 @@ internal static class Program
         WaitUntil("and it shows again", app.IsSwitcherShown, app.State);
         CheckEveryMonitor(app, WaitForTiles(app));
         CheckSelected(app, 1, "still with tile 2 selected");
+        Check(
+            spare != 0 && app.Switchers().Contains(spare) && app.Spares().Count == 0,
+            "one of the new panels is the spare one",
+            $"the spare was {spare:X}; panels now: {string.Join(", ", app.Switchers().Select(hwnd => $"{hwnd:X}"))}; {app.Spares().Count} spare windows");
+        Check(
+            LineAfter(app, everyMonitorNew, "; the spare panel, moved there in ").Length > 0,
+            "and the log says so",
+            "no line \"      New:  ...; the spare panel, moved there in ...\"");
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
 
         // Handled in the order posted, so the change comes first.
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows it", app.IsSwitcherShown, app.State);
-        app.SendDisplayChange();
+        app.SendNewMonitorsChange();
         app.Send(SwitchCommand.Cancel);
         Thread.Sleep(ReopenWait);
         Check(!app.IsSwitcherShown(), "Esc right after a display change: it doesn't show again", app.State());
         CheckFrontNotTaken(app, "and no window was switched to");
+
+        // With the switcher closed, the new panels are made 1 s after that change; waited for,
+        // so the next steps start with the panels they keep.
+        WaitUntil(
+            "and the monitors are read again 1 s later, every one new",
+            () => LineAfter(app, everyMonitorNew, " Monitors read again ").Contains(": they differed, ", StringComparison.Ordinal),
+            () => $"after \"...{everyMonitorNew}\": {LineAfter(app, everyMonitorNew, " Monitors read again ")}");
+    }
+
+    // The first line holding this text after the last line ending with this one; "" for none.
+    private static string LineAfter(TestedApp app, string ending, string text)
+    {
+        List<string> lines = app.LastLines.ToList();
+        int at = lines.FindLastIndex(line => line.EndsWith(ending, StringComparison.Ordinal));
+        return at < 0 ? "" : lines.Skip(at + 1).FirstOrDefault(line => line.Contains(text, StringComparison.Ordinal)) ?? "";
     }
 
     // With the switcher closed, a display or work-area change has the monitors read again 1 s
     // later, and the panels brought up to date only if they differ, so the next Alt+Tab doesn't
     // (To do 11). The changes are fake ones, with the monitors as they are: the panels stay.
+    // The spare panel a new monitor took in DisplayChange is made again 2 s after the last
+    // change in the test copy (10 s in the user's), with the switcher closed (To do 13).
     private static void ReadAgainAfterChange(TestedApp app)
     {
         ReadAgainAfter(app, app.SendDisplayChange, " The display changed (WM_DISPLAYCHANGE).", "a display change");
         ReadAgainAfter(app, app.SendWorkAreaChange, " The work area changed (WM_SETTINGCHANGE, SPI_SETWORKAREA).", "a work-area change");
+        WaitUntil(
+            "a new spare panel is made 2 s after the last change",
+            () => app.Spares().Count == 1,
+            () => $"{app.Spares().Count} spare windows; {app.State()}");
+        Check(app.Spares() is [nint spare] && !IsWindowVisible(spare), "and it's hidden", app.State());
     }
 
     private static void ReadAgainAfter(TestedApp app, Action send, string changed, string change)

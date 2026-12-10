@@ -35,6 +35,13 @@ public partial class App : Application
     // 2026-12-08: it came later), but that change only re-centres the kept panels.
     private static readonly TimeSpan RereadDelay = TimeSpan.FromSeconds(1);
 
+    // A monitor plugged in takes the spare panel; a new one is made this long after the last
+    // display or work-area change, when making a window should be quick again: 1 s after a
+    // plug-in it still took about 1 s (To do 13). Shorter in the GUI test's copy, so the test
+    // sees it.
+    private static readonly TimeSpan SpareDelay = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan TestSpareDelay = TimeSpan.FromSeconds(2);
+
     // While a window asked to close is still listed, how often it's checked: its tile goes at
     // the first check after it closed.
     private static readonly TimeSpan CloseCheckInterval = TimeSpan.FromMilliseconds(50);
@@ -56,6 +63,7 @@ public partial class App : Application
     private DispatcherTimer? _followTimer;
     private DispatcherTimer? _reopenTimer;
     private DispatcherTimer? _rereadTimer;
+    private DispatcherTimer? _spareTimer;
     private DispatcherTimer? _closeTimer;
 
     // The GUI test's process in the test copy (--gui-test PID), whose windows are the only
@@ -131,6 +139,16 @@ public partial class App : Application
         Overlays overlays = new(ignoresMouse: testProcess != 0);
         overlays.TileClicked += OnTileClicked;
         overlays.CloseClicked += OnCloseClicked;
+
+        // Also when no display or work-area change comes (say, only a scale changed), so a used
+        // spare is always made again; a running timer keeps its time.
+        overlays.SpareTaken += () =>
+        {
+            if (_spareTimer?.IsEnabled == false)
+            {
+                _spareTimer.Start();
+            }
+        };
         DispatcherTimer revealTimer = new() { Interval = RevealDelay };
         revealTimer.Tick += (_, _) =>
         {
@@ -149,6 +167,8 @@ public partial class App : Application
         _reopenTimer.Tick += (_, _) => Reopen();
         _rereadTimer = new DispatcherTimer { Interval = RereadDelay };
         _rereadTimer.Tick += (_, _) => ReadMonitorsAgain();
+        _spareTimer = new DispatcherTimer { Interval = testProcess != 0 ? TestSpareDelay : SpareDelay };
+        _spareTimer.Tick += (_, _) => MakeSpare();
         _closeTimer = new DispatcherTimer { Interval = CloseCheckInterval };
         _closeTimer.Tick += (_, _) => CheckClosing();
 
@@ -176,7 +196,7 @@ public partial class App : Application
 
         // Through the dispatcher too, so a display change comes after the commands posted before it.
         _displayWatcher = new DisplayWatcher(
-            () => dispatcher.InvokeAsync(OnDisplayChanged),
+            () => dispatcher.InvokeAsync(() => OnDisplayChanged()),
             () => dispatcher.InvokeAsync(OnWorkAreaChanged));
         if (testProcess != 0)
         {
@@ -206,7 +226,8 @@ public partial class App : Application
                     {
                         menu.OpenAt(x, y, show == MenuShow.OpenWithLook);
                     }
-                }));
+                }),
+                () => dispatcher.InvokeAsync(() => OnDisplayChanged(everyMonitorNew: true)));
             Console.WriteLine($"OmniTab's GUI test copy: commands from the test, tiles only for process {testProcess}.");
             return;
         }
@@ -512,15 +533,32 @@ public partial class App : Application
     // at once. The switch goes on, as Alt is still held: the keys still move the selection, and
     // Alt's release or Esc ends it as usual. ReopenDelay after the first change, Reopen shows
     // it again on the monitors as they are then; a change after that hides it again.
+    // But with the monitors exactly as the open switcher has them, it stays open: an Alt+Tab
+    // right after a plug-in can find the new monitor before this change comes (To do 13).
     // Each change is logged, also with the switcher closed: after plugging in a monitor, the
     // log shows how long Windows kept changing the monitors (To do 11). With the switcher
     // closed, the panels are brought up to date RereadDelay later (ReadMonitorsAgain).
-    private void OnDisplayChanged()
+    // everyMonitorNew: from the GUI test, whose fake changes leave the monitors as they are
+    // (Overlays.CountEveryMonitorAsNew).
+    private void OnDisplayChanged(bool everyMonitorNew = false)
     {
-        Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} The display changed (WM_DISPLAYCHANGE).");
-        RestartRereadTimer();
+        Console.WriteLine(
+            $"{DateTime.Now:HH:mm:ss.fff} The display changed (WM_DISPLAYCHANGE)"
+            + (everyMonitorNew ? ", every monitor counting as new (from the test)." : "."));
+        if (everyMonitorNew)
+        {
+            _overlays?.CountEveryMonitorAsNew();
+        }
+
+        RestartChangeTimers();
         if (_switcher == null)
         {
+            return;
+        }
+
+        if (_reopenTimer?.IsEnabled != true && _overlays?.MonitorsDiffer() == false)
+        {
+            Console.WriteLine("    The monitors are the ones the switcher has: it stays open.");
             return;
         }
 
@@ -539,14 +577,32 @@ public partial class App : Application
     private void OnWorkAreaChanged()
     {
         Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} The work area changed (WM_SETTINGCHANGE, SPI_SETWORKAREA).");
-        RestartRereadTimer();
+        RestartChangeTimers();
     }
 
-    // Started again at every change, so the monitors are read once, after the last one.
-    private void RestartRereadTimer()
+    // Started again at every change, so the monitors are read once, after the last one, and a
+    // spare panel is made only once the changes have stopped for a while.
+    private void RestartChangeTimers()
     {
         _rereadTimer?.Stop();
         _rereadTimer?.Start();
+        _spareTimer?.Stop();
+        _spareTimer?.Start();
+    }
+
+    // SpareDelay after the last display or work-area change: a new spare panel, if a monitor
+    // plugged in took the last one. Not while the switcher is open, as making a window may
+    // still be slow (about 1 s right after a plug-in): the timer goes on and this waits until
+    // it's closed. Also while paused, as the reread.
+    private void MakeSpare()
+    {
+        if (_switcher != null)
+        {
+            return;
+        }
+
+        _spareTimer?.Stop();
+        _overlays?.MakeSpare();
     }
 
     // RereadDelay after the last display or work-area change: the panels brought up to date now

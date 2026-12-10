@@ -303,6 +303,16 @@ internal sealed class TestedApp : IDisposable
     }
 
     /// <summary>
+    /// Has the test copy take a display change at which every monitor counts as new
+    /// (<see cref="GuiTestContract.NewMonitorsMessage"/>), so each gets a new panel, the first
+    /// the spare, as at a real plug-in; the monitors stay as they are.
+    /// </summary>
+    public void SendNewMonitorsChange()
+    {
+        Post(GuiTestContract.NewMonitorsMessage, 0, "a display change with every monitor new");
+    }
+
+    /// <summary>
     /// Sends WM_SETTINGCHANGE with SPI_SETWORKAREA to the test copy's display watcher, as Windows
     /// does when the taskbar changes a monitor's work area; the work areas stay as they are.
     /// Sent, not posted: Windows refuses to post it (error 1159, ERROR_MESSAGE_SYNC_ONLY).
@@ -346,6 +356,25 @@ internal sealed class TestedApp : IDisposable
     public List<nint> ShownSwitchers()
     {
         return Switchers().Where(IsWindowVisible).ToList();
+    }
+
+    /// <summary>
+    /// The test copy's spare panel, hidden and without a monitor until one plugged in takes it
+    /// (it then has the switcher's title); one at most.
+    /// </summary>
+    public List<nint> Spares()
+    {
+        List<nint> found = [];
+        EnumWindows((hwnd, _) =>
+        {
+            if (ProcessOf(hwnd) == ProcessId && TitleOf(hwnd) == GuiTestContract.SpareTitle)
+            {
+                found.Add(hwnd);
+            }
+
+            return true;
+        }, 0);
+        return found;
     }
 
     /// <summary>The switcher's window on the primary monitor, shown or not; 0 when there's none.</summary>

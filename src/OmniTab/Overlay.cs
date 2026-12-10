@@ -43,11 +43,15 @@ internal sealed class Overlay : Window
 
     private const string NoWindowsText = "No windows on this monitor";
 
+    // A panel's title, once it has its monitor; a spare's is GuiTestContract.SpareTitle.
+    private const string PanelTitle = "OmniTab switcher";
+
     // ChromeClose, the X of Windows 11's title bars; Segoe MDL2 Assets has it too.
     private const string CloseGlyph = "";
     private static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-    private MonitorInfo _monitor;
+    // Null while it's a spare.
+    private MonitorInfo? _monitor;
     private readonly nint _hwnd;
     private readonly Canvas _canvas = new();
     private readonly List<Border> _tiles = [];
@@ -82,19 +86,19 @@ internal sealed class Overlay : Window
     private int _pressedAt;
     private int? _lastClosePress;
 
-    /// <param name="monitor">
-    /// The monitor it shows on, for as long as it lives; only its work area may change
-    /// (<see cref="KeepOn"/>).
-    /// </param>
+    /// <summary>
+    /// Made hidden at the primary monitor's corner, without a monitor: a spare until
+    /// <see cref="MoveTo"/> gives it one. Right after a monitor is plugged in, making a window
+    /// takes about 1 s (To do 13), so <see cref="Overlays"/> keeps a spare made earlier.
+    /// </summary>
     /// <param name="parts">
     /// Started before it's made, so its first part has WPF's own setup too; each part's time
     /// is added, for the log: right after plugging in a monitor, making one panel took about
-    /// 1 s rather than about 40 ms (To do 13).
+    /// 1 s rather than about 40 ms, nearly all of it the handle (To do 13).
     /// </param>
-    public Overlay(MonitorInfo monitor, PartTimes parts)
+    public Overlay(PartTimes parts)
     {
-        _monitor = monitor;
-        Title = "OmniTab switcher";
+        Title = GuiTestContract.SpareTitle;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -103,7 +107,7 @@ internal sealed class Overlay : Window
         Background = Brushes.Transparent;
         Content = _canvas;
 
-        // Made at the primary monitor's corner, then moved to its own monitor below.
+        // Made at the primary monitor's corner, then moved to its own monitor (MoveTo).
         Left = 0;
         Top = 0;
         parts.End("window");
@@ -122,13 +126,6 @@ internal sealed class Overlay : Window
         DwmExtendFrameIntoClientArea(_hwnd, ref whole);
         source.AddHook(WndProc);
         parts.End("styles and DWM");
-
-        // On its monitor while still hidden. Windows gives it that monitor's scale at once,
-        // but WPF takes it only when it's first shown (docs/research/overlay.md); FitToScale
-        // covers the difference.
-        _placement = new PixelRect(monitor.WorkArea.X, monitor.WorkArea.Y, ParkedSize, ParkedSize);
-        Place(0);
-        parts.End("moved to its monitor");
 
         // On the panel, as the tile's border is under its title and thumbnail.
         _canvas.MouseLeftButtonDown += OnMouseDown;
@@ -171,8 +168,32 @@ internal sealed class Overlay : Window
     /// <summary>Whether the last <see cref="Prepare"/> left something to show: tiles, or the line that there are none.</summary>
     public bool IsPrepared { get; private set; }
 
-    /// <summary>The monitor it shows on.</summary>
-    public MonitorInfo Monitor => _monitor;
+    /// <summary>The monitor it shows on; a spare has none yet (<see cref="MoveTo"/>).</summary>
+    public MonitorInfo Monitor => _monitor ?? throw new InvalidOperationException("A spare panel has no monitor yet.");
+
+    /// <summary>
+    /// Gives a spare its monitor, for as long as it lives (only its work area may change,
+    /// <see cref="KeepOn"/>), with the panels' title, and moves it there, still hidden.
+    /// Windows gives it that monitor's scale at once, but WPF takes it only when it's first
+    /// shown (docs/research/overlay.md); FitToScale covers the difference.
+    /// </summary>
+    /// <param name="monitor">The monitor it shows on.</param>
+    /// <param name="parts">The move's time is added, for the log.</param>
+    public void MoveTo(MonitorInfo monitor, PartTimes parts)
+    {
+        if (_monitor != null)
+        {
+            throw new InvalidOperationException("A panel never changes monitor.");
+        }
+
+        _monitor = monitor;
+
+        // The user's notification popups step under the panels by this title (CLAUDE.md).
+        Title = PanelTitle;
+        _placement = new PixelRect(monitor.WorkArea.X, monitor.WorkArea.Y, ParkedSize, ParkedSize);
+        Place(0);
+        parts.End("moved to its monitor");
+    }
 
     /// <summary>
     /// Its monitor, read again after a display or work-area change: the same screen (<see
@@ -183,7 +204,7 @@ internal sealed class Overlay : Window
     /// </summary>
     public void KeepOn(MonitorInfo monitor)
     {
-        if (!monitor.IsSameScreen(_monitor))
+        if (!monitor.IsSameScreen(Monitor))
         {
             throw new ArgumentException("Another screen: a panel never changes monitor or scale.", nameof(monitor));
         }
@@ -229,7 +250,7 @@ internal sealed class Overlay : Window
         IsPrepared = false;
         UseLook(look);
 
-        PixelRect work = _monitor.WorkArea;
+        PixelRect work = Monitor.WorkArea;
         // Made while the panel is hidden, as their sizes give the tiles their shapes: the
         // visible frame, or a minimized window's last image (docs/research/overlay.md).
         List<PixelSize> sizes = new(windows.Count);
@@ -240,7 +261,7 @@ internal sealed class Overlay : Window
             sizes.Add(size);
         }
 
-        double scale = _monitor.Scale;
+        double scale = Monitor.Scale;
         PixelSize maxPanel = new((int)(work.Width * MaxShare), (int)(work.Height * MaxShare));
         TileLayout layout = TileLayout.Arrange(sizes, maxPanel, TileMetrics.ForScale(scale));
         if (layout.Tiles.Count == 0)
@@ -346,7 +367,7 @@ internal sealed class Overlay : Window
 
         // In the canvas's units, which are the monitor's scale's.
         text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        double scale = _monitor.Scale;
+        double scale = Monitor.Scale;
         PlaceCentred(new PixelSize(
             (int)Math.Ceiling((text.DesiredSize.Width + (2 * MessagePadding)) * scale),
             (int)Math.Ceiling((text.DesiredSize.Height + (2 * MessagePadding)) * scale)));
@@ -357,10 +378,10 @@ internal sealed class Overlay : Window
     // middle of the work area; a panel larger than that (hundreds of windows) starts at its top-left.
     private void PlaceCentred(PixelSize panel)
     {
-        PixelRect work = _monitor.WorkArea;
+        PixelRect work = Monitor.WorkArea;
         _panelSize = panel;
-        _canvas.Width = panel.Width / _monitor.Scale;
-        _canvas.Height = panel.Height / _monitor.Scale;
+        _canvas.Width = panel.Width / Monitor.Scale;
+        _canvas.Height = panel.Height / Monitor.Scale;
         FitToScale(DrawScale);
         _placement = new PixelRect(
             work.X + Math.Max(0, (work.Width - panel.Width) / 2),
@@ -452,7 +473,13 @@ internal sealed class Overlay : Window
     // has the layout's size in pixels either way. The window's size follows.
     private void FitToScale(double drawScale)
     {
-        double stretch = _monitor.Scale / drawScale;
+        // A spare is never shown, so WPF keeps its scale; this is only in case.
+        if (_monitor is not MonitorInfo monitor)
+        {
+            return;
+        }
+
+        double stretch = monitor.Scale / drawScale;
         _canvas.LayoutTransform = stretch == 1 ? Transform.Identity : new ScaleTransform(stretch, stretch);
         if (_panelSize.Width > 0)
         {
@@ -643,7 +670,7 @@ internal sealed class Overlay : Window
     private (int Tile, bool OnClose) PartUnder(MouseEventArgs e)
     {
         Point point = e.GetPosition(_canvas);
-        return PartAt((int)(point.X * _monitor.Scale), (int)(point.Y * _monitor.Scale));
+        return PartAt((int)(point.X * Monitor.Scale), (int)(point.Y * Monitor.Scale));
     }
 
     // The tile at this point of the panel, in the layout's pixels, and whether it's on its X.
