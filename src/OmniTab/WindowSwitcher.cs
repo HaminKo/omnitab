@@ -27,7 +27,11 @@ internal enum SwitchWay
 /// <param name="Way">The first way that worked.</param>
 /// <param name="WasMinimized">The window was minimized, and its restore was started.</param>
 /// <param name="Milliseconds">How long the switch took, a wait for the restore included.</param>
-internal readonly record struct SwitchResult(SwitchWay Way, bool WasMinimized, long Milliseconds);
+/// <param name="Parts">
+/// Each call's time in ms, in order (<see cref="PartTimes"/>), as a switch right after plugging
+/// in a monitor took about 1.5 s (To do 13); empty when the window was closed.
+/// </param>
+internal readonly record struct SwitchResult(SwitchWay Way, bool WasMinimized, long Milliseconds, string Parts);
 
 /// <summary>Brings a chosen window to the front.</summary>
 internal static class WindowSwitcher
@@ -49,27 +53,33 @@ internal static class WindowSwitcher
     /// </summary>
     public static SwitchResult SwitchTo(nint window)
     {
-        Stopwatch timer = Stopwatch.StartNew();
+        PartTimes parts = new();
         if (!IsWindow(window))
         {
-            return new SwitchResult(SwitchWay.Closed, false, 0);
+            return new SwitchResult(SwitchWay.Closed, false, 0, "");
         }
 
         // SW_RESTORE gives a minimized window its size from before: maximized if it was.
         // The restore happens when the window's program gets to it, so it can't be checked here.
-        bool wasMinimized = IsIconic(window) && ShowWindowAsync(window, SW_RESTORE);
+        bool minimized = IsIconic(window);
+        bool wasMinimized = minimized && ShowWindowAsync(window, SW_RESTORE);
         bool waitForRestore = wasMinimized;
+        parts.End(wasMinimized ? "restore" : minimized ? "restore refused" : "minimized check");
 
         bool BringToFront()
         {
-            if (!SetForegroundWindow(window))
+            bool said = SetForegroundWindow(window);
+            parts.End(said ? "SetForegroundWindow" : "SetForegroundWindow refused");
+            if (!said)
             {
                 return false;
             }
 
             bool wait = waitForRestore;
             waitForRestore = false;
-            return wait ? WaitUntilInFront(window) : IsInFront(window);
+            bool inFront = wait ? WaitUntilInFront(window) : IsInFront(window);
+            parts.End(wait ? "wait" : "check");
+            return inFront;
         }
 
         SwitchWay way;
@@ -80,21 +90,23 @@ internal static class WindowSwitcher
         else
         {
             KeyboardHook.SendHarmlessKey();
+            parts.End("harmless key");
             way = BringToFront() ? SwitchWay.HarmlessKey
-                : SwitchWithAttachedInput(BringToFront) ? SwitchWay.AttachThreadInput
+                : SwitchWithAttachedInput(BringToFront, parts) ? SwitchWay.AttachThreadInput
                 : SwitchWay.Failed;
         }
 
-        return new SwitchResult(way, wasMinimized, timer.ElapsedMilliseconds);
+        return new SwitchResult(way, wasMinimized, parts.Milliseconds, parts.ToString());
     }
 
-    private static bool SwitchWithAttachedInput(Func<bool> bringToFront)
+    private static bool SwitchWithAttachedInput(Func<bool> bringToFront, PartTimes parts)
     {
         nint front = GetForegroundWindow();
 
         // Tied to a hung program's input, OmniTab could hang too.
         if (front != 0 && IsHungAppWindow(front))
         {
+            parts.End("hung window in front");
             return false;
         }
 
@@ -103,6 +115,7 @@ internal static class WindowSwitcher
 
         // With no window in front (thread 0) or OmniTab's own in front there's nothing to attach to.
         bool attached = frontThread != 0 && frontThread != ownThread && AttachThreadInput(ownThread, frontThread, true);
+        parts.End(attached ? "AttachThreadInput" : "nothing to attach to");
         try
         {
             return bringToFront();
@@ -112,6 +125,7 @@ internal static class WindowSwitcher
             if (attached)
             {
                 AttachThreadInput(ownThread, frontThread, false);
+                parts.End("detach");
             }
         }
     }

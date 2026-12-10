@@ -43,6 +43,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Alt+Tab opens OmniTab's switcher only on an Alt press its hook saw; otherwise it stays Windows'.
 - While switching, the hook swallows every key except Alt, Shift, Ctrl and the Windows keys; the last Alt key's release, Esc or a click on a tile ends it; a display change only hides the switcher for 300 ms.
 - With the switcher closed, the panels are brought up to date 1 s after the last display or work-area change, if the monitors differ; a monitor with the same handle, place and scale keeps its panel.
+- The display watcher stays on the app's thread (its changes come in order with posted commands); the log times each part of making a panel and of a switch.
 - One tile per group of owned windows: the window of the group used last. Windows on other virtual desktops are left out.
 - AttachThreadInput is only a fallback for switching windows.
 - Delete closes the selected window with a posted SC_CLOSE (one per press, never with Ctrl, not before the panels show); its tile goes once the window is gone, and the selection keeps its place.

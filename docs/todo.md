@@ -1,5 +1,5 @@
 ## Where we are
-- Now: No to-dos open (Someday: To do 12, 13)
+- Now: To do 13, step B (first Alt+Tab after plugging in a monitor)
 - Next: none
 - Updated: 2026-12-09
 
@@ -7,12 +7,12 @@
 Next number: 14. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
+- To do 13: The first Alt+Tab right after plugging in a monitor still takes about 1.5 s (medium; user 2026-12-09): docs/todo/13-plug-in-still-slow.md
 
 ### Bugs me
 
 ### Someday
 - To do 12: A settings window (medium; user 2026-12-06): docs/todo/12-settings-window.md
-- To do 13: The first Alt+Tab right after plugging in a monitor still takes about 1.5 s (medium; user 2026-12-09): docs/todo/13-plug-in-still-slow.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files

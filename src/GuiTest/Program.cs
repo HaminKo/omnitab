@@ -81,6 +81,7 @@ internal static class Program
             }
 
             Icons();
+            PanelsMadeAtStart(app);
             OpenMoveAndCancel(app);
             OpenBackward(app);
             DisplayChange(app);
@@ -127,6 +128,34 @@ internal static class Program
         {
             app.Dispose();
             TestedApp.DeleteRegistryKey();
+        }
+    }
+
+    // The log says how long each part of making a panel took, at start too, as the time to
+    // compare with when a monitor was just plugged in (To do 13). Checked first, as later lines
+    // push these out of the last lines kept.
+    private static void PanelsMadeAtStart(TestedApp app)
+    {
+        int monitors = Screen.AllScreens.Length;
+
+        // The lines right after the start's, one per monitor.
+        List<string> Made() => app.LastLines
+            .SkipWhile(line => !line.StartsWith($"Panels made at start: {monitors} in ", StringComparison.Ordinal))
+            .Skip(1)
+            .Take(monitors)
+            .Where(line => line.StartsWith("      New:  ", StringComparison.Ordinal))
+            .ToList();
+        WaitUntil(
+            $"the test copy logs its {monitors} panels made at start, each with how long making it took",
+            () => Made().Count == monitors,
+            () => $"no line \"Panels made at start: {monitors} in ...\" followed by {monitors} \"New:\" lines");
+        foreach (string line in Made())
+        {
+            Check(
+                line.Contains(" ms (window ", StringComparison.Ordinal) && line.Contains(", handle ", StringComparison.Ordinal)
+                    && line.Contains(", styles and DWM ", StringComparison.Ordinal) && line.Contains(", moved to its monitor ", StringComparison.Ordinal),
+                "and each part's time",
+                line);
         }
     }
 
@@ -297,14 +326,22 @@ internal static class Program
         WaitUntil("and restores it from minimized", () => !IsIconic(window), () => "it's still minimized");
 
         // Only the log shows which way worked. While the restore runs no window is in front
-        // for a moment, which OmniTab once took for a failure (To do 10).
-        string prefix = $"Click: switch to OmniTab test window {number} ";
-        string Logged() => app.LastLines.LastOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal)) ?? "";
-        WaitUntil("the test copy logs the switch", () => Logged().Length > 0, () => "no line starting with \"" + prefix + "\"");
+        // for a moment, which OmniTab once took for a failure (To do 10). After its clock time.
+        string prefix = $" Click: switch to OmniTab test window {number} ";
+        string Logged() => app.LastLines.LastOrDefault(line => line.Contains(prefix, StringComparison.Ordinal)) ?? "";
+        WaitUntil("the test copy logs the switch", () => Logged().Length > 0, () => "no line \"..." + prefix + "...\"");
         string logged = Logged();
         Check(
             logged.Contains("worked", StringComparison.Ordinal) && !logged.Contains("AttachThreadInput", StringComparison.Ordinal),
             $"as worked, without AttachThreadInput: {logged[(logged.IndexOf("]: ", StringComparison.Ordinal) + 3)..]}",
+            logged);
+
+        // Each call's time, for a slow switch (To do 13): the restore, SetForegroundWindow (perhaps
+        // refused first, then after a harmless key press) and the wait for the restore.
+        Check(
+            logged.Contains(" ms: restore ", StringComparison.Ordinal) && logged.Contains(", SetForegroundWindow ", StringComparison.Ordinal)
+                && logged.Contains(", wait ", StringComparison.Ordinal),
+            "with each call's time",
             logged);
         GiveFrontBack(app, front);
     }

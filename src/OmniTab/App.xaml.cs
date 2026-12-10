@@ -136,9 +136,10 @@ public partial class App : Application
         {
             revealTimer.Stop();
             Stopwatch timer = Stopwatch.StartNew();
-            TimeSpan icons = overlays.Reveal();
+            (TimeSpan icons, string eachPanel) = overlays.Reveal();
             Console.WriteLine(
-                $"    Switcher shown: icons read in {icons.TotalMilliseconds:0} ms, the panels drawn in {(timer.Elapsed - icons).TotalMilliseconds:0} ms.");
+                $"    Switcher shown: icons read in {icons.TotalMilliseconds:0} ms, the panels drawn in {(timer.Elapsed - icons).TotalMilliseconds:0} ms"
+                + (eachPanel.Length > 0 ? $" (each by its monitor's top-left corner: {eachPanel})." : "."));
         };
         _overlays = overlays;
         _revealTimer = revealTimer;
@@ -689,9 +690,11 @@ public partial class App : Application
 
     private void SwitchTo(WindowInfo? target, string cause)
     {
+        // The clock time, so a slow switch can be placed among the Alt+Tabs and display changes (To do 13).
+        DateTime started = DateTime.Now;
         if (target == null)
         {
-            Console.WriteLine($"{cause}: no windows to switch to.");
+            Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: no windows to switch to.");
             return;
         }
 
@@ -711,7 +714,8 @@ public partial class App : Application
             _ => "the window was closed meanwhile",
         };
         string restored = switched.WasMinimized ? ", restore from minimized started" : "";
-        Console.WriteLine($"{cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms)");
+        string parts = switched.Parts.Length > 0 ? $": {switched.Parts}" : "";
+        Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms{parts})");
     }
 
     private static string DescribeWindow(nint hwnd)

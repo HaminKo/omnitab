@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-09: The log keeps how long each part of making a panel and of a switch took (To do 13 step A)
+- Each new panel's log line, at start too, gives its parts' times (window, handle, styles and DWM, moved to its monitor); each switch line starts with its clock time and gives each call's time; the "Switcher shown" line gives each panel's time to show. Kept for good, as To do 11's lines were.
+- Reason: right after plugging in a monitor, making one panel took about 1 s and a switch about 1.5 s, and the log didn't say which call. The owner's test then showed the panel's handle takes the time (docs/research/overlay.md). The log is capped at about 2 MB, so the extra lines cost nothing that matters.
+- The display watcher stays on the app's thread. On a thread of its own it would show when Windows sends WM_DISPLAYCHANGE even while OmniTab is busy, but its changes would no longer come in order with the commands posted before them, which the GUI test relies on. The switch line's clock time narrows that moment down enough.
+- Decided by: the owner ("go with your suggestions", 2026-12-09); Claude's suggestions.
+- Rejected: removing the lines after the measurement (the next slow plug-in or switch would be unexplained again); the display watcher on its own thread (above).
+
 ## 2026-12-08: Only the panels whose monitor changed are made again (To do 11 step C)
 - When the monitors change, a monitor with the same handle, place and scale keeps its panel; only its work area may differ, and the panel centres in the new one at the next Alt+Tab. A monitor plugged in, or with another handle, place or scale, gets a new panel; a gone monitor's panel is closed. The log names each panel kept, made or closed.
 - Reason: the owner's step B test (a monitor disconnected and connected): the 1 s reread made all 4 panels before the new monitor's taskbar appeared, and the taskbar's work-area change made all 4 again at the next Alt+Tab (1,331 ms, about 2.35 s from the key press), although one monitor had changed. Keeping the others makes the taskbar's change nearly free and a plug-in cost one panel, not four.

@@ -103,15 +103,17 @@ internal sealed class Overlays
 
     /// <summary>
     /// Reads the windows' icons, once for all panels, and shows the prepared panels. The icons
-    /// wait until now, so a quick Alt+Tab doesn't read them. Returns how long reading the icons
-    /// took, for the log.
+    /// wait until now, so a quick Alt+Tab doesn't read them. Returns, for the log, how long
+    /// reading the icons took, and with more than one panel each one's time to show, by its
+    /// monitor's top-left corner, as after plugging in a monitor its new panel may be slow to
+    /// show the first time (To do 13); empty with one panel.
     /// </summary>
-    public TimeSpan Reveal()
+    public (TimeSpan Icons, string EachPanel) Reveal()
     {
         List<(Overlay Overlay, PanelList Panel)> prepared = _used.Where(used => used.Overlay.IsPrepared).ToList();
         if (prepared.Count == 0)
         {
-            return TimeSpan.Zero;
+            return (TimeSpan.Zero, "");
         }
 
         // At the largest scale; WPF shrinks them on the other monitors.
@@ -127,13 +129,17 @@ internal sealed class Overlays
         }
 
         TimeSpan icons = Stopwatch.GetElapsedTime(start);
+        List<string> eachPanel = [];
         foreach ((Overlay overlay, PanelList panel) in prepared)
         {
+            long shown = Stopwatch.GetTimestamp();
             overlay.Reveal(panel.Windows.Select(window => _icons[window.Handle]).ToList());
+            PixelRect bounds = overlay.Monitor.Bounds;
+            eachPanel.Add($"{bounds.X},{bounds.Y} {Stopwatch.GetElapsedTime(shown).TotalMilliseconds:0} ms");
             NoteScale(overlay);
         }
 
-        return icons;
+        return (icons, eachPanel.Count > 1 ? string.Join("; ", eachPanel) : "");
     }
 
     /// <summary>Hides every panel and lets go of their thumbnails and icons.</summary>
@@ -201,7 +207,9 @@ internal sealed class Overlays
     // One panel per monitor, in Windows' order: the same screen as before keeps its panel, with
     // its new work area; another gets a new one; the panels of monitors gone are closed. Making
     // all of them again took 0.15 to 1.3 s on four monitors after a change (To do 11), so the
-    // log says which panels were kept, made and closed, and how long that took.
+    // log says which panels were kept, made and closed, and how long that took; a new panel
+    // also how long each part of making it took (To do 13). At start too, as the time to
+    // compare with.
     private void UseMonitors(IReadOnlyList<MonitorInfo> monitors)
     {
         long start = Stopwatch.GetTimestamp();
@@ -224,8 +232,9 @@ internal sealed class Overlays
             }
             else
             {
-                lines.Add($"      New:  {Describe(monitor)}");
-                overlays.Add(Make(monitor));
+                PartTimes parts = new();
+                overlays.Add(Make(monitor, parts));
+                lines.Add($"      New:  {Describe(monitor)}; made in {parts.Milliseconds} ms ({parts})");
             }
         }
 
@@ -241,15 +250,13 @@ internal sealed class Overlays
             overlay.Close();
         }
 
-        if (!atStart)
-        {
-            Console.WriteLine(
-                $"    The monitors changed: {keptCount} panels kept, {overlays.Count - keptCount} made in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms, "
+        Console.WriteLine(atStart
+            ? $"Panels made at start: {overlays.Count} in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms."
+            : $"    The monitors changed: {keptCount} panels kept, {overlays.Count - keptCount} made in {Stopwatch.GetElapsedTime(start, made).TotalMilliseconds:0} ms, "
                 + $"{gone.Count} closed in {Stopwatch.GetElapsedTime(made).TotalMilliseconds:0} ms.");
-            foreach (string line in lines)
-            {
-                Console.WriteLine(line);
-            }
+        foreach (string line in lines)
+        {
+            Console.WriteLine(line);
         }
     }
 
@@ -261,9 +268,9 @@ internal sealed class Overlays
             + $"work area {work.Width}x{work.Height} at {work.X},{work.Y}, {monitor.Dpi * 100 / 96} %{(monitor.IsPrimary ? ", primary" : "")}";
     }
 
-    private Overlay Make(MonitorInfo monitor)
+    private Overlay Make(MonitorInfo monitor, PartTimes parts)
     {
-        Overlay overlay = new(monitor) { IgnoresMouse = _ignoresMouse };
+        Overlay overlay = new(monitor, parts) { IgnoresMouse = _ignoresMouse };
         overlay.TileClicked += index => Raise(TileClicked, overlay, index);
         overlay.CloseClicked += index => Raise(CloseClicked, overlay, index);
         return overlay;

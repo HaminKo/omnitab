@@ -86,7 +86,12 @@ internal sealed class Overlay : Window
     /// The monitor it shows on, for as long as it lives; only its work area may change
     /// (<see cref="KeepOn"/>).
     /// </param>
-    public Overlay(MonitorInfo monitor)
+    /// <param name="parts">
+    /// Started before it's made, so its first part has WPF's own setup too; each part's time
+    /// is added, for the log: right after plugging in a monitor, making one panel took about
+    /// 1 s rather than about 40 ms (To do 13).
+    /// </param>
+    public Overlay(MonitorInfo monitor, PartTimes parts)
     {
         _monitor = monitor;
         Title = "OmniTab switcher";
@@ -101,8 +106,10 @@ internal sealed class Overlay : Window
         // Made at the primary monitor's corner, then moved to its own monitor below.
         Left = 0;
         Top = 0;
+        parts.End("window");
 
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
+        parts.End("handle");
         SetWindowLongPtr(_hwnd, GWL_EXSTYLE, (nint)(GetWindowLongPtr(_hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW));
         int round = DWMWCP_ROUND;
         DwmSetWindowAttribute(_hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref round, sizeof(int));
@@ -114,12 +121,14 @@ internal sealed class Overlay : Window
         MARGINS whole = new() { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(_hwnd, ref whole);
         source.AddHook(WndProc);
+        parts.End("styles and DWM");
 
         // On its monitor while still hidden. Windows gives it that monitor's scale at once,
         // but WPF takes it only when it's first shown (docs/research/overlay.md); FitToScale
         // covers the difference.
         _placement = new PixelRect(monitor.WorkArea.X, monitor.WorkArea.Y, ParkedSize, ParkedSize);
         Place(0);
+        parts.End("moved to its monitor");
 
         // On the panel, as the tile's border is under its title and thumbnail.
         _canvas.MouseLeftButtonDown += OnMouseDown;
