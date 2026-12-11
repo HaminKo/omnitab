@@ -1,14 +1,15 @@
 ## Where we are
-- Now: No to-dos open
+- Now: To do 14 (searching windows by typing)
 - Next: none
 - Updated: 2026-12-11
 
 ## To do
-Next number: 14. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 15. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 
 ### Bugs me
+- To do 14: Searching windows by typing (large; user 2026-12-11): docs/todo/14-search-by-typing.md
 
 ### Someday
 
@@ -17,7 +18,6 @@ Next number: 14. Numbers are permanent: never renumber or reuse one; to move a t
 - Browser tabs as their own tiles
 - Snap groups
 - Ctrl+Alt+Tab (the switcher that stays open)
-- Searching windows by typing
 - An installer
 
 ## Writing a to-do
