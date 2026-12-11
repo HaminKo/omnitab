@@ -88,6 +88,7 @@ internal static class Program
             ReadAgainAfterChange(app);
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
+            SwitchToBusyProgram(app, windows);
             CloseWithDelete(app, windows);
             CloseWithX(app, windows);
             ActiveMonitorOnly(app, windows);
@@ -332,12 +333,20 @@ internal static class Program
     }
 
     // Releasing Alt switches to the selected tile's window; the next Alt+Tab has that window
-    // first, as the window in front, and starts on the second tile.
+    // first, as the window in front, and starts on the second tile. SetForegroundWindow's yes
+    // is waited for, without the harmless key press OmniTab once sent while the window's
+    // program was still taking the front (To do 13).
     private static void SwitchWithAlt(TestedApp app, TestWindows windows)
     {
         const int number = 2;
         nint front = GetForegroundWindow();
         BringToFront(app, windows, number);
+        string logged = SwitchLine(app, "Alt released", number);
+        Check(
+            logged.Contains(": SetForegroundWindow worked (", StringComparison.Ordinal)
+                || (logged.Contains(": worked after a harmless key press (", StringComparison.Ordinal) && Refused(logged)),
+            $"logged as worked, with a harmless key press only after a refusal: {Outcome(logged)}",
+            logged);
 
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
@@ -350,7 +359,8 @@ internal static class Program
     }
 
     // Alt+Tab, Tab to test window n's tile and release Alt: that window comes to the front.
-    private static void BringToFront(TestedApp app, TestWindows windows, int number)
+    // beforeRelease: done with the tile selected, just before Alt's release.
+    private static void BringToFront(TestedApp app, TestWindows windows, int number, Action? beforeRelease = null)
     {
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows the switcher again", app.IsSwitcherShown, app.State);
@@ -364,9 +374,54 @@ internal static class Program
         }
 
         CheckSelected(app, target, $"Tab selects test window {number}'s tile");
+        beforeRelease?.Invoke();
         app.Send(SwitchCommand.Switch);
         WaitUntil("releasing Alt hides the switcher", () => !app.IsSwitcherShown(), app.State);
         WaitForFront(app, windows.Handles[number - 1], $"and brings test window {number} to the front");
+    }
+
+    // The test copy's log line for its last switch to test window n, once it's there. Only the
+    // log shows which way worked.
+    private static string SwitchLine(TestedApp app, string cause, int number)
+    {
+        // After its clock time.
+        string prefix = $" {cause}: switch to {TestWindows.TitleOf(number)} ";
+        string Logged() => app.LastLines.LastOrDefault(line => line.Contains(prefix, StringComparison.Ordinal)) ?? "";
+        WaitUntil("the test copy logs the switch", () => Logged().Length > 0, () => "no line \"..." + prefix + "...\"");
+        return Logged();
+    }
+
+    // A switch line's result and times, after the window's class.
+    private static string Outcome(string logged)
+    {
+        return logged[(logged.IndexOf("]: ", StringComparison.Ordinal) + 3)..];
+    }
+
+    // Windows refused the switch's first SetForegroundWindow, as it does for the test copy
+    // (no real Alt press) when the owner has just typed (measured 2026-12-10): the harmless key
+    // press then has its use.
+    private static bool Refused(string logged)
+    {
+        return logged.Contains(", SetForegroundWindow refused ", StringComparison.Ordinal);
+    }
+
+    // Right after a monitor was plugged in, a program took more than a second to take the front
+    // after SetForegroundWindow's yes, and the harmless key press OmniTab then sent took 1.2 s
+    // (To do 13). A busy program here: OmniTab waits 200 ms, finds no window in front, and ends
+    // the switch without that press; the window comes once its program is free. Busy for 1 s
+    // from before Alt's release, so the hidden panels and the wait (214 ms measured) fit well.
+    private static void SwitchToBusyProgram(TestedApp app, TestWindows windows)
+    {
+        const int number = 5;
+        nint front = GetForegroundWindow();
+        BringToFront(app, windows, number, () => windows.KeepBusy(TimeSpan.FromSeconds(1)));
+        string logged = SwitchLine(app, "Alt released", number);
+        Check(
+            logged.Contains(": SetForegroundWindow said yes, but no window was in front after ", StringComparison.Ordinal)
+                && (!logged.Contains("harmless key", StringComparison.Ordinal) || Refused(logged)),
+            $"while its program was busy: logged as said yes, no window in front, with a harmless key press only after a refusal: {Outcome(logged)}",
+            logged);
+        GiveFrontBack(app, front);
     }
 
     // A click on a tile switches to its window and restores it from minimized.
@@ -386,19 +441,16 @@ internal static class Program
         WaitForFront(app, window, $"and brings test window {number} to the front");
         WaitUntil("and restores it from minimized", () => !IsIconic(window), () => "it's still minimized");
 
-        // Only the log shows which way worked. While the restore runs no window is in front
-        // for a moment, which OmniTab once took for a failure (To do 10). After its clock time.
-        string prefix = $" Click: switch to OmniTab test window {number} ";
-        string Logged() => app.LastLines.LastOrDefault(line => line.Contains(prefix, StringComparison.Ordinal)) ?? "";
-        WaitUntil("the test copy logs the switch", () => Logged().Length > 0, () => "no line \"..." + prefix + "...\"");
-        string logged = Logged();
+        // While the restore runs no window is in front for a moment, which OmniTab once took
+        // for a failure (To do 10).
+        string logged = SwitchLine(app, "Click", number);
         Check(
             logged.Contains("worked", StringComparison.Ordinal) && !logged.Contains("AttachThreadInput", StringComparison.Ordinal),
-            $"as worked, without AttachThreadInput: {logged[(logged.IndexOf("]: ", StringComparison.Ordinal) + 3)..]}",
+            $"as worked, without AttachThreadInput: {Outcome(logged)}",
             logged);
 
         // Each call's time, for a slow switch (To do 13): the restore, SetForegroundWindow (perhaps
-        // refused first, then after a harmless key press) and the wait for the restore.
+        // refused first, then after a harmless key press) and the wait for the window.
         Check(
             logged.Contains(" ms: restore ", StringComparison.Ordinal) && logged.Contains(", SetForegroundWindow ", StringComparison.Ordinal)
                 && logged.Contains(", wait ", StringComparison.Ordinal),

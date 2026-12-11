@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using OmniTab.Core;
@@ -41,6 +42,9 @@ internal sealed class KeyboardHook : IDisposable
 
     // Used only on the hook's thread.
     private nint _hook;
+
+    // How long the harmless key press at the last Alt+Tab took, in Stopwatch ticks; 0 once read.
+    private long _openKeyTicks;
 
     /// <param name="onCommand">Called on the hook's thread for each command; must return at once.</param>
     /// <param name="onReinstalled">
@@ -184,7 +188,9 @@ internal sealed class KeyboardHook : IDisposable
             Send(result.Command);
             if (result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
             {
+                long sending = Stopwatch.GetTimestamp();
                 SendHarmlessKey();
+                Interlocked.Exchange(ref _openKeyTicks, Stopwatch.GetTimestamp() - sending);
             }
 
             if (result.Swallow)
@@ -194,6 +200,19 @@ internal sealed class KeyboardHook : IDisposable
         }
 
         return CallNextHookEx(0, nCode, wParam, lParam);
+    }
+
+    /// <summary>
+    /// How long the harmless key press at the last Alt+Tab took in the hook, in ms; 0 if it
+    /// was read already. SendInput waits for every program's keyboard hook, and the switch's
+    /// press once took 1.2 s right after a monitor was plugged in (To do 13): here that would
+    /// hold up the hook past Windows' limit of 1 s, so Tab would reach Windows. Read at the
+    /// switch. A press still running then (the hook takes Alt's release meanwhile, measured
+    /// 2026-12-10) shows at the next switch instead.
+    /// </summary>
+    public long TakeOpenKeyMilliseconds()
+    {
+        return (long)Stopwatch.GetElapsedTime(0, Interlocked.Exchange(ref _openKeyTicks, 0)).TotalMilliseconds;
     }
 
     // The swallowed Tab leaves the program in front seeing Alt go down and up with nothing

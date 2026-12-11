@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 13, step C (the slow switch right after plugging in a monitor)
+- Now: To do 13, step D (the hook's key press off the hook's thread)
 - Next: none
 - Updated: 2026-12-10
 

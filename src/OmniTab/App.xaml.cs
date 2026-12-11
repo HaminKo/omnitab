@@ -46,6 +46,10 @@ public partial class App : Application
     // the first check after it closed.
     private static readonly TimeSpan CloseCheckInterval = TimeSpan.FromMilliseconds(50);
 
+    // The hook's harmless key press at an Alt+Tab is logged from this long on: usually about
+    // 2 to 82 ms (measured from the switch's press); Windows' limit for the hook is 1 s.
+    private const long SlowOpenKeyMilliseconds = 200;
+
     private readonly MruOrder _mru = new();
 
     // The windows asked to close in this switch whose tiles are still listed.
@@ -748,22 +752,28 @@ public partial class App : Application
     {
         // The clock time, so a slow switch can be placed among the Alt+Tabs and display changes (To do 13).
         DateTime started = DateTime.Now;
+
+        // Only when slow, as it would hold up the hook (KeyboardHook.TakeOpenKeyMilliseconds).
+        long openKey = _keyboardHook?.TakeOpenKeyMilliseconds() ?? 0;
+        string hookNote = openKey >= SlowOpenKeyMilliseconds ? $"; the hook's harmless key press at the last Alt+Tab took {openKey} ms" : "";
         if (target == null)
         {
-            Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: no windows to switch to.");
+            Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: no windows to switch to{hookNote}.");
             return;
         }
 
         SwitchResult switched = WindowSwitcher.SwitchTo(target.Handle);
-        if (switched.Way is SwitchWay.Direct or SwitchWay.HarmlessKey or SwitchWay.AttachThreadInput)
+        if (switched.Way is SwitchWay.Direct or SwitchWay.NotYetInFront or SwitchWay.HarmlessKey or SwitchWay.AttachThreadInput)
         {
             // Without waiting for Windows' event, so a fast next Alt+Tab has it first already.
+            // Also when Windows said yes but the window's program hasn't taken the front yet.
             _mru.MoveToFront(target.Handle);
         }
 
         string result = switched.Way switch
         {
             SwitchWay.Direct => "SetForegroundWindow worked",
+            SwitchWay.NotYetInFront => $"SetForegroundWindow said yes, but no window was in front after {WindowSwitcher.FrontWaitMilliseconds} ms",
             SwitchWay.HarmlessKey => "worked after a harmless key press",
             SwitchWay.AttachThreadInput => "worked only with AttachThreadInput",
             SwitchWay.Failed => $"FAILED; in front: {DescribeWindow(NativeMethods.GetForegroundWindow())}",
@@ -771,7 +781,7 @@ public partial class App : Application
         };
         string restored = switched.WasMinimized ? ", restore from minimized started" : "";
         string parts = switched.Parts.Length > 0 ? $": {switched.Parts}" : "";
-        Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms{parts})");
+        Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms{parts}){hookNote}");
     }
 
     private static string DescribeWindow(nint hwnd)

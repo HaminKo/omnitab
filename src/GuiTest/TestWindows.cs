@@ -139,6 +139,21 @@ internal sealed class TestWindows : IDisposable
     }
 
     /// <summary>
+    /// Keeps the windows' thread busy for this long from now, so they answer nothing
+    /// meanwhile, as a busy program's windows; returns once it's busy.
+    /// </summary>
+    public void KeepBusy(TimeSpan time)
+    {
+        using ManualResetEventSlim busy = new();
+        _forms[0].BeginInvoke(() =>
+        {
+            busy.Set();
+            Thread.Sleep(time);
+        });
+        busy.Wait();
+    }
+
+    /// <summary>
     /// Moves window number n off-screen next to this monitor, so that Windows counts it as on
     /// that monitor, the nearest; <paramref name="before"/> is its place before, for
     /// <see cref="MoveTo"/>. False, and back in its place, when no side of the monitor has room

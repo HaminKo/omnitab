@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-10: Every switch waits up to 200 ms after Windows' first yes, and ends there if no window is in front (To do 13 step C)
+- Replaces "other switches check once" of 2026-12-07: the first SetForegroundWindow that says yes waits for its window, checking every 5 ms for up to 200 ms, for every switch, also when that yes comes only after a refusal and the harmless key. If then no window is in front, the window's program hasn't taken the front yet: the switch ends ("said yes, but no window was in front after 200 ms"), without the harmless key or AttachThreadInput, and the window goes first in the MRU order. With another window in front the fallbacks run as before.
+- Also: the hook's own harmless key press at each Alt+Tab is timed, and logged on the switch's line from 200 ms on. Only measured, not fixed: none seen.
+- Reason: Windows said yes in all 20 switches of the owner's log, yet the check right after the yes failed in 9, so the harmless key ran; once, right after a monitor was plugged in, that press took 1,248 ms and held up the next Alt+Tab (docs/research/alt-tab.md).
+- Decided by: the owner ("go with your suggestions"; Claude's suggestions).
+- Rejected: ending every switch after a yes, also with another window in front (simpler, but OmniTab would no longer take the front back from a program that took it meanwhile); finding which program's keyboard hook makes SendInput slow (several replugs with programs closed one by one, and the fix avoids the press in every switch seen); leaving the MRU order to Windows' event for a window not yet in front (a quick next Alt+Tab would still list the old window first; a hung window then goes first, rare); sending the hook's press from another thread now (no case seen then; seen in the owner's test the same evening, 799 and 861 ms, so it's To do 13 step D, the owner 2026-12-10).
+
 ## 2026-12-09: A spare hidden panel for a new monitor, and an open switcher stays open through a display change that changes nothing for it (To do 13 step B)
 - A spare panel is made at start, hidden, the way every new panel starts (at the primary monitor's corner, never shown), titled "OmniTab spare panel". A monitor plugged in takes it instead of a window made then; it gets the title "OmniTab switcher" and moves to its monitor. One spare: with two monitors plugged in at once, the second panel is made as before. A new spare is made 10 s after the last display or work-area change, while the switcher is closed (else the timer goes on); 2 s in the GUI test's copy, so the test sees it. The log gives the spare's making time, so it shows when making a window is quick again after a plug-in.
 - A display change while the switcher is open (and not already waiting to show again) reads the monitors: exactly the ones the switcher has (work areas too) leaves it open; any difference hides it and shows it again 300 ms later, as before.
@@ -56,6 +63,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 - Only for a window whose restore was started: the first SetForegroundWindow that says yes is followed by a check every 5 ms, for up to 200 ms, before the next way is tried. Other switches check once, as before.
 - Reason: while the restore runs no window is in front for 10 to 12 ms (measured, docs/research/gui-testing.md), so the check right after SetForegroundWindow logged the switch as FAILED or reached for AttachThreadInput, and skipped the MRU update.
 - Decided by: the owner ("go with your suggestions"; Claude's suggestion, 200 ms).
+- Replaced in part on 2026-12-10 (above): the wait is now for every switch.
 - Rejected: a wait after every way (a window that never comes would cost one wait per way); a longer limit (no restore near 200 ms measured; the owner's log shows one if it happens); the GUI test accepting AttachThreadInput for this click (the log line is the point of the to-do; a run disturbed by the owner's work fails and is run again).
 
 ## 2026-12-07: Only the last Alt key's release ends a switch (To do 8)
