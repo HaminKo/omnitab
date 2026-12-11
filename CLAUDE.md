@@ -26,7 +26,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Icons: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1` redraws src/OmniTab/OmniTab.ico and OmniTab-paused.ico; change the script, never the files by hand.
 - Docs to update when behaviour changes: README.md (headline features, install, uninstall and run steps, Credits) and any docs/ pages it links to; when the panels' look changes, copy a new `switcher` screenshot to docs/images/switcher.png (the README's picture); docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
-- Review checklist: none yet: the built-in code-review skill. Add docs/review.md once the project has its own rules to check.
+- Review checklist: docs/review.md (OmniTab's own rules: the hook, the front, threads, the GUI test, the user's files).
 
 ## Status
 Now and next: the "Where we are" block at the top of docs/todo.md.
@@ -77,6 +77,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
 - docs/decisions.md: decisions with reasons, newest first.
+- docs/review.md: the review checklist.
 - docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet, publishing, icons. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps.
 
 ## Never in tracked files
