@@ -60,7 +60,7 @@ With the mouse, point at a tile: an X shows at the right end of its title. Click
 
 ## Log
 
-OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from, the git commit its code is based on, and the panels it made, one per monitor, plus a hidden spare for a monitor plugged in later; each Alt+Tab with its window list and how long each part of opening and showing took; each switch with its time, which way worked and how long each of its steps took; each display change (a monitor plugged in or out) or work-area change (the taskbar moved or appeared), which panels were kept, made or closed after one (and when a new spare was made), and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
+OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from, the git commit its code is based on, and the panels it made, one per monitor, plus a hidden spare for a monitor plugged in later; each Alt+Tab with its window list and how long each part of opening and showing took; each switch with its time, which way worked and how long each of its steps took; the key press OmniTab sends at an Alt+Tab, when it was slow or may have come after Alt's release; each display change (a monitor plugged in or out) or work-area change (the taskbar moved or appeared), which panels were kept, made or closed after one (and when a new spare was made), and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
 
 To watch it while you use OmniTab, in PowerShell:
 

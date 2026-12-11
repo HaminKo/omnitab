@@ -32,6 +32,7 @@ internal sealed class KeyboardHook : IDisposable
     private readonly KeyRules _rules = new();
     private readonly Action<SwitchCommand> _onCommand;
     private readonly Action<bool> _onReinstalled;
+    private readonly Action<DateTime, long, bool> _onOpenKeySent;
 
     // Kept in a field: Windows holds only a pointer to it, which the garbage collector
     // doesn't see.
@@ -43,18 +44,21 @@ internal sealed class KeyboardHook : IDisposable
     // Used only on the hook's thread.
     private nint _hook;
 
-    // How long the harmless key press at the last Alt+Tab took, in Stopwatch ticks; 0 once read.
-    private long _openKeyTicks;
-
     /// <param name="onCommand">Called on the hook's thread for each command; must return at once.</param>
     /// <param name="onReinstalled">
     /// Called on the hook's thread after the hook was found missing and installed again
     /// (true) or couldn't be (false, tried again at the next Alt press); must return at once.
     /// </param>
-    public KeyboardHook(Action<SwitchCommand> onCommand, Action<bool> onReinstalled)
+    /// <param name="onOpenKeySent">
+    /// Called on a thread-pool thread after each harmless key press at an Alt+Tab: the Tab's
+    /// clock time, the ms from the Tab until the press returned, and whether Alt was still
+    /// down then; must return at once.
+    /// </param>
+    public KeyboardHook(Action<SwitchCommand> onCommand, Action<bool> onReinstalled, Action<DateTime, long, bool> onOpenKeySent)
     {
         _onCommand = onCommand;
         _onReinstalled = onReinstalled;
+        _onOpenKeySent = onOpenKeySent;
         _callback = OnKey;
         using ManualResetEventSlim started = new();
         _thread = new Thread(() => Run(started))
@@ -188,9 +192,12 @@ internal sealed class KeyboardHook : IDisposable
             Send(result.Command);
             if (result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
             {
-                long sending = Stopwatch.GetTimestamp();
-                SendHarmlessKey();
-                Interlocked.Exchange(ref _openKeyTicks, Stopwatch.GetTimestamp() - sending);
+                // Not sent here: SendInput waits for every program's keyboard hook, and right
+                // after a monitor was plugged in it took 799 and 861 ms in this callback (To do
+                // 13; the switch's own press once took 1,248 ms), close to Windows' limit of
+                // 1 s, past which Tab would reach Windows and the hook could be removed.
+                long pressed = Stopwatch.GetTimestamp();
+                ThreadPool.QueueUserWorkItem(_ => SendOpenKey(pressed));
             }
 
             if (result.Swallow)
@@ -202,24 +209,23 @@ internal sealed class KeyboardHook : IDisposable
         return CallNextHookEx(0, nCode, wParam, lParam);
     }
 
-    /// <summary>
-    /// How long the harmless key press at the last Alt+Tab took in the hook, in ms; 0 if it
-    /// was read already. SendInput waits for every program's keyboard hook, and the switch's
-    /// press once took 1.2 s right after a monitor was plugged in (To do 13): here that would
-    /// hold up the hook past Windows' limit of 1 s, so Tab would reach Windows. Read at the
-    /// switch. A press still running then (the hook takes Alt's release meanwhile, measured
-    /// 2026-12-10) shows at the next switch instead.
-    /// </summary>
-    public long TakeOpenKeyMilliseconds()
+    // On a thread-pool thread. Usually it comes within a few ms, long before Alt's release;
+    // when SendInput is slow it may come after it (Notepad then shows its menu key letters
+    // once), so the callback says whether Alt was still down. pressed: the Stopwatch
+    // timestamp of the Tab, so the time includes the wait for a pool thread.
+    private void SendOpenKey(long pressed)
     {
-        return (long)Stopwatch.GetElapsedTime(0, Interlocked.Exchange(ref _openKeyTicks, 0)).TotalMilliseconds;
+        SendHarmlessKey();
+        bool altDown = IsDown(VirtualKeys.Alt);
+        TimeSpan took = Stopwatch.GetElapsedTime(pressed);
+        _onOpenKeySent(DateTime.Now - took, (long)took.TotalMilliseconds, altDown);
     }
 
     // The swallowed Tab leaves the program in front seeing Alt go down and up with nothing
     // between, which opens its menu (Notepad shows its menu key letters). A harmless key
-    // while Alt is held prevents that. It comes after the key being handled now, so before
-    // Alt's release. Blocked without notice when the program in front runs as administrator,
-    // but then the hook sees no keys there anyway. WindowSwitcher sends it too.
+    // while Alt is held prevents that. Blocked without notice when the program in front runs
+    // as administrator, but then the hook sees no keys there anyway. Sent at an Alt+Tab
+    // (SendOpenKey), and by WindowSwitcher.
     public static void SendHarmlessKey()
     {
         SendInput((uint)HarmlessKeyPressAndRelease.Length, HarmlessKeyPressAndRelease, Marshal.SizeOf<INPUT>());

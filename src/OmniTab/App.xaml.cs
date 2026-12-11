@@ -46,8 +46,10 @@ public partial class App : Application
     // the first check after it closed.
     private static readonly TimeSpan CloseCheckInterval = TimeSpan.FromMilliseconds(50);
 
-    // The hook's harmless key press at an Alt+Tab is logged from this long on: usually about
-    // 2 to 82 ms (measured from the switch's press); Windows' limit for the hook is 1 s.
+    // The hook's harmless key press at an Alt+Tab is logged from this long on (and when Alt was
+    // up by its end), counted from the Tab: usually about
+    // 2 to 82 ms (measured from the switch's press); 799 and 861 ms right after a monitor was
+    // plugged in (To do 13), when it may come after Alt's release.
     private const long SlowOpenKeyMilliseconds = 200;
 
     private readonly MruOrder _mru = new();
@@ -357,7 +359,22 @@ public partial class App : Application
         Dispatcher dispatcher = Dispatcher;
         return new KeyboardHook(
             command => Post(dispatcher, command),
-            installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)));
+            installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)),
+            (tab, milliseconds, altDown) =>
+            {
+                if (milliseconds >= SlowOpenKeyMilliseconds || !altDown)
+                {
+                    dispatcher.InvokeAsync(() => OnLateOpenKey(tab, milliseconds, altDown));
+                }
+            });
+    }
+
+    // Logged when slow, or when it may have come too late to keep the program in front from
+    // seeing a lone Alt press.
+    private static void OnLateOpenKey(DateTime tab, long milliseconds, bool altDown)
+    {
+        string alt = altDown ? "" : "; Alt was up when it returned, so it may have come after Alt's release";
+        Console.WriteLine($"{tab:HH:mm:ss.fff} The hook's harmless key press at this Alt+Tab took {milliseconds} ms from the Tab{alt}.");
     }
 
     // Pause OmniTab in the menu. Paused, the hook is removed, so Windows' Alt+Tab works at once,
@@ -752,13 +769,9 @@ public partial class App : Application
     {
         // The clock time, so a slow switch can be placed among the Alt+Tabs and display changes (To do 13).
         DateTime started = DateTime.Now;
-
-        // Only when slow, as it would hold up the hook (KeyboardHook.TakeOpenKeyMilliseconds).
-        long openKey = _keyboardHook?.TakeOpenKeyMilliseconds() ?? 0;
-        string hookNote = openKey >= SlowOpenKeyMilliseconds ? $"; the hook's harmless key press at the last Alt+Tab took {openKey} ms" : "";
         if (target == null)
         {
-            Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: no windows to switch to{hookNote}.");
+            Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: no windows to switch to.");
             return;
         }
 
@@ -781,7 +794,7 @@ public partial class App : Application
         };
         string restored = switched.WasMinimized ? ", restore from minimized started" : "";
         string parts = switched.Parts.Length > 0 ? $": {switched.Parts}" : "";
-        Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms{parts}){hookNote}");
+        Console.WriteLine($"{started:HH:mm:ss.fff} {cause}: switch to {Describe(target)}: {result}{restored} ({switched.Milliseconds} ms{parts})");
     }
 
     private static string DescribeWindow(nint hwnd)

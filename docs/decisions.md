@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-10: The hook's harmless key press at an Alt+Tab is sent from the thread pool, never inside the hook's callback (To do 13 step D)
+- The hook queues the press to a thread-pool thread and returns at once. That thread times it from the Tab (its wait for a thread included) and reads Alt's state when SendInput returns; the app logs it as its own line when it took 200 ms or more, or when Alt was up by then. Replaces the note on the switch's line (step C).
+- Reason: SendInput waits for every program's keyboard hook; inside OmniTab's callback it took 799 and 861 ms right after plug-ins (the switch's own press once 1,248 ms), close to Windows' 1 s limit, past which Tab reaches Windows and Windows may remove the hook.
+- Drawback, accepted: at a slow moment the press may come after Alt's release, so the program in front may show its menu key letters once (Notepad); the log line says "Alt was up when it returned".
+- Decided by: the owner ("yes" to step D, then "go with your suggestions"; Claude's suggestions).
+- Rejected: a dedicated sender thread (about 25 more lines; it only helps a PC short of CPU); skipping a press while the last one is still being sent (the presses are harmless; OmniTab uses the thread pool for nothing else).
+
 ## 2026-12-10: Every switch waits up to 200 ms after Windows' first yes, and ends there if no window is in front (To do 13 step C)
 - Replaces "other switches check once" of 2026-12-07: the first SetForegroundWindow that says yes waits for its window, checking every 5 ms for up to 200 ms, for every switch, also when that yes comes only after a refusal and the harmless key. If then no window is in front, the window's program hasn't taken the front yet: the switch ends ("said yes, but no window was in front after 200 ms"), without the harmless key or AttachThreadInput, and the window goes first in the MRU order. With another window in front the fallbacks run as before.
 - Also: the hook's own harmless key press at each Alt+Tab is timed, and logged on the switch's line from 200 ms on. Only measured, not fixed: none seen.

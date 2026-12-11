@@ -39,6 +39,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - The app manifest sets PerMonitorV2; WinForms' warning about it (WFO0003) is off in the app project only.
 - WPF, also for the tray menu (its own Windows 11 style, TrayMenu.xaml, colours following the Look submenu); WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
 - The hook never swallows Alt; every other key goes one way from its press to its release. OmniTab notices when Windows removed the hook and reinstalls it.
+- The hook's callback never sends input: its harmless key press at an Alt+Tab goes from the thread pool.
 - A removed hook is noticed by Alt being down without the hook having seen it; no reinstall on a timer.
 - Alt+Tab opens OmniTab's switcher only on an Alt press its hook saw; otherwise it stays Windows'.
 - While switching, the hook swallows every key except Alt, Shift, Ctrl and the Windows keys; the last Alt key's release, Esc or a click on a tile ends it; a display change only hides the switcher for 300 ms.

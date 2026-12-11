@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 13, step D (the hook's key press off the hook's thread)
+- Now: No to-do open (To do 12, a settings window, is under Someday)
 - Next: none
 - Updated: 2026-12-10
 
@@ -7,7 +7,6 @@
 Next number: 14. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 13: The first Alt+Tab right after plugging in a monitor still takes about 1.5 s (medium; user 2026-12-09): docs/todo/13-plug-in-still-slow.md
 
 ### Bugs me
 
