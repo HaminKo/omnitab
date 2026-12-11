@@ -22,6 +22,9 @@ internal sealed record TileView(int Index, string Title, Rect Bounds, bool IsSel
 /// <summary>One item of the open menu as UI Automation reads it: ticked, not greyed out, where it is on screen.</summary>
 internal sealed record MenuItemView(bool IsTicked, bool IsEnabled, Rect Bounds);
 
+/// <summary>A radio button or check box of the settings window as UI Automation reads it: picked or ticked, not greyed out.</summary>
+internal sealed record ControlView(bool IsOn, bool IsEnabled);
+
 /// <summary>
 /// OmniTab's test copy: the OmniTab.exe next to this program (GuiTest.csproj puts it
 /// there), started with <c>--gui-test</c> and this process's id, so it lists only the test's
@@ -33,6 +36,9 @@ internal sealed class TestedApp : IDisposable
     // Overlay.cs's title for the switcher's windows, one per monitor.
     private const string SwitcherTitle = "OmniTab switcher";
 
+    // SettingsWindow.xaml's title.
+    private const string SettingsTitle = "OmniTab settings";
+
     private const int KeptLines = 30;
 
     /// <summary>The OmniTab.exe next to this program, which the test starts.</summary>
@@ -41,7 +47,7 @@ internal sealed class TestedApp : IDisposable
     private readonly Process _process;
     private readonly ConcurrentQueue<string> _output = new();
     private bool _stopped;
-    private int _menuSettings;
+    private int _settingsHandled;
 
     public TestedApp()
     {
@@ -162,10 +168,12 @@ internal sealed class TestedApp : IDisposable
     public IEnumerable<string> LastLines => _output;
 
     /// <summary>
-    /// How many clicks on a setting in its menu the test copy has handled: it writes a line
-    /// for each, "Settings: ... From the menu. ...", after saving its settings file or failing to.
+    /// How many changes of a setting in its menu or its settings window the test copy has
+    /// handled: it writes a line for each, "Settings: ... From the menu. ..." or "From the
+    /// settings window.", after saving its settings file or failing to. Start with Windows
+    /// writes none.
     /// </summary>
-    public int MenuSettingsHandled => Volatile.Read(ref _menuSettings);
+    public int SettingsHandled => Volatile.Read(ref _settingsHandled);
 
     /// <summary>
     /// Posts a command to the test copy's command window, as the keyboard hook would send it
@@ -231,14 +239,14 @@ internal sealed class TestedApp : IDisposable
 
     /// <summary>
     /// The open menu's windows, the menu's and the Look submenu's: the test copy's shown
-    /// windows other than the switcher's. None while it's closed.
+    /// windows other than the switcher's and the settings window. None while it's closed.
     /// </summary>
     public List<nint> MenuWindows()
     {
         List<nint> found = [];
         EnumWindows((hwnd, _) =>
         {
-            if (ProcessOf(hwnd) == ProcessId && IsWindowVisible(hwnd) && TitleOf(hwnd) != SwitcherTitle)
+            if (ProcessOf(hwnd) == ProcessId && IsWindowVisible(hwnd) && TitleOf(hwnd) is not (SwitcherTitle or SettingsTitle))
             {
                 found.Add(hwnd);
             }
@@ -273,6 +281,82 @@ internal sealed class TestedApp : IDisposable
         }
 
         return items;
+    }
+
+    /// <summary>The test copy's settings windows, shown or not: one while it's open, none while it's closed.</summary>
+    public List<nint> SettingsWindows()
+    {
+        List<nint> found = [];
+        EnumWindows((hwnd, _) =>
+        {
+            if (ProcessOf(hwnd) == ProcessId && TitleOf(hwnd) == SettingsTitle)
+            {
+                found.Add(hwnd);
+            }
+
+            return true;
+        }, 0);
+        return found;
+    }
+
+    /// <summary>The shown settings window; 0 while it's closed.</summary>
+    public nint SettingsWindow()
+    {
+        nint window = OwnWindow(0, SettingsTitle);
+        return window != 0 && IsWindowVisible(window) ? window : 0;
+    }
+
+    /// <summary>The settings window's radio buttons and check boxes by their text; none while it's closed.</summary>
+    public Dictionary<string, ControlView> SettingsControls()
+    {
+        Dictionary<string, ControlView> controls = [];
+        try
+        {
+            foreach (AutomationElement control in SettingsElements())
+            {
+                bool on = control.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object selection)
+                    ? ((SelectionItemPattern)selection).Current.IsSelected
+                    : control.TryGetCurrentPattern(TogglePattern.Pattern, out object toggle)
+                        && ((TogglePattern)toggle).Current.ToggleState == ToggleState.On;
+                controls[control.Current.Name] = new ControlView(on, control.Current.IsEnabled);
+            }
+        }
+        catch (ElementNotAvailableException)
+        {
+            // Closed while it was read: read again by the caller's wait.
+        }
+
+        return controls;
+    }
+
+    /// <summary>
+    /// Picks the settings window's radio button of this text, or ticks or unticks its check
+    /// box, with UI Automation, as a click would, without the mouse.
+    /// </summary>
+    public void PickInSettings(string name)
+    {
+        AutomationElement control = SettingsElements().FirstOrDefault(found => found.Current.Name == name)
+            ?? throw new CheckFailed($"The settings window has no \"{name}\"; {State()}");
+        if (control.TryGetCurrentPattern(SelectionItemPattern.Pattern, out object selection))
+        {
+            ((SelectionItemPattern)selection).Select();
+        }
+        else
+        {
+            ((TogglePattern)control.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        }
+    }
+
+    /// <summary>Closes the settings window with UI Automation, as its close button would.</summary>
+    public void CloseSettings()
+    {
+        nint window = SettingsWindow();
+        if (window == 0)
+        {
+            throw new CheckFailed($"The settings window isn't open to close; {State()}");
+        }
+
+        ((WindowPattern)AutomationElement.FromHandle(window).GetCurrentPattern(WindowPattern.Pattern)).Close();
     }
 
     /// <summary>True once the test copy has ended.</summary>
@@ -561,14 +645,30 @@ internal sealed class TestedApp : IDisposable
         }
 
         _output.Enqueue(line);
-        if (line.StartsWith("Settings: ", StringComparison.Ordinal) && line.Contains(" From the menu.", StringComparison.Ordinal))
+        if (line.StartsWith("Settings: ", StringComparison.Ordinal)
+            && (line.Contains(" From the menu.", StringComparison.Ordinal) || line.Contains(" From the settings window.", StringComparison.Ordinal)))
         {
-            Interlocked.Increment(ref _menuSettings);
+            Interlocked.Increment(ref _settingsHandled);
         }
 
         while (_output.Count > KeptLines && _output.TryDequeue(out _))
         {
         }
+    }
+
+    // The shown settings window's radio buttons and check boxes; none while it's closed.
+    private List<AutomationElement> SettingsElements()
+    {
+        nint window = SettingsWindow();
+        if (window == 0)
+        {
+            return [];
+        }
+
+        OrCondition controls = new(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.RadioButton),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox));
+        return [.. AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, controls).Cast<AutomationElement>()];
     }
 
     // The OmniTab value in this key under HKEY_CURRENT_USER; null without one.

@@ -1,6 +1,6 @@
 # The tray menu's look
 
-For To do 7 step B: making the tray menu look like Windows 11's own.
+For To do 7 step B: making the tray menu look like Windows 11's own. From To do 12 also the settings window's look (last section).
 
 ## 2026-12-06: WinForms' menu beside WPF's Windows 11 (Fluent) style (measured once)
 A probe (outside the repo, .NET 10.0.15, PerMonitorV2, the primary monitor at 150 %) showed the same items as OmniTab's menu, the Look submenu open, and took a screenshot of each:
@@ -23,3 +23,9 @@ A probe (outside the repo, .NET 10.0.15, PerMonitorV2, the primary monitor at 15
 - `menu` and `menu-light` in the screenshots: 747 x 831 px with the submenu open on the 150 % primary; rows 49 px apart, every text in one line, ticks and the chevron from Segoe Fluent Icons. The GUI test reads the menu through UI Automation (items are `MenuItem`s, the checkable ones with a Toggle pattern) and its colour from a pixel in Exit's margin.
 - WPF's menu opened by the test copy without the front stayed open until closed (every run so far); a real click elsewhere during the test would close it (mouse capture), like other checks that a user's click can upset.
 - Open (code review, not seen): `Open` works in the system DPI (`GetDpiForSystem`), as WPF placed `AbsolutePoint` in it on this PC. After the primary monitor's scale is changed without signing out, or for a tray on a monitor with another scale, the menu's size in pixels and where WPF puts it may not match that sum; not tried.
+
+## 2026-12-10: the settings window's look (To do 12, measured)
+- WPF's `ThemeMode` (Windows 11's style for a window or the app) is still marked experimental in .NET 10: the 10.0.15 reference assembly (`packs\Microsoft.WindowsDesktop.App.Ref\10.0.15\ref\net10.0\PresentationFramework.dll`) holds the diagnostic id WPF0001, a warning, and warnings fail the build. So the settings window merges `Fluent.Dark.xaml` or `Fluent.Light.xaml` into its own resources, as the menu's probe did, and swaps them when the Look's Colours change.
+- That gives Windows 11's radio buttons and check boxes as they are, dark and light, with no hand styling (screenshots `settings` and `settings-light`: 842 x 1197 px with the margin, on the 150 % primary). The window's own background and text take the dictionaries' `ApplicationBackgroundBrush` (#202020 dark) and `TextFillColor...Brush`: Fluent's Window style isn't used, as an implicit style in a window's own resources doesn't apply to the window (and the window is a subclass).
+- The title bar is Windows': dark through `DWMWA_USE_IMMERSIVE_DARK_MODE`. Set on the open window after a change from Dark to Light, the title bar turned light at once (`settings-light` takes it that way: 243,243,243 in the title bar, 250,250,250 in the body; a window not in front, measured once). The code review thought it might need a frame redraw; not seen.
+- WPF's `WindowStartupLocation.CenterScreen` centres a window without an owner on the monitor the mouse is on (dotnet/wpf, `Window.cs`, `CalculateWindowLocation`), using the window's size at its current scale: on a monitor at another scale than the primary's it is resized after, so a little off centre (not measured). The GUI test found it in the middle of the mouse's monitor (the one at -3840,-1440) within 5 % of the work area.

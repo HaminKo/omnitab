@@ -62,6 +62,9 @@ public partial class App : Application
     private KeyboardHook? _keyboardHook;
     private GuiTestWindow? _guiTestWindow;
     private TrayIcon? _trayIcon;
+
+    // The settings window while it's open: one at a time.
+    private SettingsWindow? _settingsWindow;
     private TextWriter? _log;
     private DisplayWatcher? _displayWatcher;
     private Overlays? _overlays;
@@ -187,12 +190,26 @@ public partial class App : Application
             testProcess == 0 ? Autostart.WindowsKey : GuiTestContract.RegistryKey,
             Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "OmniTab.exe"));
 
+        // The menu and the settings window change the same settings, each shown in the other.
+        void ChangeStartWithWindows(bool on)
+        {
+            SetStartWithWindows(autostart, on);
+            _settingsWindow?.ShowSettings();
+        }
+
+        SettingsWindow NewSettingsWindow() => new(
+            () => _settings,
+            settings => ChangeSettings(settingsFile, settings, "From the settings window."),
+            () => StartsWithWindows(autostart),
+            ChangeStartWithWindows);
+
         // Exit after the click is done, so the menu has finished with it before shutting down.
         TrayMenu menu = new(
+            () => OpenSettings(NewSettingsWindow),
             () => _settings,
-            settings => ChangeSettings(settingsFile, settings),
+            settings => ChangeSettings(settingsFile, settings, "From the menu."),
             () => StartsWithWindows(autostart),
-            on => SetStartWithWindows(autostart, on),
+            ChangeStartWithWindows,
             () => _paused,
             SetPaused,
             exit: () => Dispatcher.InvokeAsync(() => Shutdown()));
@@ -307,19 +324,48 @@ public partial class App : Application
         }
     }
 
-    // Used from the next Alt+Tab on; an open switcher stays as it is. Where they come from
-    // goes in the log with them.
+    // Used from the next Alt+Tab on; an open switcher stays as it is, an open settings window
+    // shows them. Where they come from goes in the log with them.
     private void UseSettings(Settings settings, string from)
     {
         _settings = settings;
         Console.WriteLine($"Settings: {settings.Describe()}. {from}");
+        _settingsWindow?.ShowSettings();
     }
 
-    // A click in the menu: used, and saved for the next start.
-    private void ChangeSettings(SettingsFile file, Settings settings)
+    // A click in the menu or the settings window: used, and saved for the next start.
+    private void ChangeSettings(SettingsFile file, Settings settings, string from)
     {
         file.Save(settings, out string report);
-        UseSettings(settings, $"From the menu. {report}");
+        UseSettings(settings, $"{from} {report}");
+    }
+
+    // The menu's "Settings...": the window, centred on the mouse's monitor, or the open one
+    // brought to the front. The user's copy has the front from the menu, so the window takes
+    // it; the test copy's shows without taking the front, as its menu does.
+    private void OpenSettings(Func<SettingsWindow> newWindow)
+    {
+        bool takeFront = _testProcess == 0;
+        if (_settingsWindow is SettingsWindow open)
+        {
+            if (open.WindowState == WindowState.Minimized)
+            {
+                open.WindowState = WindowState.Normal;
+            }
+
+            if (takeFront)
+            {
+                open.Activate();
+            }
+
+            return;
+        }
+
+        SettingsWindow window = newWindow();
+        window.Closed += (_, _) => _settingsWindow = null;
+        window.ShowActivated = takeFront;
+        window.Show();
+        _settingsWindow = window;
     }
 
     // The tick, as the registry has it. One that can't be read counts as off, and is logged

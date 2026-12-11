@@ -13,6 +13,7 @@ namespace OmniTab;
 /// <summary>The tray menu's items, also as the GUI test names them (<see cref="GuiTestContract.MenuMessage"/>).</summary>
 public enum TrayMenuItem
 {
+    Settings,
     EveryMonitor,
     ActiveMonitorOnly,
     MouseMonitor,
@@ -34,7 +35,8 @@ public enum TrayMenuItem
 /// in the test copy, which has no icon; the test also clicks its items with a message. A WPF
 /// menu in Windows 11's look (TrayMenu.xaml), dark or light as the Look submenu's Colours
 /// say. Each setting is one click; the ticks show the settings as they are, Start with Windows
-/// as Windows has it when the menu opens.
+/// as Windows has it when the menu opens. "Settings..." opens the settings window, which has
+/// the same settings with a line on each.
 /// </summary>
 internal sealed class TrayMenu
 {
@@ -63,6 +65,7 @@ internal sealed class TrayMenu
     private readonly Func<bool> _paused;
     private bool _takeFront;
 
+    /// <param name="openSettings">Opens the settings window, or brings it to the front.</param>
     /// <param name="settings">The settings in use.</param>
     /// <param name="changeSettings">Uses and saves these settings.</param>
     /// <param name="startsWithWindows">Whether Windows starts this copy at sign-in, read from the registry.</param>
@@ -71,6 +74,7 @@ internal sealed class TrayMenu
     /// <param name="setPaused">Pauses OmniTab, or goes on.</param>
     /// <param name="exit">Ends OmniTab.</param>
     public TrayMenu(
+        Action openSettings,
         Func<Settings> settings,
         Action<Settings> changeSettings,
         Func<bool> startsWithWindows,
@@ -89,6 +93,14 @@ internal sealed class TrayMenu
         // Set here rather than found by WPF, so it's measured in it before it first opens.
         _menu.Style = (Style)_menu.Resources[typeof(ContextMenu)];
         ItemCollection items = _menu.Items;
+
+        // Closed first, so the window takes the front from it.
+        Add(items, TrayMenuItem.Settings, "Settings...", () =>
+        {
+            _menu.IsOpen = false;
+            openSettings();
+        });
+        items.Add(new Separator());
         AddHeading(items, "Show the switcher on");
         Add(items, TrayMenuItem.EveryMonitor, "Every monitor", () => Change(s => s with { Monitors = MonitorMode.All }));
         Add(items, TrayMenuItem.ActiveMonitorOnly, "The active monitor only", () => Change(s => s with { Monitors = MonitorMode.Active }));
@@ -260,10 +272,10 @@ internal sealed class TrayMenu
     {
         // A setting keeps the menu open after a click, left or right (WPF picks an item with
         // either), so several settings change in one go (the owner's choice); in the Look
-        // submenu, both stay open. Esc or a click elsewhere closes it, and Exit. Checkable, so
+        // submenu, both stay open. Esc or a click elsewhere closes it, as do Exit and the settings window's item. Checkable, so
         // screen readers and the GUI test read its tick (UI Automation's Toggle); ShowSettings
         // sets every tick again after WPF's own toggle at a click.
-        bool setting = item != TrayMenuItem.Exit;
+        bool setting = item is not (TrayMenuItem.Settings or TrayMenuItem.Exit);
         MenuItem menuItem = new() { Header = text, IsCheckable = setting, StaysOpenOnClick = setting };
         menuItem.Click += (_, _) =>
         {

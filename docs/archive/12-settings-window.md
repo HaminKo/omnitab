@@ -12,6 +12,8 @@ Not decided yet: what the menu lacks. Three reasons, each with its own fix:
 
 Claude's view (2026-12-06): with these few settings the menu does each in one click; a window means open, change, close. Submenus were rejected for two clicks per setting (docs/decisions.md, 2026-12-06, the tray menu).
 
+**Answered 2026-12-10 (the owner took Claude's suggestions):** reason (a) was fixed by To do 7 step B (the WPF menu in Windows 11's style), so the window is for (b): one place where each setting has a line saying what it does, with room for later settings. The menu keeps every item, with "Settings..." at the top. The window holds the display settings, the window filter, the Look's Background and Colours, and Start with Windows; Pause and Exit stay in the menu only. Its colours follow the Look's Colours, as the menu's do. A change applies and saves at once; no OK or Cancel. One window at a time, centred on the mouse's monitor, a fixed size, OmniTab's icon, in the taskbar and Alt+Tab like any window; Esc or the close button closes it; a change made in the menu while it's open shows in it. A second start still says "already running". One step.
+
 ## Read first
 - docs/decisions.md: 2026-12-06 "The tray menu, Pause and Start with Windows" and "A menu click checks the settings file before it saves".
 - src/OmniTab/TrayMenu.cs (the items and their Opening event), src/OmniTab/TrayIcon.cs (left-click does nothing yet), src/OmniTab/App.xaml.cs: `ChangeSettings`, `UseSettings`.
@@ -20,7 +22,7 @@ Claude's view (2026-12-06): with these few settings the menu does each in one cl
 ## Approach
 - First the reason, with the owner. For (a) only: no window; restyle the menu in To do 7 and close this one.
 - For (b) or (c): a WPF window, "OmniTab settings", opened by a "Settings..." item at the top of the menu and by a left-click on the icon; one window at a time (opening it again brings it to the front). Radio buttons for the display mode and the active monitor (greyed with Every monitor), a check box for the window filter and for Start with Windows, a short line under each. A change applies and saves at once through `ChangeSettings`, as the menu does, so no OK or Cancel. The menu keeps its one-click items.
-- Its look: WPF's Fluent theme (`ThemeMode`, from .NET 9) may give Windows 11's style and its light and dark mode (untested). Per-monitor DPI as the panels have it.
+- Its look: WPF's Fluent theme (`ThemeMode`, from .NET 9) may give Windows 11's style and its light and dark mode (untested). Per-monitor DPI as the panels have it. **2026-12-10:** `ThemeMode` is still marked experimental in .NET 10 (WPF0001 in the 10.0.15 reference assembly), which fails the build; instead Fluent's own dictionaries (`Fluent.Dark.xaml`, `Fluent.Light.xaml`) go into the window's resources, as the menu probe did (docs/research/tray-menu.md). WPF's CenterScreen centres a window without an owner on the mouse's monitor (dotnet/wpf, Window.cs).
 
 ## Ask the user
 - Which reason: (a), (b) or (c)? Suggested: (b), a window with a line of explanation under each setting.

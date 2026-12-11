@@ -26,6 +26,11 @@ internal static class NativeMethods
     public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     public const int DWMSBT_TRANSIENTWINDOW = 3;
 
+    // For SetWindowPos: above every window that isn't topmost, and the place only.
+    public const nint HWND_TOPMOST = -1;
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOACTIVATE = 0x0010;
+
     public delegate bool EnumWindowsProc(nint hwnd, nint lParam);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -106,6 +111,10 @@ internal static class NativeMethods
     // On a thread that isn't in front, only that thread's active window changes.
     [DllImport("user32.dll")]
     public static extern nint SetActiveWindow(nint hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     /// <summary>The process that made the window; 0 when the window is gone.</summary>
     public static uint ProcessOf(nint hwnd)

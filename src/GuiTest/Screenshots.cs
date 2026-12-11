@@ -30,8 +30,11 @@ internal static class Screenshots
     /// windows; skipped with one monitor. "light" and "blurred": the primary monitor's panel in
     /// light colours, and with a blurred background in dark colours. "menu" and "menu-light":
     /// the tray menu with its Look submenu open, on the primary monitor, dark and light.
+    /// "settings" and "settings-light": the settings window, on the primary monitor, dark, and
+    /// light after a change to Light while it was open (so its title bar shows that it follows).
     /// </summary>
-    public static readonly IReadOnlyList<string> Names = ["scale", "switcher", "minimized", "hover", "empty", "light", "blurred", "menu", "menu-light"];
+    public static readonly IReadOnlyList<string> Names =
+        ["scale", "switcher", "minimized", "hover", "empty", "light", "blurred", "menu", "menu-light", "settings", "settings-light"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
@@ -108,6 +111,13 @@ internal static class Screenshots
                 continue;
             }
 
+            if (name.StartsWith("settings", StringComparison.Ordinal))
+            {
+                TakeSettings(app, name, screen);
+                app.Send(new Settings());
+                continue;
+            }
+
             if (name == "minimized")
             {
                 nint window = windows.Handles[Minimized - 1];
@@ -170,6 +180,8 @@ internal static class Screenshots
             "blurred" => new Settings { Background = PanelBackground.Blurred, Colours = PanelColours.Dark },
             "menu" => new Settings { Colours = PanelColours.Dark },
             "menu-light" => new Settings { Colours = PanelColours.Light },
+            "settings" => new Settings { Colours = PanelColours.Dark },
+            "settings-light" => new Settings { Colours = PanelColours.Dark },
             _ => null,
         };
     }
@@ -216,6 +228,42 @@ internal static class Screenshots
         Save(name, box, screen, "the menu and its submenu");
         app.ShowMenu(MenuShow.Close, Program.MenuPoint());
         WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
+        Program.CheckFrontNotTaken(app, "the window in front is still the same");
+    }
+
+    // The settings window, opened by the menu's item on the mouse's monitor, moved by the test
+    // to the middle of this monitor's work area and above the backdrop, with a margin of
+    // backdrop. Its title bar shows as not in front: the test copy's window doesn't take it.
+    private static void TakeSettings(TestedApp app, string name, Screen screen)
+    {
+        app.Click(TrayMenuItem.Settings);
+        WaitUntil($"\"{name}\": the settings window opens", () => app.SettingsWindow() != 0, app.State);
+        nint window = app.SettingsWindow();
+        if (name == "settings-light")
+        {
+            app.Send(new Settings { Colours = PanelColours.Light });
+        }
+
+        // Twice: on a monitor at another scale WPF resizes it once it's there.
+        RECT rect = default;
+        for (int i = 0; i < 2; i++)
+        {
+            GetWindowRect(window, out rect);
+            Rectangle area = screen.WorkingArea;
+            int x = area.Left + ((area.Width - (rect.Right - rect.Left)) / 2);
+            int y = area.Top + ((area.Height - (rect.Bottom - rect.Top)) / 2);
+            SetWindowPos(window, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+            Thread.Sleep(Drawn);
+        }
+
+        bool found = GetWindowRect(window, out rect);
+        Save(
+            name,
+            found ? Rectangle.FromLTRB(rect.Left - Margin, rect.Top - Margin, rect.Right + Margin, rect.Bottom + Margin) : Rectangle.Empty,
+            screen,
+            "the settings window and its margin");
+        app.CloseSettings();
+        WaitUntil("the settings window closes", () => app.SettingsWindows().Count == 0, () => $"{app.SettingsWindows().Count} settings windows");
         Program.CheckFrontNotTaken(app, "the window in front is still the same");
     }
 

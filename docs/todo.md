@@ -1,7 +1,7 @@
 ## Where we are
-- Now: No to-do open (To do 12, a settings window, is under Someday)
+- Now: No to-dos open
 - Next: none
-- Updated: 2026-12-10
+- Updated: 2026-12-11
 
 ## To do
 Next number: 14. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
@@ -11,7 +11,6 @@ Next number: 14. Numbers are permanent: never renumber or reuse one; to move a t
 ### Bugs me
 
 ### Someday
-- To do 12: A settings window (medium; user 2026-12-06): docs/todo/12-settings-window.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files

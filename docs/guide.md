@@ -13,6 +13,8 @@ Click OmniTab's tray icon (left or right) to choose:
 
 The menu stays open after each choice, so you can change several at once. Press Esc or click elsewhere to close it.
 
+**Settings...**, at the top of the menu, opens OmniTab's settings window: the same settings and Start with Windows, each with a short line saying what it does. A choice there works at once, as in the menu, and the menu shows it too. Press Esc or click its close button to close it. Pause OmniTab and Exit are only in the menu.
+
 A choice works from the next Alt+Tab on. OmniTab keeps it for its next start, in its [settings file](#the-settings-file).
 
 With Each monitor shows only its own windows and a panel on every monitor, the selection is on the monitor the mouse is on. Move the mouse to another monitor while you hold Alt, and the selection moves to that monitor's panel; each monitor keeps its own selection until you let go. A monitor without windows says "No windows on this monitor", and letting go of Alt there does nothing. A quick Alt+Tab switches to the previous window on the mouse's monitor.
@@ -27,7 +29,7 @@ With Each monitor shows only its own windows and a panel on every monitor, the s
 
 ### The settings file
 
-The menu saves the settings in `%APPDATA%\OmniTab\settings.json`:
+The menu and the settings window save the settings in `%APPDATA%\OmniTab\settings.json`:
 
 ```json
 {
@@ -45,7 +47,7 @@ The menu saves the settings in `%APPDATA%\OmniTab\settings.json`:
 - `background`: `seeThrough`, `blurred` or `solid`.
 - `colours`: `followWindows`, `dark` or `light`.
 
-You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each click in its menu writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next click in the menu keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
+You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each change in its menu or settings window writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next change in the menu or the settings window keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
 
 ## Closing windows
 

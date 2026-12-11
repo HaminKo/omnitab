@@ -33,7 +33,7 @@ To try it without making the exe, run `dotnet run --project src/OmniTab` in the 
 
 ## Settings
 
-Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, whether each monitor lists only its own windows, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again.
+Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, whether each monitor lists only its own windows, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again. Settings... in the menu opens a window with the same settings, each with a line on what it does.
 
 ## Known limitation
 

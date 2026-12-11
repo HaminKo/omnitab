@@ -1,0 +1,86 @@
+<!--
+  The settings window: the tray menu's settings, each with a line saying what it does. Windows
+  11's controls come from WPF's own Fluent dictionaries, which SettingsWindow puts in the
+  window's resources, dark or light as the Look's Colours say; the colours here are theirs.
+-->
+<Window x:Class="OmniTab.SettingsWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OmniTab settings"
+        Width="540"
+        SizeToContent="Height"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI"
+        FontSize="14"
+        UseLayoutRounding="True"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+  <Window.Resources>
+    <!-- A setting's name, above its line. -->
+    <Style x:Key="Heading" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,20,0,0" />
+    </Style>
+
+    <!-- What a setting does, in smaller grey text. -->
+    <Style x:Key="Line" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+      <Setter Property="Margin" Value="0,2,0,4" />
+    </Style>
+  </Window.Resources>
+
+  <StackPanel Margin="24,4,24,24">
+    <TextBlock Style="{StaticResource Heading}" Text="Show the switcher on" />
+    <TextBlock Style="{StaticResource Line}" Text="Alt+Tab shows the switcher on every monitor at once, or only on the one you're using." />
+    <RadioButton x:Name="EveryMonitor" GroupName="Monitors" Content="Every monitor" />
+    <RadioButton x:Name="ActiveMonitorOnly" GroupName="Monitors" Content="The active monitor only" />
+
+    <TextBlock Style="{StaticResource Heading}" Text="Active monitor" />
+    <TextBlock Style="{StaticResource Line}" Text="For The active monitor only: which monitor is the one you're using. The front window's monitor is the mouse's while the desktop or the taskbar is in front." />
+    <RadioButton x:Name="MouseMonitor" GroupName="ActiveMonitor" Content="The mouse's monitor" />
+    <RadioButton x:Name="FrontWindowMonitor" GroupName="ActiveMonitor" Content="The front window's monitor" />
+
+    <TextBlock Style="{StaticResource Heading}" Text="Window list" />
+    <TextBlock Style="{StaticResource Line}" Text="Each monitor's panel lists only the windows on that monitor, and the selection follows the mouse from monitor to monitor." />
+    <CheckBox x:Name="OnlyWindowsOnThisMonitor" Content="Each monitor shows only its own windows" />
+
+    <!-- The Look's two settings side by side, their choices level with each other. -->
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition />
+        <ColumnDefinition Width="24" />
+        <ColumnDefinition />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Style="{StaticResource Heading}" Text="Background" />
+      <TextBlock Grid.Row="1" Style="{StaticResource Line}" Text="See-through lets what's behind show faintly; Blurred is Windows' frosted glass." />
+      <StackPanel Grid.Row="2">
+        <RadioButton x:Name="BackgroundSeeThrough" GroupName="Background" Content="See-through" />
+        <RadioButton x:Name="BackgroundBlurred" GroupName="Background" Content="Blurred" />
+        <RadioButton x:Name="BackgroundSolid" GroupName="Background" Content="Solid" />
+      </StackPanel>
+      <TextBlock Grid.Column="2" Style="{StaticResource Heading}" Text="Colours" />
+      <TextBlock Grid.Column="2" Grid.Row="1" Style="{StaticResource Line}" Text="Follow Windows is light or dark as Windows' mode is. The menu and this window take them too." />
+      <StackPanel Grid.Column="2" Grid.Row="2">
+        <RadioButton x:Name="ColoursFollowWindows" GroupName="Colours" Content="Follow Windows" />
+        <RadioButton x:Name="ColoursDark" GroupName="Colours" Content="Dark" />
+        <RadioButton x:Name="ColoursLight" GroupName="Colours" Content="Light" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock Style="{StaticResource Heading}" Text="Startup" />
+    <TextBlock Style="{StaticResource Line}" Text="Starts this copy of OmniTab when you sign in. Turning it off in Task Manager's Startup apps unticks it here too." />
+    <CheckBox x:Name="StartWithWindows" Content="Start with Windows" />
+
+    <TextBlock Style="{StaticResource Line}" Margin="0,24,0,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+               Text="A change works from the next Alt+Tab on, and is saved at once." />
+  </StackPanel>
+</Window>

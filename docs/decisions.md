@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-10: A settings window beside the menu, opened by its "Settings..." item (To do 12)
+- "Settings..." at the top of the tray menu opens "OmniTab settings": the display mode, the active monitor (greyed out with Every monitor), the window filter, the Look's Background and Colours, and Start with Windows, each with a short line saying what it does. Pause and Exit stay in the menu only. A change is used and saved at once, through the menu's own code; there's no OK or Cancel. The menu keeps every item; a change in either shows in the other.
+- One window at a time (Settings... again brings it to the front), centred on the mouse's monitor (WPF's CenterScreen), a fixed size, in the taskbar and Alt+Tab like any window; Esc or the close button closes it. Its colours follow the Look's Colours, as the menu's do; its controls are WPF's own Windows 11 (Fluent) style, put in the window's resources (docs/research/tray-menu.md).
+- Reason: the owner wanted a window for the settings (2026-12-06). The menu's dated look, one of the three reasons in the to-do, was fixed by To do 7 step B; what the window adds is a line on each setting, and room for later settings.
+- Decided by: the owner took Claude's suggestions (2026-12-10).
+- Rejected: OK and Cancel (the menu applies at once too); the Look only in the window, to shorten the menu (nothing that works changes this way); Pause in the window (it isn't saved); WPF's ThemeMode (still experimental in .NET 10, warning WPF0001, which fails the build); a second start of OmniTab opening the window in the running copy (a message between the two copies; not asked for).
+
 ## 2026-12-10: The hook's harmless key press at an Alt+Tab is sent from the thread pool, never inside the hook's callback (To do 13 step D)
 - The hook queues the press to a thread-pool thread and returns at once. That thread times it from the Tab (its wait for a thread included) and reads Alt's state when SendInput returns; the app logs it as its own line when it took 200 ms or more, or when Alt was up by then. Replaces the note on the switch's line (step C).
 - Reason: SendInput waits for every program's keyboard hook; inside OmniTab's callback it took 799 and 861 ms right after plug-ins (the switch's own press once 1,248 ms), close to Windows' 1 s limit, past which Tab reaches Windows and Windows may remove the hook.

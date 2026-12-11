@@ -96,6 +96,7 @@ internal static class Program
             Look(app);
             LookFromTheMenu(app);
             TheMenu(app);
+            TheSettingsWindow(app);
             SettingFromTheMenu(app);
             StartWithWindows(app);
             PauseAndGoOn(app);
@@ -942,7 +943,7 @@ internal static class Program
     {
         string[] main =
         [
-            "Every monitor", "The active monitor only", "The mouse's monitor", "The front window's monitor",
+            "Settings...", "Every monitor", "The active monitor only", "The mouse's monitor", "The front window's monitor",
             "Each monitor shows only its own windows", "Start with Windows", "Pause OmniTab", "Exit",
         ];
         Dictionary<string, MenuItemView> items = [];
@@ -984,9 +985,131 @@ internal static class Program
     // fail (measured: docs/research/gui-testing.md).
     private static void ClickSetting(TestedApp app, TrayMenuItem item)
     {
-        int before = app.MenuSettingsHandled;
+        int before = app.SettingsHandled;
         app.Click(item);
-        WaitUntil($"the menu's {item} is used and saved", () => app.MenuSettingsHandled > before, app.State);
+        WaitUntil($"the menu's {item} is used and saved", () => app.SettingsHandled > before, app.State);
+    }
+
+    // The settings window, as the menu's "Settings..." opens it: centred on the mouse's
+    // monitor, without taking the front in the test copy. Its controls show the settings; a
+    // pick in it is used and saved, shows in the menu and in the next Alt+Tab; a click in the
+    // menu shows in it; Start with Windows from it; opened again, it's still one window; it
+    // closes. Real clicks, Esc and its look are on the user's checklist and in the screenshots.
+    private static void TheSettingsWindow(TestedApp app)
+    {
+        string[] defaults = ["Every monitor", "The mouse's monitor", "See-through", "Follow Windows"];
+        string[] activeMonitor = ["The mouse's monitor", "The front window's monitor"];
+        app.Click(TrayMenuItem.Settings);
+        WaitUntil("the menu's Settings... opens the settings window", () => app.SettingsWindow() != 0, app.State);
+        CheckCentred(app.SettingsWindow());
+        CheckFrontNotTaken(app, "it doesn't take the front in the test copy");
+        CheckSettingsWindow(
+            app,
+            "its controls show the settings: Every monitor, the mouse's monitor (greyed out, with the front window's), See-through, Follow Windows, nothing ticked",
+            on: defaults,
+            greyedOut: activeMonitor);
+
+        PickSetting(app, "The active monitor only");
+        WaitUntil(
+            "a pick of \"The active monitor only\" in it is saved in the test copy's settings file",
+            () => TestedApp.SavedSettings()?.Monitors == MonitorMode.Active,
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        CheckSettingsWindow(
+            app,
+            "the window shows it, the active monitor's choices no longer greyed out",
+            on: ["The active monitor only", "The mouse's monitor", "See-through", "Follow Windows"],
+            greyedOut: []);
+        OpenOnOneMonitor(app, MouseScreen, "and Alt+Tab shows one panel, on the mouse's monitor");
+
+        Point at = MenuPoint();
+        app.ShowMenu(MenuShow.Open, at);
+        WaitUntil("the menu opens beside it", () => app.MenuItems().ContainsKey("Exit"), () => $"{app.MenuWindows().Count} menu windows; {app.State()}");
+        CheckMenu(app, "the menu's ticks show the window's pick", ticked: ["The active monitor only", "The mouse's monitor"], greyedOut: []);
+        ClickSetting(app, TrayMenuItem.EveryMonitor);
+        CheckSettingsWindow(app, "the menu's Every monitor shows in the open window at once", on: defaults, greyedOut: activeMonitor);
+        app.ShowMenu(MenuShow.Close, at);
+        WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
+
+        PickSetting(app, "Each monitor shows only its own windows");
+        PickSetting(app, "Light");
+        WaitUntil(
+            "a tick on the window filter and a pick of Light are saved",
+            () => TestedApp.SavedSettings() is { OnlyWindowsOnThisMonitor: true, Colours: PanelColours.Light },
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        PickSetting(app, "Each monitor shows only its own windows");
+        PickSetting(app, "Follow Windows");
+        WaitUntil(
+            "unticked and Follow Windows again: the defaults are saved",
+            () => TestedApp.SavedSettings() == new Settings(),
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+
+        // In the test copy's own registry key, never Windows'.
+        app.PickInSettings("Start with Windows");
+        WaitUntil("its Start with Windows writes the test copy's Run value", () => TestedApp.Autostart.IsOn, () => $"the Run value is {TestedApp.RunValue() ?? "none"}");
+        CheckSettingsWindow(app, "and shows it ticked", on: [.. defaults, "Start with Windows"], greyedOut: activeMonitor);
+        app.PickInSettings("Start with Windows");
+        WaitUntil("unticked, it deletes the Run value", () => TestedApp.RunValue() == null, () => $"the Run value is {TestedApp.RunValue()}");
+
+        app.Click(TrayMenuItem.Settings);
+        Thread.Sleep(Settle);
+        Check(app.SettingsWindows().Count == 1, "Settings... again while it's open: still one window", $"{app.SettingsWindows().Count} settings windows");
+        app.CloseSettings();
+        WaitUntil("its close button closes it", () => app.SettingsWindows().Count == 0, () => $"{app.SettingsWindows().Count} settings windows");
+        CheckFrontNotTaken(app, "the window in front is still the same");
+    }
+
+    // A pick or a tick in the settings window, waited for until the test copy has saved it,
+    // as ClickSetting does for the menu.
+    private static void PickSetting(TestedApp app, string name)
+    {
+        int before = app.SettingsHandled;
+        app.PickInSettings(name);
+        WaitUntil($"the settings window's \"{name}\" is used and saved", () => app.SettingsHandled > before, app.State);
+    }
+
+    // The settings window's controls: these picked or ticked and the others not, these greyed
+    // out and the others not.
+    private static void CheckSettingsWindow(TestedApp app, string what, string[] on, string[] greyedOut)
+    {
+        string[] all =
+        [
+            "Every monitor", "The active monitor only", "The mouse's monitor", "The front window's monitor",
+            "Each monitor shows only its own windows", "See-through", "Blurred", "Solid", "Follow Windows", "Dark", "Light",
+            "Start with Windows",
+        ];
+        Dictionary<string, ControlView> controls = [];
+        WaitUntil(
+            what,
+            () =>
+            {
+                controls = app.SettingsControls();
+                return controls.Count == all.Length
+                    && all.All(name => controls.TryGetValue(name, out ControlView? control)
+                        && control.IsOn == on.Contains(name)
+                        && control.IsEnabled != greyedOut.Contains(name));
+            },
+            () => controls.Count == 0
+                ? "the settings window isn't open"
+                : string.Join("; ", controls.Select(pair => $"{pair.Key}{(pair.Value.IsOn ? " (on)" : "")}{(pair.Value.IsEnabled ? "" : " (greyed out)")}")));
+    }
+
+    // WPF centres the window on the mouse's monitor's work area. On a monitor at another scale
+    // than the primary's it centres it at the primary's scale and then resizes it there, so a
+    // few percent off; the mouse moved meanwhile fails it.
+    private static void CheckCentred(nint window)
+    {
+        Screen mouse = MouseScreen();
+        Rectangle area = mouse.WorkingArea;
+        bool found = GetWindowRect(window, out RECT rect);
+        Point middle = new((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2);
+        Point areaMiddle = new(area.Left + (area.Width / 2), area.Top + (area.Height / 2));
+        Check(
+            found
+                && Math.Abs(middle.X - areaMiddle.X) <= area.Width / 20
+                && Math.Abs(middle.Y - areaMiddle.Y) <= area.Height / 20
+                && area.Contains(Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)),
+            $"it shows in the middle of the mouse's monitor's work area, {Where(mouse)}",
+            $"the window {rect.Left},{rect.Top} to {rect.Right},{rect.Bottom}; the work area {area}");
     }
 
     private static void SettingFromTheMenu(TestedApp app)
