@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Before a public release (nothing private)
+- Now: New GitHub repo (docs/decisions.md), then the first release
 - Next: none
 - Updated: 2026-12-12
 
@@ -37,4 +37,4 @@ Items only this project needs before going public go here; /release adds the sta
 - [x] README follows the README rule (trim-readme skill). Checked 2026-12-12: already fits (63 lines, longest section Install at 18, install from line 19).
 - [x] Docs checked against the code by a fresh subagent. Done 2026-12-12: 14 findings, all decided; docs/research/docs-review.md.
 - [x] CHANGELOG.md started, the first version under Unreleased (2026-12-12)
-- [ ] Nothing private in the files or the history (last)
+- [x] Nothing private in the files or the history (last). Done 2026-12-12: text and history clean; tile titles in the picture named other projects, now blurred, and the public repo is a new one with the history rewritten (docs/decisions.md).

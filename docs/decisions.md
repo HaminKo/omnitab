@@ -2,6 +2,13 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-12: The public repo is a new GitHub repo with the history rewritten; the old one stays private as omnitab-archive
+- The "Nothing private" check (before a public release) found the text of the files and the history clean, but in the README picture (docs/images/desktop.png) the titles of the middle monitor's tiles named the owner's other projects: about 5 px tall, yet partly readable when zoomed. Those titles are now blurred (their icons kept, nothing else changed), and the picture's commit was rewritten to hold the blurred copy; only it and the commits after it got new IDs.
+- The repo on GitHub is renamed omnitab-archive and stays private with the old history; a new repo takes the old name and gets the rewritten history, so the old picture is in none of its commits.
+- Reason: a fix in a new commit leaves the old picture one click away in the file's history on GitHub; a force push to the same repo leaves the old commit reachable by its ID, and short IDs can be guessed once the repo is public.
+- Decided by: the owner ("go with your suggestions", 2026-12-12; Claude's suggestions).
+- Rejected: a new repo with one clean commit (the public repo would lose its history); blurring in a new commit only; leaving the picture as it was (the names are tiny, but they stay out of the repo); force-pushing the rewritten history to the same repo. Kept as they are: the repo's commit identity on every commit (chosen for this repo on 2026-12-01), and the readable titles on the other monitors' panels (left unblurred when the picture was made).
+
 ## 2026-12-12: MIT license, copyright "the OmniTab authors"
 - LICENSE at the repo root holds the standard MIT text, "Copyright (c) 2026 the OmniTab authors"; the README names it in a "License" section after Credits.
 - Reason: the shortest common license; anyone may use and change the code as long as the notice stays; the same license as .NET, WPF and Windows Forms, the only things in Credits the program ships with, so nothing clashes. "The OmniTab authors" (the form big projects use, such as "The Go Authors") because the GitHub login stays out of tracked files; the copyright doesn't depend on the line.
@@ -10,6 +17,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 
 ## 2026-12-12: The README's first picture is the owner's own desktop, with the switcher on all four monitors
 - docs/images/desktop.png: the owner's screenshot of every monitor with the switcher open, scaled to 2000 px wide, the gaps between the monitors transparent. Blurred in the copy: everything outside the panels (the owner's windows, a game among them), and inside them the tiles of private windows (games, another of the owner's projects, the Notepad windows, a chat server). The full-size original stays out of the repo. The GUI test's `switcher` close-up stays below it.
+- Added the same day by the "Nothing private" check: the titles on the middle monitor's panel blurred too, as they named other projects (entry above).
 - Decided by: the owner (the picture "is fine", then "blur if things are an issue", 2026-12-12; the parts to blur were Claude's suggestion).
 - Rejected: retaking it on an empty virtual desktop with only plain windows (the retake still showed the same windows); a GUI-test picture of every monitor with test windows only (clean and repeatable, but not a real desktop).
 
