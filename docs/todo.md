@@ -1,5 +1,5 @@
 ## Where we are
-- Now: Before a public release (CHANGELOG)
+- Now: Before a public release (nothing private)
 - Next: none
 - Updated: 2026-12-12
 
@@ -36,5 +36,5 @@ Items only this project needs before going public go here; /release adds the sta
 - [x] Screenshot in the README: docs/images/desktop.png, the owner's four monitors with private parts blurred, plus the switcher.png close-up (2026-12-12)
 - [x] README follows the README rule (trim-readme skill). Checked 2026-12-12: already fits (63 lines, longest section Install at 18, install from line 19).
 - [x] Docs checked against the code by a fresh subagent. Done 2026-12-12: 14 findings, all decided; docs/research/docs-review.md.
-- [ ] CHANGELOG.md started, the first version under Unreleased
+- [x] CHANGELOG.md started, the first version under Unreleased (2026-12-12)
 - [ ] Nothing private in the files or the history (last)

@@ -74,6 +74,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 
 ## Project docs
 - README.md: the GitHub page. docs/images/: its pictures.
+- CHANGELOG.md: what each version gives users; a change users can see adds a line under Unreleased.
 - docs/guide.md: for users: the settings in the tray menu and the settings file, the log.
 - docs/spec.md: the owner's full spec with agreed changes.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).

@@ -1,0 +1,14 @@
+# Changelog
+
+What each version of OmniTab gives you, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Alt+Tab opens OmniTab's window switcher on every monitor at once, or only on the monitor you're using.
+- Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it.
+- Type part of a window's title or its program's name to keep only the matching windows, then press Enter to switch.
+- Press Delete, or click the X on a tile, to close a window.
+- Each monitor can list all windows, or only the windows on that monitor.
+- The switcher can be see-through, blurred or solid, in light or dark colours.
+- A tray icon with a menu and a settings window. OmniTab can start with Windows, and Pause gives Alt+Tab back to Windows.
