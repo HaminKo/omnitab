@@ -1,5 +1,5 @@
 ## Where we are
-- Now: First release 0.1.0 (docs/release.md); no to-dos open
+- Now: No to-dos open (0.1.0 released 2026-12-12)
 - Next: none
 - Updated: 2026-12-12
 
