@@ -1,5 +1,5 @@
 ## Where we are
-- Now: New GitHub repo (docs/decisions.md), then the first release
+- Now: First release 0.1.0 (docs/release.md); no to-dos open
 - Next: none
 - Updated: 2026-12-12
 

@@ -2,7 +2,7 @@
 
 On 2026-12-12 a fresh subagent checked README.md and docs/guide.md against the code. It read files only and changed nothing. The owner decides each finding; the decision is written under it. Line numbers are those of 2026-12-12, before any fix.
 
-Result: no claim contradicts the code. The findings are gaps and wording. All 14 decided on 2026-12-12; one question carried to the release (finding 10: the runtime's notice files with the download).
+Result: no claim contradicts the code. The findings are gaps and wording. All 14 decided on 2026-12-12; one question carried to the release (finding 10: the runtime's notice files with the download; decided there, see finding 10).
 
 ## Findings, most important first
 1. **Missing: uninstall can leave the Start with Windows entry behind.** README "Uninstall" step 1 says untick Start with Windows if it's ticked. The tick shows only when the Run value is this exe and Task Manager hasn't turned it off (`Autostart.IsOn`), so the Run value `OmniTab` stays when Task Manager or Settings turned it off, or when it was ticked from another copy (a moved exe, a `dotnet run` build). Only an untick (`Autostart.Set(false)`) deletes it. Checked in the code by the main session too.
@@ -24,7 +24,7 @@ Result: no claim contradicts the code. The findings are gaps and wording. All 14
 9. **Minor: guide.md "stays open until you press Enter or Esc"** (typed search). A click on a tile or another window coming to the front also ends it.
    - Decision (owner, 2026-12-12): fixed with finding 4: the bullet ends "and the switcher stays open"; the paragraph above says how it closes.
 10. **Minor: Credits.** Complete for the app. MSTest also brings, for the tests only: Microsoft.ApplicationInsights, Microsoft.DiaSymReader, the VSTest packages and Microsoft.CodeCoverage (all MIT). "Its own Microsoft license" is right for Microsoft.Testing.Extensions.CodeCoverage but not for Microsoft.CodeCoverage (MIT). For the release: the self-contained exe holds the .NET runtime, whose runtime pack carries THIRD-PARTY-NOTICES.TXT; a download should go with that notice.
-    - Decision (owner, 2026-12-12): the MSTest line fixed ("other Microsoft packages, all MIT except its code coverage extension", linked to Microsoft.Testing.Extensions.CodeCoverage on nuget.org; licenses read from the local NuGet cache). The runtime's notice files with the download: a question for the release's planning step.
+    - Decision (owner, 2026-12-12): the MSTest line fixed ("other Microsoft packages, all MIT except its code coverage extension", linked to Microsoft.Testing.Extensions.CodeCoverage on nuget.org; licenses read from the local NuGet cache). The runtime's notice files with the download: a question for the release's planning step. Decided at the release (owner, 2026-12-12): each release ships `THIRD-PARTY-NOTICES.txt` beside the exe, written by tools/make-notices.ps1 (docs/decisions.md).
 11. **Minor: README "the libraries the exe unpacked at its first start".** Each new build unpacks into its own subfolder of `%TEMP%\.net\OmniTab` (10 on this PC); the command deletes them all.
     - Decision (owner, 2026-12-12): fixed with finding 1: "the libraries the exe unpacked", without "at its first start".
 12. **Missing (minor): how to update.** Exit OmniTab, then put the new exe at the same path; Start with Windows holds the path.

@@ -4,6 +4,8 @@ What each version of OmniTab gives you, newest first. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 ### Added
 - Alt+Tab opens OmniTab's window switcher on every monitor at once, or only on the monitor you're using.
 - Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it.

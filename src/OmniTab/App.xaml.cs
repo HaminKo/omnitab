@@ -295,7 +295,7 @@ public partial class App : Application
     }
 
     // The git commit this copy was built from, which the .NET SDK adds after a + to the
-    // version ("1.0.0+8e8d98e..."); changes not yet committed then don't show.
+    // version ("0.1.0+8e8d98e..."); changes not yet committed then don't show.
     private static string BuiltFrom()
     {
         string version = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";

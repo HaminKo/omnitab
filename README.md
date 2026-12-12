@@ -18,23 +18,25 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 
 ## Install
 
-OmniTab runs on Windows 11. There's no download yet: you build it from this repo, which needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The exe it makes runs without .NET.
+OmniTab runs on Windows 11.
 
-1. Clone this repo. In PowerShell, in the repo's folder, run:
-
-   ```powershell
-   dotnet publish src/OmniTab -p:PublishProfile=win-x64
-   ```
-
-   This makes `publish\OmniTab.exe`, one file with everything OmniTab needs.
-2. Copy `OmniTab.exe` to a folder where it can stay, and start it. Its icon appears in the tray, by the clock; if you don't see it, click the ^ arrow there.
+1. Download `OmniTab.exe` from the [latest release](../../releases/latest). It's one file with everything OmniTab needs; you don't need to install .NET.
+2. Put it in a folder where it can stay, and start it. Windows may say it protected your PC, because the exe isn't signed: click More info, then Run anyway. OmniTab's icon appears in the tray, by the clock; if you don't see it, click the ^ arrow there.
 3. To start OmniTab each time you sign in, click its tray icon and tick Start with Windows.
 
-To update, choose Exit in OmniTab's tray menu, put the new `OmniTab.exe` in place of the old one, and start it.
+To update, choose Exit in OmniTab's tray menu, put the new `OmniTab.exe` in place of the old one, and start it. What each version changed: [CHANGELOG.md](CHANGELOG.md).
 
 OmniTab runs in the tray, without a main window. To end it, click its tray icon and choose Exit. What it does is written to a log file: see [the guide](docs/guide.md#log).
 
-To try it without making the exe, run `dotnet run --project src/OmniTab` in the repo's folder. It runs until you choose Exit.
+### Build it yourself
+
+With the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), clone this repo, and in PowerShell, in the repo's folder, run:
+
+```powershell
+dotnet publish src/OmniTab -p:PublishProfile=win-x64
+```
+
+This makes `publish\OmniTab.exe`. To try OmniTab without making the exe, run `dotnet run --project src/OmniTab`; it runs until you choose Exit.
 
 ## Settings
 
@@ -57,7 +59,7 @@ While a program that runs as administrator is in front, Windows hides its key pr
 
 ## Credits
 
-- [.NET](https://github.com/dotnet/runtime), [WPF](https://github.com/dotnet/wpf) and [Windows Forms](https://github.com/dotnet/winforms) by Microsoft and the .NET Foundation, MIT license.
+- [.NET](https://github.com/dotnet/runtime), [WPF](https://github.com/dotnet/wpf) and [Windows Forms](https://github.com/dotnet/winforms) by Microsoft and the .NET Foundation, MIT license. `OmniTab.exe` contains them; their licenses and third-party notices come with each release as `THIRD-PARTY-NOTICES.txt`.
 - [MSTest](https://github.com/microsoft/testfx) by Microsoft, MIT license (only for the tests; it brings other Microsoft packages, all MIT except its [code coverage extension](https://www.nuget.org/packages/Microsoft.Testing.Extensions.CodeCoverage), which has its own Microsoft license).
 - [Mono.Cecil](https://github.com/jbevain/cecil) by Jb Evain, MIT license (comes with MSTest, only for the tests).
 

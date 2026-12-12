@@ -23,6 +23,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
   - Screenshots, when a step changes the look: `dotnet run --project src/GuiTest -- screenshots` (all thirteen; eight took 6.6 s, measured 2026-12-06; not at the same time as the GUI test), or by name: `scale` (the panel on a monitor at another scale than the primary's, skipped without one), `switcher` or `minimized` (the primary's), `hover` (the primary's with tile 2's X under the mouse), `empty` (the window filter's "No windows on this monitor" panel on the first monitor that isn't the primary, skipped with one), `search` and `search-none` (the primary's after typing "window 2" and "window x": the search line over one tile, and over "No windows match"), `light` and `blurred` (the primary's, in light colours, and blurred in dark), `menu` and `menu-light` (the tray menu with its Look submenu, dark and light, about 750 x 830 px), `settings` and `settings-light` (the settings window, dark, and light after a change while open, about 840 x 1200 px). Saved to `$env:TEMP\omnitab-gui` as PNGs, up to 1640 x 1220 px, about 2,700 tokens each (estimate). A backdrop covers the primary monitor meanwhile, and for `scale` and `empty` their monitors too. Read only the ones the change affects.
 - Run: `dotnet run --project src/OmniTab` (waits until Exit in the tray icon's menu). Its log: `$env:LOCALAPPDATA\OmniTab\omnitab.log`.
 - Publish: `dotnet publish src/OmniTab -p:PublishProfile=win-x64` makes `publish\OmniTab.exe` (69.5 MB, 2 to 7 s, measured 2026-12-06), where the owner's everyday copy runs: it fails while that copy runs (ask the owner to Exit it). A published exe in the GUI test: docs/research/build-setup.md.
+- Release steps: docs/release.md, "Making a release".
 - Icons: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1` redraws src/OmniTab/OmniTab.ico and OmniTab-paused.ico; change the script, never the files by hand.
 - Docs to update when behaviour changes: README.md (headline features, install, uninstall and run steps, Credits) and any docs/ pages it links to; when the panels' look changes, copy a new `switcher` screenshot to docs/images/switcher.png (the README's close-up; docs/images/desktop.png, the owner's own picture of every monitor, isn't redrawn); docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
@@ -67,14 +68,15 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Panels stay normal always-on-top windows (no UI Access); the owner's notification popups step under them by the title "OmniTab switcher", so keep that title.
 - Pause removes the hook and ignores switcher commands until it's clicked again.
 - Start with Windows' tick also reads Task Manager's StartupApproved value (odd first byte = off), and a click deletes that value.
-- Publish: a self-contained single-file exe, compressed, run every day from publish\. No version number yet: the log's start line shows the commit.
+- Publish: a self-contained single-file exe, compressed, run every day from publish\. Version numbers (Semantic Versioning) from 0.1.0, only in Directory.Build.props; a release ships OmniTab.exe and THIRD-PARTY-NOTICES.txt.
 - OmniTab's icon: three white tiles on blue (grey while paused), one drawing for the exe and the tray.
-- Private repo for now, maybe public later.
+- Public repo from the first release (0.1.0); the old private one, with the history before a picture was blurred, is kept as an archive.
 - MIT license, copyright "the OmniTab authors" (no personal name or login).
 
 ## Project docs
 - README.md: the GitHub page. docs/images/: its pictures.
 - CHANGELOG.md: what each version gives users; a change users can see adds a line under Unreleased.
+- docs/release.md: how a release is made.
 - docs/guide.md: for users: the settings in the tray menu and the settings file, the log.
 - docs/spec.md: the owner's full spec with agreed changes.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).

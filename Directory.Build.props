@@ -12,5 +12,8 @@
     <!-- Release builds (the published exe) keep the debug info inside each dll: line numbers
          in the log's errors, without .pdb files beside the exe. -->
     <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
+    <!-- The version people download (CHANGELOG.md), raised at each release (docs/release.md).
+         The SDK adds the commit after a +: the exe's Details show "0.1.0+<commit>". -->
+    <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>
