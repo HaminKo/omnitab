@@ -1,15 +1,16 @@
 ## Where we are
 - Now: To do 14, step C (the switcher stays open once typed)
-- Next: none
+- Next: To do 15 (searching by the program's name)
 - Updated: 2026-12-11
 
 ## To do
-Next number: 15. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
+Next number: 16. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
 
 ### Bugs me
 - To do 14: Searching windows by typing (large; user 2026-12-11): docs/todo/14-search-by-typing.md
+- To do 15: Searching windows by their program's name too (medium; user 2026-12-11): docs/todo/15-search-by-program.md
 
 ### Someday
 
