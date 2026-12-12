@@ -38,4 +38,10 @@ public enum SwitchCommand
     /// Ctrl+Alt+Del): close the switcher without switching.
     /// </summary>
     CancelAltLost,
+
+    /// <summary>A letter, digit or Space: add it to the search (<see cref="KeyResult.Typed"/>).</summary>
+    Type,
+
+    /// <summary>Backspace: remove the search's last character.</summary>
+    Erase,
 }

@@ -13,7 +13,8 @@ public readonly record struct KeyEvent(int VirtualKey, bool IsDown, bool AltDown
 /// <summary>What to do with a key.</summary>
 /// <param name="Swallow">Keep the key from Windows and the program in front.</param>
 /// <param name="Command">What to tell the switcher.</param>
-public readonly record struct KeyResult(bool Swallow, SwitchCommand Command);
+/// <param name="Typed">For <see cref="SwitchCommand.Type"/>: the character, in lower case; else '\0'.</param>
+public readonly record struct KeyResult(bool Swallow, SwitchCommand Command, char Typed = '\0');
 
 /// <summary>What the timer's Alt check found.</summary>
 /// <param name="Command">What to tell the switcher.</param>
@@ -29,8 +30,9 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// Alt is never swallowed, and every other key goes one way from its press to its
 /// release (swallowed or passed on, never mixed), so no program and no key state in
 /// Windows sees a press without its release. While switching, every key but the
-/// modifiers is swallowed, and Delete closes the selected window; switching ends with the last Alt key's release (or the timer's
-/// Alt check when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
+/// modifiers is swallowed, Delete closes the selected window, and letters, digits and Space
+/// type a search; switching ends with the last Alt key's release (or the timer's Alt check
+/// when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
 /// </summary>
 public sealed class KeyRules
 {
@@ -83,12 +85,12 @@ public sealed class KeyRules
 
         // A swallowed key stays swallowed while held, also after the switcher closed.
         bool wasSwitching = IsSwitching;
-        SwitchCommand command = CommandFor(key);
+        (SwitchCommand command, char typed) = CommandFor(key);
         bool swallow = command != SwitchCommand.None
             || _swallowedKeys.Contains(key.VirtualKey)
             || (wasSwitching && !IsModifier(key.VirtualKey));
         (swallow ? _swallowedKeys : _passedKeys).Add(key.VirtualKey);
-        return new KeyResult(swallow, command);
+        return new KeyResult(swallow, command, typed);
     }
 
     /// <summary>
@@ -136,24 +138,32 @@ public sealed class KeyRules
             or VirtualKeys.LeftWindows or VirtualKeys.RightWindows;
     }
 
-    // Only Tab, the arrows, Delete and Esc do something while switching. Ctrl+Alt+Tab stays
-    // Windows' own, and so does Alt+Tab with an Alt press the hook didn't see: Windows'
-    // switcher may be open then. Delete closes one window per press: not its repeats, so a
-    // held key can't close a row of windows, and not with Ctrl, so Ctrl+Alt+Del never does.
-    private SwitchCommand CommandFor(KeyEvent key)
+    // Only Tab, the arrows, Delete, Esc, Backspace and the keys that type do something while
+    // switching. Ctrl+Alt+Tab stays Windows' own, and so does Alt+Tab with an Alt press the
+    // hook didn't see: Windows' switcher may be open then. Delete closes one window per press:
+    // not its repeats, so a held key can't close a row of windows, and not with Ctrl, so
+    // Ctrl+Alt+Del never does. A held letter or Backspace repeats, as in a text box.
+    private (SwitchCommand Command, char Typed) CommandFor(KeyEvent key)
     {
         if (!IsSwitching)
         {
             if (key.VirtualKey == VirtualKeys.Tab && key.AltDown && _altKeysDown.Count > 0 && !key.CtrlDown)
             {
                 IsSwitching = true;
-                return key.ShiftDown ? SwitchCommand.OpenBack : SwitchCommand.OpenForward;
+                return (key.ShiftDown ? SwitchCommand.OpenBack : SwitchCommand.OpenForward, '\0');
             }
 
-            return SwitchCommand.None;
+            return (SwitchCommand.None, '\0');
         }
 
-        return key.VirtualKey switch
+        // Not with Ctrl: Ctrl+Alt+letter is another program's shortcut, or a character of
+        // AltGr's on some layouts, rather than a search.
+        if (!key.CtrlDown && TypedBy(key.VirtualKey) is char typed)
+        {
+            return (SwitchCommand.Type, typed);
+        }
+
+        SwitchCommand command = key.VirtualKey switch
         {
             VirtualKeys.Tab => key.ShiftDown ? SwitchCommand.Back : SwitchCommand.Forward,
             VirtualKeys.Left => SwitchCommand.Back,
@@ -162,7 +172,24 @@ public sealed class KeyRules
             VirtualKeys.Down => SwitchCommand.Down,
             VirtualKeys.Delete when !key.CtrlDown && !_swallowedKeys.Contains(key.VirtualKey) => SwitchCommand.CloseWindow,
             VirtualKeys.Escape => Close(SwitchCommand.Cancel),
+            VirtualKeys.Backspace => SwitchCommand.Erase,
             _ => SwitchCommand.None,
+        };
+        return (command, '\0');
+    }
+
+    // The character a key types into the search, in lower case, as titles are matched with
+    // case ignored; null for a key that types none. From the key's code, not the layout's
+    // character, so the US and Korean layouts type the same letters (docs/decisions.md).
+    private static char? TypedBy(int virtualKey)
+    {
+        return virtualKey switch
+        {
+            >= VirtualKeys.A and <= VirtualKeys.Z => (char)('a' + (virtualKey - VirtualKeys.A)),
+            >= VirtualKeys.Digit0 and <= VirtualKeys.Digit0 + 9 => (char)('0' + (virtualKey - VirtualKeys.Digit0)),
+            >= VirtualKeys.NumPad0 and <= VirtualKeys.NumPad0 + 9 => (char)('0' + (virtualKey - VirtualKeys.NumPad0)),
+            VirtualKeys.Space => ' ',
+            _ => null,
         };
     }
 

@@ -41,7 +41,11 @@ internal sealed class Overlay : Window
     private const double CloseGlyphSize = 10;
     private const double CloseCornerRadius = 4;
 
-    private const string NoWindowsText = "No windows on this monitor";
+    /// <summary>A panel's line when its monitor has no windows (the window filter).</summary>
+    public const string NoWindowsText = "No windows on this monitor";
+
+    /// <summary>A panel's line when none of its windows match the search.</summary>
+    public const string NoMatchText = "No windows match";
 
     // A panel's title, once it has its monitor; a spare's is GuiTestContract.SpareTitle.
     private const string PanelTitle = "OmniTab switcher";
@@ -230,9 +234,9 @@ internal sealed class Overlay : Window
     /// </summary>
     /// <param name="windows">The windows, in the switcher's order.</param>
     /// <param name="selected">The selected window's place in the list; -1 for none.</param>
-    /// <param name="sayIfEmpty">Without windows, show a line that this monitor has none (the window filter).</param>
+    /// <param name="emptyText">Without windows, the line to show instead (<see cref="NoWindowsText"/>, <see cref="NoMatchText"/>); null to show nothing.</param>
     /// <param name="look">Its background and colours.</param>
-    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, bool sayIfEmpty, PanelLook look)
+    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, string? emptyText, PanelLook look)
     {
         ReleaseThumbnails();
         _canvas.Children.Clear();
@@ -266,12 +270,12 @@ internal sealed class Overlay : Window
         TileLayout layout = TileLayout.Arrange(sizes, maxPanel, TileMetrics.ForScale(scale));
         if (layout.Tiles.Count == 0)
         {
-            if (!sayIfEmpty)
+            if (emptyText == null)
             {
                 return false;
             }
 
-            PrepareMessage(NoWindowsText);
+            PrepareMessage(emptyText);
             return true;
         }
 

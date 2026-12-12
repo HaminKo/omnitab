@@ -30,7 +30,7 @@ internal sealed class KeyboardHook : IDisposable
     private static readonly INPUT[] HarmlessKeyPressAndRelease = [HarmlessKeyInput(0), HarmlessKeyInput(KEYEVENTF_KEYUP)];
 
     private readonly KeyRules _rules = new();
-    private readonly Action<SwitchCommand> _onCommand;
+    private readonly Action<SwitchCommand, char> _onCommand;
     private readonly Action<bool> _onReinstalled;
     private readonly Action<DateTime, long, bool> _onOpenKeySent;
 
@@ -44,7 +44,10 @@ internal sealed class KeyboardHook : IDisposable
     // Used only on the hook's thread.
     private nint _hook;
 
-    /// <param name="onCommand">Called on the hook's thread for each command; must return at once.</param>
+    /// <param name="onCommand">
+    /// Called on the hook's thread for each command, with the character a
+    /// <see cref="SwitchCommand.Type"/> typed ('\0' for the others); must return at once.
+    /// </param>
     /// <param name="onReinstalled">
     /// Called on the hook's thread after the hook was found missing and installed again
     /// (true) or couldn't be (false, tried again at the next Alt press); must return at once.
@@ -54,7 +57,7 @@ internal sealed class KeyboardHook : IDisposable
     /// clock time, the ms from the Tab until the press returned, and whether Alt was still
     /// down then; must return at once.
     /// </param>
-    public KeyboardHook(Action<SwitchCommand> onCommand, Action<bool> onReinstalled, Action<DateTime, long, bool> onOpenKeySent)
+    public KeyboardHook(Action<SwitchCommand, char> onCommand, Action<bool> onReinstalled, Action<DateTime, long, bool> onOpenKeySent)
     {
         _onCommand = onCommand;
         _onReinstalled = onReinstalled;
@@ -157,7 +160,7 @@ internal sealed class KeyboardHook : IDisposable
     private void CheckAlt()
     {
         AltCheckResult check = _rules.OnAltCheck(IsDown(VirtualKeys.Alt));
-        Send(check.Command);
+        Send(check.Command, '\0');
         if (check.HookMissedAlt)
         {
             // The old one first: two hooks of OmniTab's at once would each see every key.
@@ -189,7 +192,7 @@ internal sealed class KeyboardHook : IDisposable
                 AltDown: (key.flags & LLKHF_ALTDOWN) != 0,
                 ShiftDown: IsDown(VirtualKeys.Shift),
                 CtrlDown: IsDown(VirtualKeys.Control)));
-            Send(result.Command);
+            Send(result.Command, result.Typed);
             if (result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
             {
                 // Not sent here: SendInput waits for every program's keyboard hook, and right
@@ -240,11 +243,11 @@ internal sealed class KeyboardHook : IDisposable
         };
     }
 
-    private void Send(SwitchCommand command)
+    private void Send(SwitchCommand command, char typed)
     {
         if (command != SwitchCommand.None)
         {
-            _onCommand(command);
+            _onCommand(command, typed);
         }
     }
 

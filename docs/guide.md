@@ -49,6 +49,16 @@ The menu and the settings window save the settings in `%APPDATA%\OmniTab\setting
 
 You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each change in its menu or settings window writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next change in the menu or the settings window keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
 
+## Searching by typing
+
+While the switcher shows, keep holding Alt and type part of a window's title, such as "note" for Notepad or a document called "Meeting notes". Only the windows whose title holds the text stay, in the same order; upper and lower case don't matter. The first match is selected, or the second when the first is the window you're in, so letting go of Alt switches as usual. Tab and the arrow keys move among the matches.
+
+- Backspace takes back the last letter; with nothing left, every window shows again.
+- Letters, digits and Space type. They are read from the keys, so typing works the same with a Korean keyboard layout, but a title in Hangul can't be found this way.
+- With Each monitor shows only its own windows, each monitor searches its own windows.
+- A panel without a match says "No windows match"; letting go of Alt there switches to nothing, and Esc closes the switcher as usual.
+- The next Alt+Tab starts without a search. Delete still closes the selected window while you search.
+
 ## Closing windows
 
 While the switcher shows, press Delete to close the selected window, the way its title bar's X does. The switcher stays open: the window's tile goes once the window has closed, and the next tile takes its place, selected. Letting go of Alt then switches as usual.
@@ -62,7 +72,7 @@ With the mouse, point at a tile: an X shows at the right end of its title. Click
 
 ## Log
 
-OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from, the git commit its code is based on, and the panels it made, one per monitor, plus a hidden spare for a monitor plugged in later; each Alt+Tab with its window list and how long each part of opening and showing took; each switch with its time, which way worked and how long each of its steps took; the key press OmniTab sends at an Alt+Tab, when it was slow or may have come after Alt's release; each display change (a monitor plugged in or out) or work-area change (the taskbar moved or appeared), which panels were kept, made or closed after one (and when a new spare was made), and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
+OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from, the git commit its code is based on, and the panels it made, one per monitor, plus a hidden spare for a monitor plugged in later; each Alt+Tab with its window list and how long each part of opening and showing took; each switch with its time, which way worked and how long each of its steps took; each key typed to search, with the search text so far and how many windows match; the key press OmniTab sends at an Alt+Tab, when it was slow or may have come after Alt's release; each display change (a monitor plugged in or out) or work-area change (the taskbar moved or appeared), which panels were kept, made or closed after one (and when a new spare was made), and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
 
 To watch it while you use OmniTab, in PowerShell:
 

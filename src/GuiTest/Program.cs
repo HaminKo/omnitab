@@ -22,6 +22,9 @@ namespace GuiTest;
 /// </summary>
 internal static class Program
 {
+    // The test copy's log line at the test's display change at which every monitor counts as new.
+    private const string EveryMonitorNew = " The display changed (WM_DISPLAYCHANGE), every monitor counting as new (from the test).";
+
     // A command that changes nothing can't be waited for; this long is plenty for OmniTab
     // to have handled it (it takes a few milliseconds).
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(300);
@@ -85,6 +88,7 @@ internal static class Program
             OpenMoveAndCancel(app);
             OpenBackward(app);
             DisplayChange(app);
+            SearchByTyping(app, windows);
             ReadAgainAfterChange(app);
             SwitchWithAlt(app, windows);
             ClickMinimized(app, windows);
@@ -219,7 +223,6 @@ internal static class Program
     private static void DisplayChange(TestedApp app)
     {
         const string displayChanged = " The display changed (WM_DISPLAYCHANGE).";
-        const string everyMonitorNew = " The display changed (WM_DISPLAYCHANGE), every monitor counting as new (from the test).";
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         MoveAndCheck(app, SwitchCommand.Forward, 1, "Tab selects tile 2");
@@ -239,8 +242,8 @@ internal static class Program
         app.SendNewMonitorsChange();
         WaitUntil(
             "the test copy logs a display change with every monitor new",
-            () => app.LastLines.Any(line => line.EndsWith(everyMonitorNew, StringComparison.Ordinal)),
-            () => $"no line \"...{everyMonitorNew}\"");
+            () => app.LastLines.Any(line => line.EndsWith(EveryMonitorNew, StringComparison.Ordinal)),
+            () => $"no line \"...{EveryMonitorNew}\"");
         WaitUntil("that display change hides it", () => !app.IsSwitcherShown(), app.State);
 
         // The log's split of the time, for a slow Alt+Tab after plugging in a monitor (To do 11).
@@ -259,7 +262,7 @@ internal static class Program
             "one of the new panels is the spare one",
             $"the spare was {spare:X}; panels now: {string.Join(", ", app.Switchers().Select(hwnd => $"{hwnd:X}"))}; {app.Spares().Count} spare windows");
         Check(
-            LineAfter(app, everyMonitorNew, "; the spare panel, moved there in ").Length > 0,
+            LineAfter(app, EveryMonitorNew, "; the spare panel, moved there in ").Length > 0,
             "and the log says so",
             "no line \"      New:  ...; the spare panel, moved there in ...\"");
         app.Send(SwitchCommand.Cancel);
@@ -278,8 +281,113 @@ internal static class Program
         // so the next steps start with the panels they keep.
         WaitUntil(
             "and the monitors are read again 1 s later, every one new",
-            () => LineAfter(app, everyMonitorNew, " Monitors read again ").Contains(": they differed, ", StringComparison.Ordinal),
-            () => $"after \"...{everyMonitorNew}\": {LineAfter(app, everyMonitorNew, " Monitors read again ")}");
+            () => LineAfter(app, EveryMonitorNew, " Monitors read again ").Contains(": they differed, ", StringComparison.Ordinal),
+            () => $"after \"...{EveryMonitorNew}\": {LineAfter(app, EveryMonitorNew, " Monitors read again ")}");
+    }
+
+    // Typing while switching leaves, on every panel, the tiles whose title holds the text;
+    // Backspace takes a character back; a text nothing matches has every panel say "No windows
+    // match". The first match is selected, or the second when the first is the window in front.
+    // Releasing Alt switches to the selected match, the next Alt+Tab starts without a search,
+    // and a display change that shows the switcher again keeps it (To do 14). The keys are
+    // posted as the hook sends them: one Type command each, in lower case. Here, before
+    // ReadAgainAfterChange, which waits for the spare panel the display change used.
+    private static void SearchByTyping(TestedApp app, TestWindows windows)
+    {
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        WaitForTiles(app);
+        List<string> all = Titles(app);
+
+        app.Type("window 4");
+        WaitForTitlesOnEvery(app, [TestWindows.TitleOf(4)], "typing \"window 4\" leaves only test window 4's tile");
+        CheckSelected(app, 0, "and selects it");
+        WaitForSearchLine(app, "window 4", "the test copy logs the search");
+
+        app.Send(SwitchCommand.Erase);
+        List<string> holdingWindow = all.Where(title => title.Contains("window ", StringComparison.OrdinalIgnoreCase)).ToList();
+        WaitForTitlesOnEvery(app, holdingWindow, "Backspace leaves \"window \": the tiles whose title holds it, in the same order");
+        CheckSelected(app, 0, "the first is selected, as the window in front (the user's) has no tile");
+
+        app.Type("x");
+        WaitUntil(
+            "\"window x\" matches nothing: every panel shows no tiles and says \"No windows match\"",
+            () => app.ShownSwitchers() is { Count: > 0 } shown && shown.Count == Screen.AllScreens.Length
+                && shown.All(panel => app.Tiles(panel).Count == 0 && TestedApp.SaysNoMatch(panel)),
+            () => Panels(app));
+
+        // One Backspace more than the text has: nothing to take back then.
+        for (int i = 0; i <= "window x".Length; i++)
+        {
+            app.Send(SwitchCommand.Erase);
+        }
+
+        // All five test windows' titles may hold "window ", so the tiles alone can't tell it's empty.
+        WaitForSearchLine(app, "", "Backspace until the search is empty: the test copy logs it");
+        WaitForTitlesOnEvery(app, all, "every tile again");
+        CheckSelected(app, 0, "the first selected again");
+        Thread.Sleep(Settle);
+        Check(
+            app.LastLines.Count(line => line.StartsWith("Search \"\": ", StringComparison.Ordinal)) == 1,
+            "Backspace once more, with nothing to take back, does nothing",
+            "it logged a search again");
+
+        app.Type("2");
+        WaitForTitlesOnEvery(app, [TestWindows.TitleOf(2)], "typing \"2\" leaves test window 2's tile");
+        nint front = GetForegroundWindow();
+        app.Send(SwitchCommand.Switch);
+        WaitUntil("releasing Alt hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        WaitForFront(app, windows.Handles[1], "and brings test window 2, the match, to the front");
+
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        List<TileView> tiles = WaitForTiles(app);
+        Check(tiles[0].Title == TestWindows.TitleOf(2), "without a search, test window 2 first, as the window in front", app.State());
+
+        // Moved away first, so a search that starts the selection anew shows: "window" may
+        // match every tile, test window 2's first.
+        MoveAndCheck(app, SwitchCommand.Forward, 2, "Tab selects tile 3");
+        app.Type("window");
+        WaitForSearchLine(app, "window", "typing \"window\": the test copy logs the search");
+        CheckSelected(app, 1, "the selection starts anew on the second match, as the first, test window 2, is in front");
+
+        app.Type(" 4");
+        WaitForTitlesOnEvery(app, [TestWindows.TitleOf(4)], "\" 4\" more leaves only test window 4's tile");
+        app.SendNewMonitorsChange();
+        WaitUntil("a display change with every monitor new hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        WaitUntil("it shows again", app.IsSwitcherShown, app.State);
+        WaitForTitlesOnEvery(app, [TestWindows.TitleOf(4)], "with the search kept: still only test window 4's tile");
+        CheckSelected(app, 0, "selected");
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+        GiveFrontBack(app, front);
+
+        // Waited for, as at the end of DisplayChange, so the next steps start with the panels
+        // they keep. Unchanged by then: showing again brought the panels up to date.
+        WaitUntil(
+            "the monitors are read again 1 s after the display change, with the switcher closed",
+            () => LineAfter(app, EveryMonitorNew, " Monitors read again ").Length > 0,
+            () => $"no line \"... Monitors read again ...\" after \"...{EveryMonitorNew}\"");
+    }
+
+    // The test copy's log line for a search with this text, after a key typed or Backspace.
+    private static void WaitForSearchLine(TestedApp app, string text, string what)
+    {
+        string prefix = $"Search \"{text}\": ";
+        WaitUntil(
+            what,
+            () => app.LastLines.Any(line => line.StartsWith(prefix, StringComparison.Ordinal)),
+            () => $"no line \"{prefix}...\"");
+    }
+
+    // Every panel shows, one per monitor, each with tiles of these titles, in this order.
+    private static void WaitForTitlesOnEvery(TestedApp app, List<string> expected, string what)
+    {
+        WaitUntil(
+            $"{what}, on every panel",
+            () => app.ShownSwitchers() is { Count: > 0 } shown && shown.Count == Screen.AllScreens.Length
+                && shown.All(panel => app.Tiles(panel).Select(tile => tile.Title).SequenceEqual(expected)),
+            () => $"expected {string.Join(", ", expected.Select(title => $"\"{title}\""))}; {Panels(app)}");
     }
 
     // The first line holding this text after the last line ending with this one; "" for none.
@@ -293,7 +401,7 @@ internal static class Program
     // With the switcher closed, a display or work-area change has the monitors read again 1 s
     // later, and the panels brought up to date only if they differ, so the next Alt+Tab doesn't
     // (To do 11). The changes are fake ones, with the monitors as they are: the panels stay.
-    // The spare panel a new monitor took in DisplayChange is made again 2 s after the last
+    // The spare panel a new monitor took in DisplayChange or SearchByTyping is made again 2 s after the last
     // change in the test copy (10 s in the user's), with the switcher closed (To do 13).
     private static void ReadAgainAfterChange(TestedApp app)
     {
@@ -1224,7 +1332,7 @@ internal static class Program
             List<TileView> tiles = app.Tiles(panel);
             string content = tiles.Count > 0
                 ? "test windows " + string.Join(", ", tiles.Select(tile => $"{NumberOf(tile.Title)}{(tile.IsSelected ? " (selected)" : "")}"))
-                : TestedApp.SaysNoWindows(panel) ? "\"No windows on this monitor\"" : "nothing";
+                : TestedApp.LineOf(panel) is string line ? $"\"{line}\"" : "nothing";
             return $"on {where}: {content}";
         })) + $"; the mouse on {Where(MouseScreen())}";
     }

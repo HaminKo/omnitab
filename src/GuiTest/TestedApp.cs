@@ -36,6 +36,11 @@ internal sealed class TestedApp : IDisposable
     // Overlay.cs's title for the switcher's windows, one per monitor.
     private const string SwitcherTitle = "OmniTab switcher";
 
+    // Overlay.cs's line on a panel without tiles: with the window filter on a monitor without
+    // windows, and while searching when none match.
+    private const string NoWindowsLine = "No windows on this monitor";
+    private const string NoMatchLine = "No windows match";
+
     // SettingsWindow.xaml's title.
     private const string SettingsTitle = "OmniTab settings";
 
@@ -182,6 +187,18 @@ internal sealed class TestedApp : IDisposable
     public void Send(SwitchCommand command)
     {
         Post(GuiTestContract.CommandMessage, (nint)command, command.ToString());
+    }
+
+    /// <summary>
+    /// Posts one Type command per character, in lower case, as the keyboard hook sends them for
+    /// the keys typed while switching.
+    /// </summary>
+    public void Type(string text)
+    {
+        foreach (char typed in text)
+        {
+            Post(GuiTestContract.CommandMessage, (nint)SwitchCommand.Type, $"typing \"{typed}\"", typed);
+        }
     }
 
     /// <summary>
@@ -549,13 +566,25 @@ internal sealed class TestedApp : IDisposable
     /// <summary>Whether a shown panel says its monitor has no windows (the window filter).</summary>
     public static bool SaysNoWindows(nint switcher)
     {
+        return LineOf(switcher) == NoWindowsLine;
+    }
+
+    /// <summary>Whether a shown panel says none of its windows match the search.</summary>
+    public static bool SaysNoMatch(nint switcher)
+    {
+        return LineOf(switcher) == NoMatchLine;
+    }
+
+    /// <summary>The line a shown panel shows instead of tiles; null for none.</summary>
+    public static string? LineOf(nint switcher)
+    {
         if (switcher == 0 || !IsWindowVisible(switcher))
         {
-            return false;
+            return null;
         }
 
         PropertyCondition id = new(AutomationElement.AutomationIdProperty, GuiTestContract.NoWindowsId);
-        return AutomationElement.FromHandle(switcher).FindFirst(TreeScope.Descendants, id) != null;
+        return AutomationElement.FromHandle(switcher).FindFirst(TreeScope.Descendants, id)?.Current.Name;
     }
 
     /// <summary>The switcher's state in words, for a failed check's message.</summary>

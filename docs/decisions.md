@@ -2,6 +2,21 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-11: Once typing started, the switcher stays open after Alt's release; the typed text shows at the top of each panel (To do 14, steps B and C)
+- Step B: a line "Search titles: " and the typed text at the top of each panel, shown only once something was typed, so a plain Alt+Tab looks as before.
+- Step C: once a character was typed in a switch, Alt's release no longer ends it; typing goes on without Alt; Enter or a click on a tile switches; Esc, or another window taking the front, closes it. Esc and Enter end the switch inside the hook's rules, so a hung app can't keep keys swallowed (the lost-Alt check, which ends a switch within 0.5 s, can't work without Alt held). Its other details are decided in its own chat.
+- Replaces "the switcher still closes at Alt's release" in the entry below, and its rejection of staying open.
+- Reason: the owner's first test of step A: typing with Alt held is very hard, and nothing showed what was typed, or that the search looks in the whole title (also the part a tile cuts off).
+- Decided by: the owner ("go with your suggestions", 2026-12-11; Claude's suggestions).
+- Rejected: Ctrl+Alt+Tab, a switcher open from the start (three keys to open, and it doesn't help Alt+Tab then typing; still under Later); a hint line on every Alt+Tab (clutters the quick switch).
+
+## 2026-12-11: Typing while Alt is held narrows the switcher's tiles to the matching titles (To do 14)
+- While switching, A to Z, 0 to 9 (the number pad too) and Space add to a search text; Backspace removes its last character. The keys are read from their virtual-key codes, not the layout's characters, so the US and Korean layouts type the same; Hangul titles can't be found. Letters with Ctrl held don't type. A held key repeats, as in a text box. The keys were swallowed while switching already, so the hook's rules don't change.
+- Each panel lists only the windows whose title holds the text, anywhere, case ignored, in MRU order; with the window filter each monitor searches its own. The selection starts anew at each key, one step from the window in front as at Alt+Tab: the first match, or the second when the first is the window in front. A panel without a match says "No windows match"; Alt's release there switches to nothing. Delete and a display change keep the search; the next Alt+Tab starts without one.
+- The switcher still closes at Alt's release: the thumb holds Alt, so both hands' fingers can type. **Replaced the same day** (entry above): it stays open once typing started, from To do 14 step C on.
+- Decided by: the owner ("go with your suggestions", 2026-12-11; Claude's suggestions).
+- Rejected: the switcher staying open after Alt's release once typing started (keys would be swallowed without Alt held, which removes the safety net that a lost Alt ends the switch within 0.5 s; it needs a new one and its own review, and overlaps the Later item Ctrl+Alt+Tab; a to-do of its own if typing with Alt held is awkward); selecting the first match always (with the window in front matching, releasing Alt would change nothing); matching the program's file name (each window's process would have to be read); remembering the search at the next Alt+Tab.
+
 ## 2026-12-10: A settings window beside the menu, opened by its "Settings..." item (To do 12)
 - "Settings..." at the top of the tray menu opens "OmniTab settings": the display mode, the active monitor (greyed out with Every monitor), the window filter, the Look's Background and Colours, and Start with Windows, each with a short line saying what it does. Pause and Exit stay in the menu only. A change is used and saved at once, through the menu's own code; there's no OK or Cancel. The menu keeps every item; a change in either shows in the other.
 - One window at a time (Settings... again brings it to the front), centred on the mouse's monitor (WPF's CenterScreen), a fixed size, in the taskbar and Alt+Tab like any window; Esc or the close button closes it. Its colours follow the Look's Colours, as the menu's do; its controls are WPF's own Windows 11 (Fluent) style, put in the window's resources (docs/research/tray-menu.md).

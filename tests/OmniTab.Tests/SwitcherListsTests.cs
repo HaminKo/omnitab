@@ -31,6 +31,16 @@ public sealed class SwitcherListsTests
         Window(5, Primary),
     ];
 
+    // For the search, in the switcher's order: 1, in front, 3 and 5 on the primary, 2 on the left, 4 on the right.
+    private static readonly IReadOnlyList<WindowInfo> Titled =
+    [
+        Window(1, Primary) with { Title = "Untitled - Notepad" },
+        Window(2, Left) with { Title = "Inbox - Mail" },
+        Window(3, Primary) with { Title = "Meeting Notes - Word" },
+        Window(4, Right) with { Title = "notes.txt - Notepad" },
+        Window(5, Primary) with { Title = "Downloads - File Explorer" },
+    ];
+
     [TestMethod]
     public void EveryPanelListsEveryWindow()
     {
@@ -459,6 +469,141 @@ public sealed class SwitcherListsTests
         Assert.IsFalse(Open(All, cursor: Primary).IsFiltered);
     }
 
+    [TestMethod]
+    public void ASearchLeavesTheWindowsWhoseTitleHoldsItCaseIgnored()
+    {
+        SwitcherLists lists = OpenTitled(All).WithSearch("note");
+
+        Assert.AreEqual("note", lists.Search);
+        Assert.IsTrue(lists.IsSearching);
+        foreach (PanelList panel in lists.Panels)
+        {
+            CollectionAssert.AreEqual(new nint[] { 1, 3, 4 }, Handles(panel.Windows), "in the switcher's order");
+        }
+
+        CollectionAssert.AreEqual(new nint[] { 1, 3, 4 }, Handles(lists.Matches));
+        Assert.AreEqual(5, lists.WindowCount);
+    }
+
+    [TestMethod]
+    public void ASearchInUpperCaseIsKeptInLowerCase()
+    {
+        SwitcherLists lists = OpenTitled(All).WithSearch("NoTe");
+
+        Assert.AreEqual("note", lists.Search);
+        CollectionAssert.AreEqual(new nint[] { 1, 3, 4 }, Handles(lists.Matches));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void WhenTheWindowInFrontMatchesTheSecondMatchIsSelected(bool backward)
+    {
+        SwitcherLists lists = OpenTitled(All, backward: backward).WithSearch("note");
+
+        Assert.AreEqual(3, lists.Selected?.Handle, "one step from the window in front, also after Alt+Shift+Tab");
+        Assert.IsTrue(lists.Panels.All(panel => lists.ShownSelection(panel) == 1));
+    }
+
+    [TestMethod]
+    public void WhenTheWindowInFrontDoesntMatchTheFirstMatchIsSelected()
+    {
+        SwitcherLists lists = OpenTitled(All).WithSearch("notes");
+
+        CollectionAssert.AreEqual(new nint[] { 3, 4 }, Handles(lists.Matches));
+        Assert.AreEqual(3, lists.Selected?.Handle);
+    }
+
+    [TestMethod]
+    public void TheOnlyMatchIsSelectedEvenWhenItsTheWindowInFront()
+    {
+        SwitcherLists lists = OpenTitled(All).WithSearch("untitled");
+
+        Assert.AreEqual(1, lists.Selected?.Handle);
+    }
+
+    [TestMethod]
+    public void EachSearchStartsTheSelectionAnew()
+    {
+        SwitcherLists first = OpenTitled(All).WithSearch("n");
+        first.MoveForward();
+        first.MoveForward();
+
+        SwitcherLists next = first.WithSearch("no");
+
+        CollectionAssert.AreEqual(new nint[] { 1, 3, 4 }, Handles(next.Matches));
+        Assert.AreEqual(3, next.Selected?.Handle);
+    }
+
+    [TestMethod]
+    public void ASearchWithoutMatchesListsAndSelectsNothing()
+    {
+        SwitcherLists lists = OpenTitled(All).WithSearch("zzz");
+
+        Assert.AreEqual(3, lists.Panels.Count, "the panels stay, to say so");
+        Assert.IsTrue(lists.Panels.All(panel => panel.Windows.Count == 0 && lists.ShownSelection(panel) == -1));
+        Assert.IsNull(lists.Selected);
+        Assert.AreEqual(0, lists.Matches.Count);
+    }
+
+    [TestMethod]
+    public void AnEmptySearchListsEveryWindowFromTheStart()
+    {
+        SwitcherLists searched = OpenTitled(All).WithSearch("note");
+        searched.MoveForward();
+
+        SwitcherLists cleared = searched.WithSearch("");
+
+        Assert.IsFalse(cleared.IsSearching);
+        CollectionAssert.AreEqual(new nint[] { 1, 2, 3, 4, 5 }, Handles(cleared.Panels[0].Windows));
+        Assert.AreEqual(2, cleared.Selected?.Handle, "one step from the window in front");
+    }
+
+    [TestMethod]
+    public void ASearchKeepsThePanelsAndTheActiveOne()
+    {
+        SwitcherLists lists = OpenTitled(All, cursor: Right).WithSearch("note");
+
+        CollectionAssert.AreEqual(new[] { Left, Primary, Right }, lists.Panels.Select(panel => panel.Monitor).ToList());
+        Assert.AreEqual(Right, lists.Active?.Monitor);
+        Assert.IsTrue(lists.Follow(Left.Handle));
+        Assert.AreEqual(Left, lists.Active?.Monitor);
+    }
+
+    [TestMethod]
+    public void WithTheFilterEachPanelSearchesItsOwnWindows()
+    {
+        SwitcherLists lists = OpenTitled(AllFiltered).WithSearch("note");
+
+        Assert.AreEqual(0, lists.Panels[0].Windows.Count, "the left monitor has only the mail");
+        CollectionAssert.AreEqual(new nint[] { 1, 3 }, Handles(lists.Panels[1].Windows));
+        CollectionAssert.AreEqual(new nint[] { 4 }, Handles(lists.Panels[2].Windows));
+        Assert.AreEqual(3, lists.Panels[1].Selected?.Handle, "the window in front is its first");
+        Assert.AreEqual(4, lists.Panels[2].Selected?.Handle);
+        Assert.AreEqual(3, lists.Selected?.Handle, "the primary's panel is active");
+    }
+
+    [TestMethod]
+    public void AfterAClosedWindowTheSearchStays()
+    {
+        SwitcherLists searched = OpenTitled(All).WithSearch("note");
+
+        SwitcherLists after = searched.WithWindows(Without(Titled, 3));
+
+        Assert.AreEqual("note", after.Search);
+        CollectionAssert.AreEqual(new nint[] { 1, 4 }, Handles(after.Panels[0].Windows));
+        Assert.AreEqual(4, after.Selected?.Handle, "the next match takes the closed one's place");
+        Assert.AreEqual(4, after.WindowCount);
+    }
+
+    [TestMethod]
+    public void AfterAClosedWindowTheClearedSearchStartsFromTheWindowsLeft()
+    {
+        SwitcherLists after = OpenTitled(All).WithSearch("note").WithWindows(Without(Titled, 2));
+
+        CollectionAssert.AreEqual(new nint[] { 1, 3, 4, 5 }, Handles(after.WithSearch("").Matches));
+    }
+
     private static WindowInfo Window(int handle, MonitorInfo monitor)
     {
         return new WindowInfo { Handle = handle, IsVisible = true, Title = $"Window {handle} on {monitor.Handle}", Monitor = monitor.Handle };
@@ -478,5 +623,11 @@ public sealed class SwitcherListsTests
         Settings settings, MonitorInfo cursor, MonitorInfo? front = null, bool frontIsFirst = true, bool backward = false)
     {
         return SwitcherLists.Open(Five, Three, settings, cursor.Handle, front?.Handle ?? 0, frontIsFirst, backward);
+    }
+
+    // Window 1, in front, is first.
+    private static SwitcherLists OpenTitled(Settings settings, MonitorInfo? cursor = null, bool backward = false)
+    {
+        return SwitcherLists.Open(Titled, Three, settings, (cursor ?? Primary).Handle, Primary.Handle, frontIsFirst: true, backward);
     }
 }

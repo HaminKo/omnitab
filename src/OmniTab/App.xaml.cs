@@ -234,7 +234,7 @@ public partial class App : Application
             // The test posts the commands and clicks, so the keyboard stays the user's copy's,
             // and the mouse the user's.
             _guiTestWindow = new GuiTestWindow(
-                command => Post(dispatcher, command),
+                (command, typed) => Post(dispatcher, command, typed),
                 (tile, onClose) => dispatcher.InvokeAsync(() => overlays.ClickTile(tile, onClose)),
                 (tile, onClose) => dispatcher.InvokeAsync(() => overlays.HoverTile(tile, onClose)),
                 settings => dispatcher.InvokeAsync(() => UseSettings(settings, "From the test, not saved.")),
@@ -404,7 +404,7 @@ public partial class App : Application
     {
         Dispatcher dispatcher = Dispatcher;
         return new KeyboardHook(
-            command => Post(dispatcher, command),
+            (command, typed) => Post(dispatcher, command, typed),
             installed => dispatcher.InvokeAsync(() => OnReinstalled(installed)),
             (tab, milliseconds, altDown) =>
             {
@@ -481,13 +481,14 @@ public partial class App : Application
 
     // Stamped where it's posted (also on the hook's thread), so Open can log how long the
     // command waited for the app's thread.
-    private void Post(Dispatcher dispatcher, SwitchCommand command)
+    private void Post(Dispatcher dispatcher, SwitchCommand command, char typed)
     {
         long posted = Stopwatch.GetTimestamp();
-        dispatcher.InvokeAsync(() => OnCommand(command, posted));
+        dispatcher.InvokeAsync(() => OnCommand(command, typed, posted));
     }
 
-    private void OnCommand(SwitchCommand command, long posted)
+    // typed: the character of a Type command; '\0' for the others.
+    private void OnCommand(SwitchCommand command, char typed, long posted)
     {
         // Posted by the hook before Pause removed it, or by the test while its copy is paused.
         if (_paused)
@@ -548,7 +549,40 @@ public partial class App : Application
                 CloseSwitcher();
                 Console.WriteLine("Alt was released where OmniTab couldn't see it: cancelled.");
                 break;
+            case SwitchCommand.Type:
+                Search(switcher, switcher.Search + typed);
+                break;
+            case SwitchCommand.Erase:
+                if (switcher.IsSearching)
+                {
+                    Search(switcher, switcher.Search[..^1]);
+                }
+
+                break;
         }
+    }
+
+    // A key typed or Backspace while switching: the panels list only the windows whose title
+    // holds the text, each selection starting anew (SwitcherLists.WithSearch), laid out again
+    // in place as after a closed window. While the switcher waits to show again after a display
+    // change, only the lists change, and Reopen keeps the search.
+    private void Search(SwitcherLists before, string text)
+    {
+        Stopwatch timer = Stopwatch.StartNew();
+        SwitcherLists switcher = before.WithSearch(text);
+        if (_reopenTimer?.IsEnabled == true)
+        {
+            _switcher = switcher;
+        }
+        else
+        {
+            LayOut(switcher);
+        }
+
+        timer.Stop();
+        Console.WriteLine(
+            $"Search \"{switcher.Search}\": {switcher.Matches.Count} of {switcher.WindowCount} windows match ({timer.ElapsedMilliseconds} ms);"
+            + $" selected: {DescribeSelected(switcher.Active)}");
     }
 
     // The active panel becomes the one on the mouse's monitor. With the window filter its
@@ -706,7 +740,7 @@ public partial class App : Application
         _reopenTimer?.Stop();
         if (_switcher is SwitcherLists before)
         {
-            Open(backward: false, posted: 0, keep: before.SelectedWindows());
+            Open(backward: false, posted: 0, before);
         }
     }
 
@@ -769,8 +803,9 @@ public partial class App : Application
 
     // After a window closed: the windows are read again, and the panels stay where they are,
     // each keeping its selected window, or its place when that window closed
-    // (SwitcherLists.WithWindows). A panel left with nothing to show hides. While the switcher
-    // waits to show again after a display change, Reopen reads the windows anyway.
+    // (SwitcherLists.WithWindows), and the search stays. A panel left without tiles hides, or
+    // says so (Overlays.Prepare). While the switcher waits to show again after a display
+    // change, Reopen reads the windows anyway.
     private void LayOutAgain(SwitcherLists before)
     {
         if (_reopenTimer?.IsEnabled == true)
@@ -781,17 +816,22 @@ public partial class App : Application
         Stopwatch timer = Stopwatch.StartNew();
         IReadOnlyList<WindowInfo> list = _mru.Arrange(WindowReader.ReadAll(_testProcess));
         SwitcherLists switcher = before.WithWindows(list);
-        _switcher = switcher;
+        LayOut(switcher);
+        timer.Stop();
+        string matching = switcher.IsSearching ? $", {switcher.Matches.Count} matching \"{switcher.Search}\"" : "";
+        Console.WriteLine($"    Laid out again: {list.Count} windows{matching} ({timer.ElapsedMilliseconds} ms)");
+        PrintPanels(switcher, switcher.Matches);
+    }
 
-        // At once if the panels show already; else the reveal timer shows them as usual.
+    // The open switcher's panels laid out again for these lists, where they are: at once if
+    // they show already; else the reveal timer shows them as usual.
+    private void LayOut(SwitcherLists switcher)
+    {
+        _switcher = switcher;
         if (_overlays?.Prepare(switcher, PanelLook.For(_settings)) == true && _revealTimer?.IsEnabled != true)
         {
             _overlays.Reveal();
         }
-
-        timer.Stop();
-        Console.WriteLine($"    Laid out again: {list.Count} windows ({timer.ElapsedMilliseconds} ms)");
-        PrintPanels(switcher, list);
     }
 
     private void ShowSelection(SwitcherLists switcher)
@@ -852,11 +892,11 @@ public partial class App : Application
 
     // posted: the Stopwatch timestamp of the command (Post), so the log says how long it waited;
     // 0 when shown again after a display change, which no command posted.
-    // keep: shown again after a display change, with these windows selected again
-    // (SwitcherLists.Reselect); null at an Alt+Tab.
+    // before: shown again after a display change, the switcher before it, whose search stays and
+    // whose selected windows are selected again (SwitcherLists.Reselect); null at an Alt+Tab.
     // The log line splits the time into its parts, as the first Alt+Tab after plugging in a
     // monitor can take seconds (To do 11).
-    private void Open(bool backward, long posted, IReadOnlyList<nint>? keep = null)
+    private void Open(bool backward, long posted, SwitcherLists? before = null)
     {
         long start = Stopwatch.GetTimestamp();
         _reopenTimer?.Stop();
@@ -878,9 +918,10 @@ public partial class App : Application
         IReadOnlyList<MonitorInfo> monitors = _overlays?.ReadMonitors() ?? MonitorReader.ReadAll();
         long monitorsRead = Stopwatch.GetTimestamp();
         SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
-        if (keep != null)
+        if (before != null)
         {
-            switcher.Reselect(keep);
+            switcher = switcher.WithSearch(before.Search);
+            switcher.Reselect(before.SelectedWindows());
         }
 
         _switcher = switcher;
@@ -902,7 +943,7 @@ public partial class App : Application
         static string Ms(long from, long to) => $"{Stopwatch.GetElapsedTime(from, to).TotalMilliseconds:0} ms";
         Console.WriteLine();
         Console.WriteLine(
-            $"--- {DateTime.Now:HH:mm:ss.fff} {(keep != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
+            $"--- {DateTime.Now:HH:mm:ss.fff} {(before != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
             + $"({windows.Count} top-level windows read in {Ms(start, windowsRead)}, monitors in {Ms(windowsRead, monitorsRead)}, "
             + $"thumbnails made and {_overlays?.Count ?? 0} panels laid out in {Ms(monitorsRead, end)}; {Ms(start, end)} in all"
             + (posted != 0 ? $", after {Ms(posted, start)} waiting for the app's thread)" : ")"));
@@ -911,7 +952,12 @@ public partial class App : Application
             Console.WriteLine("    The window in front has no tile.");
         }
 
-        PrintPanels(switcher, list);
+        if (switcher.IsSearching)
+        {
+            Console.WriteLine($"    {switcher.Matches.Count} match the search \"{switcher.Search}\".");
+        }
+
+        PrintPanels(switcher, switcher.Matches);
     }
 
     // The switcher's list with a > on the selected window; with the window filter, each panel's.

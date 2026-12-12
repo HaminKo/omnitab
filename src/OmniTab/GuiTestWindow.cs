@@ -20,7 +20,8 @@ public static class GuiTestContract
     public const string WindowTitle = "OmniTab GUI test";
 
     /// <summary>
-    /// WM_APP + 1, posted to that window with a <see cref="SwitchCommand"/> as wParam: runs
+    /// WM_APP + 1, posted to that window with a <see cref="SwitchCommand"/> as wParam, and for
+    /// <see cref="SwitchCommand.Type"/> the character typed as lParam: runs
     /// the command as if the keyboard hook had sent it.
     /// </summary>
     public const int CommandMessage = 0x8001;
@@ -80,8 +81,8 @@ public static class GuiTestContract
     public const string DisplayWatcherTitle = "OmniTab display watcher";
 
     /// <summary>
-    /// The automation id of the line "No windows on this monitor", on a panel without tiles
-    /// (the window filter).
+    /// The automation id of the line on a panel without tiles: "No windows on this monitor"
+    /// (the window filter) or "No windows match" (a search).
     /// </summary>
     public const string NoWindowsId = "NoWindows";
 
@@ -166,7 +167,7 @@ public enum MenuShow
 /// </summary>
 internal sealed class GuiTestWindow : IDisposable
 {
-    private readonly Action<SwitchCommand> _onCommand;
+    private readonly Action<SwitchCommand, char> _onCommand;
     private readonly Action<int, bool> _onClick;
     private readonly Action<int, bool> _onHover;
     private readonly Action<Settings> _onSettings;
@@ -175,7 +176,7 @@ internal sealed class GuiTestWindow : IDisposable
     private readonly Action _onNewMonitors;
     private readonly HwndSource _source;
 
-    /// <param name="onCommand">Runs a posted command.</param>
+    /// <param name="onCommand">Runs a posted command, with the character typed ('\0' but for <see cref="SwitchCommand.Type"/>).</param>
     /// <param name="onClick">Clicks the tile at this place in the list, or its X (true).</param>
     /// <param name="onHover">Shows the tile at this place in the list as under the mouse, or with the mouse on its X (true).</param>
     /// <param name="onSettings">Uses these settings.</param>
@@ -183,7 +184,7 @@ internal sealed class GuiTestWindow : IDisposable
     /// <param name="onShowMenu">Opens the menu at this point, or closes it.</param>
     /// <param name="onNewMonitors">A display change at which every monitor counts as new.</param>
     public GuiTestWindow(
-        Action<SwitchCommand> onCommand,
+        Action<SwitchCommand, char> onCommand,
         Action<int, bool> onClick,
         Action<int, bool> onHover,
         Action<Settings> onSettings,
@@ -216,7 +217,8 @@ internal sealed class GuiTestWindow : IDisposable
         if (msg == GuiTestContract.CommandMessage && Enum.IsDefined((SwitchCommand)(int)wParam))
         {
             handled = true;
-            _onCommand((SwitchCommand)(int)wParam);
+            SwitchCommand command = (SwitchCommand)(int)wParam;
+            _onCommand(command, command == SwitchCommand.Type ? (char)lParam : '\0');
         }
         else if (msg == GuiTestContract.ClickMessage)
         {

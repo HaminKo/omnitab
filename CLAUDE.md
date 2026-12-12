@@ -54,6 +54,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Look: 90 % see-through by default, colours following Windows' mode, on a normal window with an extended DWM frame (not AllowsTransparency); blurred (Windows' acrylic, sent WM_NCACTIVATE before it shows), solid and light colours are settings in the menu's Look submenu.
 - A tray program without a console; what the console showed goes to %LOCALAPPDATA%\OmniTab\omnitab.log, written on the app's thread, never the hook's.
 - Up and Down move by row in the switcher's grid.
+- Typing while switching narrows the tiles to titles holding the text. From To do 14 step C, once typed, the switcher stays open after Alt's release; Esc and Enter end it inside the hook's rules.
 - "Run as administrator" startup is under Later, and only for a copy in Program Files.
 - The window filter, MRU order and selection are plain code without Win32 calls, so they can be unit-tested.
 - The GUI test drives OmniTab with posted messages, never real keystrokes or clicks; a click is a message to the test copy, whose panel ignores the mouse. The real Alt+Tab is on the user's test checklist.

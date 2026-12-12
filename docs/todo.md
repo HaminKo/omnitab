@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 14 (searching windows by typing)
+- Now: To do 14, step B (the typed text at the top of each panel)
 - Next: none
 - Updated: 2026-12-11
 

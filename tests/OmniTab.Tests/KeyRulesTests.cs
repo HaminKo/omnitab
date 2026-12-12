@@ -11,8 +11,9 @@ public sealed class KeyRulesTests
     private const int LeftAlt = VirtualKeys.LeftAlt;
     private const int Tab = VirtualKeys.Tab;
     private const int Escape = VirtualKeys.Escape;
-    private const int LetterA = 0x41;
+    private const int LetterA = VirtualKeys.A;
     private const int F4 = 0x73;
+    private const int Period = 0xBE;
 
     private static KeyResult Down(KeyRules rules, int key, bool alt = true, bool shift = false, bool ctrl = false)
     {
@@ -32,9 +33,9 @@ public sealed class KeyRulesTests
         return rules;
     }
 
-    private static KeyResult Swallowed(SwitchCommand command)
+    private static KeyResult Swallowed(SwitchCommand command, char typed = '\0')
     {
-        return new KeyResult(true, command);
+        return new KeyResult(true, command, typed);
     }
 
     private static KeyResult Passed(SwitchCommand command = SwitchCommand.None)
@@ -227,10 +228,83 @@ public sealed class KeyRulesTests
 
         Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, F4));
         Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, F4));
-        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA));
-        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, Period));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Period));
         Assert.AreEqual(Passed(), Down(rules, LeftAlt));
         Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    [DataRow(VirtualKeys.A, 'a')]
+    [DataRow(VirtualKeys.Z, 'z')]
+    [DataRow(VirtualKeys.Digit0, '0')]
+    [DataRow(VirtualKeys.Digit0 + 9, '9')]
+    [DataRow(VirtualKeys.NumPad0, '0')]
+    [DataRow(VirtualKeys.NumPad0 + 9, '9')]
+    [DataRow(VirtualKeys.Space, ' ')]
+    public void LettersDigitsAndSpaceTypeWhileSwitching(int key, char typed)
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Type, typed), Down(rules, key));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, key));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void ShiftStillTypesLowerCase()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Type, 'a'), Down(rules, LetterA, shift: true));
+    }
+
+    [TestMethod]
+    public void LettersWithCtrlDontType()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA, ctrl: true));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, LetterA));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void AHeldLetterOrBackspaceRepeats()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Type, 'a'), Down(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.Type, 'a'), Down(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.Erase), Down(rules, VirtualKeys.Backspace));
+        Assert.AreEqual(Swallowed(SwitchCommand.Erase), Down(rules, VirtualKeys.Backspace));
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, VirtualKeys.Backspace));
+    }
+
+    [TestMethod]
+    public void LettersDontTypeWithoutTheSwitcher()
+    {
+        KeyRules rules = new();
+        Down(rules, LeftAlt, alt: false);
+
+        Assert.AreEqual(Passed(), Down(rules, LetterA));
+        Assert.AreEqual(Passed(), Up(rules, LetterA));
+        Assert.AreEqual(Passed(), Down(rules, VirtualKeys.Backspace));
+        Assert.AreEqual(Passed(), Up(rules, VirtualKeys.Backspace));
+    }
+
+    [TestMethod]
+    public void ALetterHeldSinceBeforeAltTabDoesntType()
+    {
+        KeyRules rules = new();
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Passed(), Down(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Tab));
+
+        Assert.AreEqual(Passed(), Down(rules, LetterA));
+        Assert.AreEqual(Passed(), Up(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.Type, 'a'), Down(rules, LetterA));
     }
 
     [TestMethod]
@@ -254,7 +328,7 @@ public sealed class KeyRulesTests
     {
         KeyRules rules = Switching();
 
-        Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA));
+        Assert.AreEqual(Swallowed(SwitchCommand.Type, 'a'), Down(rules, LetterA));
         Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
         Assert.AreEqual(Swallowed(SwitchCommand.None), Down(rules, LetterA, alt: false));
         Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, LetterA, alt: false));
@@ -433,7 +507,7 @@ public sealed class KeyRulesTests
         [
             VirtualKeys.LeftAlt, VirtualKeys.RightAlt, VirtualKeys.Shift, VirtualKeys.Control, Tab, Escape,
             VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, VirtualKeys.Delete, LetterA, F4, VirtualKeys.LeftWindows,
-            VirtualKeys.LeftShift, VirtualKeys.RightControl,
+            VirtualKeys.LeftShift, VirtualKeys.RightControl, VirtualKeys.Backspace, VirtualKeys.Space, VirtualKeys.NumPad0,
         ];
         Random random = new(seed);
         KeyRules rules = new();
@@ -511,6 +585,17 @@ public sealed class KeyRulesTests
             {
                 Assert.IsFalse(wasHeld, $"a repeat closed a window at step {step}");
                 Assert.IsFalse(held.Contains(VirtualKeys.Control) || held.Contains(VirtualKeys.RightControl), $"Ctrl+Delete closed a window at step {step}");
+            }
+
+            // Typing carries its character, never with Ctrl; nothing else carries one.
+            if (result.Command == SwitchCommand.Type)
+            {
+                Assert.AreNotEqual('\0', result.Typed, $"typed nothing at step {step}");
+                Assert.IsFalse(held.Contains(VirtualKeys.Control) || held.Contains(VirtualKeys.RightControl), $"Ctrl+letter typed at step {step}");
+            }
+            else
+            {
+                Assert.AreEqual('\0', result.Typed, $"{result.Command} carried a character at step {step}");
             }
 
             bool opens = result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack;

@@ -32,15 +32,33 @@ public sealed class PanelList
 /// lists every window, and they share one selection; with the window filter each lists only
 /// the windows on its own monitor and keeps its own selection, and only the active panel
 /// shows it. The keys move the selection of the active panel: the one on the mouse's
-/// monitor, whose rows Up and Down follow.
+/// monitor, whose rows Up and Down follow. A search, typed while switching, leaves only the
+/// windows whose title holds it.
 /// </summary>
 public sealed class SwitcherLists
 {
-    private SwitcherLists(IReadOnlyList<PanelList> panels, PanelList? active, bool isFiltered)
+    // Every window that gets a tile, searched or not, in the switcher's order.
+    private readonly IReadOnlyList<WindowInfo> _all;
+
+    // The window in front at the Alt+Tab when it was the first in that list; else 0. Each
+    // selection starts one step from it; after it closed (WithWindows), from no window.
+    private readonly nint _front;
+
+    private SwitcherLists(
+        IReadOnlyList<PanelList> panels,
+        PanelList? active,
+        bool isFiltered,
+        IReadOnlyList<WindowInfo> all,
+        nint front,
+        string search)
     {
         Panels = panels;
         Active = active;
         IsFiltered = isFiltered;
+        _all = all;
+        _front = front;
+        Search = search;
+        Matches = Matching(all, search);
     }
 
     /// <summary>The panels, one per monitor the settings choose (<see cref="PanelMonitors"/>).</summary>
@@ -57,6 +75,18 @@ public sealed class SwitcherLists
 
     /// <summary>Whether each panel lists only the windows on its own monitor (the window filter).</summary>
     public bool IsFiltered { get; }
+
+    /// <summary>The text typed while switching, in lower case; empty for none.</summary>
+    public string Search { get; }
+
+    /// <summary>Whether a search was typed.</summary>
+    public bool IsSearching => Search.Length > 0;
+
+    /// <summary>The windows whose title holds the search, in the switcher's order; every window without one.</summary>
+    public IReadOnlyList<WindowInfo> Matches { get; }
+
+    /// <summary>How many windows get a tile, searched or not.</summary>
+    public int WindowCount => _all.Count;
 
     /// <summary>
     /// Whether the selection shown moves with the mouse to another panel: with the window
@@ -83,29 +113,27 @@ public sealed class SwitcherLists
         bool backward)
     {
         IReadOnlyList<MonitorInfo> chosen = PanelMonitors.Choose(monitors, settings, cursorMonitor, frontMonitor);
-        List<PanelList> panels;
-        if (settings.OnlyWindowsOnThisMonitor)
-        {
-            // Each starts one step from the window in front if that's on its monitor, so on its
-            // second window, else on its first. A window on a monitor without a panel is left out.
-            nint front = frontIsFirst && windows.Count > 0 ? windows[0].Handle : 0;
-            panels = chosen.Select(monitor =>
-            {
-                List<WindowInfo> own = windows.Where(window => window.Monitor == monitor.Handle).ToList();
-                bool ownFrontIsFirst = own.Count > 0 && own[0].Handle == front;
-                return new PanelList(monitor, own, new Selection(own.Count, ownFrontIsFirst, backward));
-            }).ToList();
-        }
-        else
-        {
-            Selection shared = new(windows.Count, frontIsFirst, backward);
-            panels = chosen.Select(monitor => new PanelList(monitor, windows, shared)).ToList();
-        }
-
+        nint front = frontIsFirst && windows.Count > 0 ? windows[0].Handle : 0;
+        List<PanelList> panels = MakePanels(windows, chosen, settings.OnlyWindowsOnThisMonitor, front, backward);
         PanelList? active = Find(panels, cursorMonitor)
             ?? panels.FirstOrDefault(panel => panel.Monitor.IsPrimary)
             ?? panels.FirstOrDefault();
-        return new SwitcherLists(panels, active, settings.OnlyWindowsOnThisMonitor);
+        return new SwitcherLists(panels, active, settings.OnlyWindowsOnThisMonitor, windows, front, "");
+    }
+
+    /// <summary>
+    /// The switcher with this search: the same panels on the same monitors, the same one
+    /// active, each listing only the windows whose title holds the text, case ignored; every
+    /// window for an empty text. Each selection starts anew, one step from the window in
+    /// front as at Alt+Tab: so on the first match, or on the second when the first is the
+    /// window in front.
+    /// </summary>
+    /// <param name="search">The text typed so far.</param>
+    public SwitcherLists WithSearch(string search)
+    {
+        string text = search.ToLowerInvariant();
+        List<PanelList> panels = MakePanels(Matching(_all, text), Panels.Select(panel => panel.Monitor).ToList(), IsFiltered, _front, backward: false);
+        return new SwitcherLists(panels, SamePanel(panels), IsFiltered, _all, _front, text);
     }
 
     /// <summary>The tile a panel shows as selected; -1 for none. With the window filter only the active panel shows one.</summary>
@@ -184,17 +212,18 @@ public sealed class SwitcherLists
     /// active, listing these windows (read again). Each panel keeps its selected window, or its
     /// place when that window is gone: so the next tile, or the last one when it was the last.
     /// </summary>
-    /// <param name="windows">The windows that get a tile, in the switcher's order.</param>
+    /// <param name="windows">The windows that get a tile, in the switcher's order; the search still applies.</param>
     public SwitcherLists WithWindows(IReadOnlyList<WindowInfo> windows)
     {
-        Selection? shared = IsFiltered ? null : new Selection(windows.Count, frontIsFirst: false);
+        IReadOnlyList<WindowInfo> matches = Matching(windows, Search);
+        Selection? shared = IsFiltered ? null : new Selection(matches.Count, frontIsFirst: false);
         List<PanelList> panels = [];
         PanelList? active = null;
         foreach (PanelList before in Panels)
         {
             IReadOnlyList<WindowInfo> own = IsFiltered
-                ? windows.Where(window => window.Monitor == before.Monitor.Handle).ToList()
-                : windows;
+                ? matches.Where(window => window.Monitor == before.Monitor.Handle).ToList()
+                : matches;
             Selection selection = shared ?? new Selection(own.Count, frontIsFirst: false);
             int kept = before.Selected is WindowInfo selected ? IndexOf(own, selected.Handle) : 0;
             selection.MoveTo(kept >= 0 ? kept : Math.Min(before.Selection.Index, own.Count - 1));
@@ -206,7 +235,48 @@ public sealed class SwitcherLists
             }
         }
 
-        return new SwitcherLists(panels, active, IsFiltered);
+        return new SwitcherLists(panels, active, IsFiltered, windows, _front, Search);
+    }
+
+    // One panel per monitor. With the window filter each lists the windows on its own monitor
+    // and starts one step from the window in front if that's on its monitor, so on its second
+    // window, else on its first; a window on a monitor without a panel is left out. Without it
+    // they all list every window and share one selection.
+    private static List<PanelList> MakePanels(
+        IReadOnlyList<WindowInfo> windows,
+        IReadOnlyList<MonitorInfo> monitors,
+        bool filtered,
+        nint front,
+        bool backward)
+    {
+        Selection Start(IReadOnlyList<WindowInfo> list) => new(list.Count, list.Count > 0 && list[0].Handle == front, backward);
+
+        if (filtered)
+        {
+            return monitors.Select(monitor =>
+            {
+                List<WindowInfo> own = windows.Where(window => window.Monitor == monitor.Handle).ToList();
+                return new PanelList(monitor, own, Start(own));
+            }).ToList();
+        }
+
+        Selection shared = Start(windows);
+        return monitors.Select(monitor => new PanelList(monitor, windows, shared)).ToList();
+    }
+
+    // The windows whose title holds the text, case ignored; all of them for an empty text.
+    private static IReadOnlyList<WindowInfo> Matching(IReadOnlyList<WindowInfo> windows, string search)
+    {
+        return search.Length == 0
+            ? windows
+            : windows.Where(window => window.Title.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    // The panel among these, made in the same order as Panels, on the active panel's monitor.
+    private PanelList? SamePanel(List<PanelList> panels)
+    {
+        int index = Active == null ? -1 : Panels.ToList().IndexOf(Active);
+        return index >= 0 ? panels[index] : null;
     }
 
     private static int IndexOf(IReadOnlyList<WindowInfo> windows, nint handle)
