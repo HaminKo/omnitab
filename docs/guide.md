@@ -1,15 +1,25 @@
 # OmniTab guide
 
+## Keys
+
+Alt+Tab opens the switcher with the previous window selected; Alt+Shift+Tab with the last one. While it shows:
+
+- Tab or Right selects the next window, Shift+Tab or Left the one before; Up and Down move by row.
+- Let go of Alt, press Enter, or click a window to switch to it. Esc closes the switcher without switching.
+- Type to narrow the windows ([searching by typing](#searching-by-typing)); Delete closes the selected window ([closing windows](#closing-windows)).
+
+Ctrl+Alt+Tab still opens Windows' own switcher. The switcher lists only the windows on the virtual desktop you're on.
+
 ## Settings
 
 Click OmniTab's tray icon (left or right) to choose:
 
 - **Show the switcher on**: Every monitor, or The active monitor only.
-- **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the desktop or the taskbar is in front). Greyed out while the switcher shows on every monitor.
+- **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the window in front has no tile, such as the desktop or the taskbar). Greyed out while the switcher shows on every monitor.
 - **Each monitor shows only its own windows**: each monitor's panel lists only the windows on that monitor.
 - **Look**, a submenu:
   - **Background**: See-through (what's behind shows faintly), Blurred (Windows' frosted glass, as in Windows' own menus and flyouts), or Solid. With Windows' transparency effects turned off, Blurred looks solid.
-  - **Colours**: Follow Windows (light or dark as Windows' mode, in Settings > Personalization > Colors > Choose your default Windows mode), Dark, or Light. The menu itself takes these colours too.
+  - **Colours**: Follow Windows (light or dark as Windows' mode, in Settings > Personalization > Colors > Choose your default Windows mode), Dark, or Light. The menu and the settings window take these colours too.
 
 The menu stays open after each choice, so you can change several at once. Press Esc or click elsewhere to close it.
 
@@ -29,11 +39,11 @@ With Each monitor shows only its own windows and a panel on every monitor, the s
 
 ### The settings file
 
-The menu and the settings window save the settings in `%APPDATA%\OmniTab\settings.json`:
+The menu and the settings window save the settings in `%APPDATA%\OmniTab\settings.json`. With the defaults, it holds:
 
 ```json
 {
-  "monitors": "active",
+  "monitors": "all",
   "activeMonitor": "cursor",
   "onlyWindowsOnThisMonitor": false,
   "background": "seeThrough",
@@ -47,7 +57,7 @@ The menu and the settings window save the settings in `%APPDATA%\OmniTab\setting
 - `background`: `seeThrough`, `blurred` or `solid`.
 - `colours`: `followWindows`, `dark` or `light`.
 
-You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each change in its menu or settings window writes over it. A key you leave out keeps its default. If the file has a mistake, OmniTab uses the defaults and says why in its [log](#log); the next change in the menu or the settings window keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
+You can also edit it by hand: choose Exit in the tray icon's menu first, and start OmniTab again after. OmniTab reads the file only when it starts, and each change in its menu or settings window writes over it. A key you leave out keeps its default. One mistake anywhere in the file, such as a misspelt key or value or a missing comma, makes OmniTab use the defaults for every setting, and its [log](#log) says why. The next time you change one of these settings, OmniTab keeps the broken file as `settings.broken.json` (in place of an older one) before it saves.
 
 ## Searching by typing
 
@@ -55,9 +65,9 @@ While the switcher shows, type part of a window's title or of its program's name
 
 A program is found by the name in its file's details, such as "Google Chrome" or "Visual Studio Code", and by its file name, such as "chrome" or "code". A Store app, such as Calculator, is found by its name in the Start menu. The [log](#log) shows the names after each window in an Alt+Tab's list.
 
-Once you have typed a letter, the switcher stays open when you let go of Alt, so you can type with both hands. Tab and the arrow keys move among the matches, with or without Alt. Press Enter or click a window to switch to it. Press Esc, or click another window, to close the switcher without switching.
+Once you have typed a letter, the switcher stays open when you let go of Alt, so you can type with both hands. Tab and the arrow keys move among the matches, with or without Alt. Press Enter or click a window to switch to it. Press Esc to close the switcher without switching, or click outside the panels: what you click comes to the front, and the switcher closes.
 
-- Backspace takes back the last letter; with nothing left, every window shows again, and the switcher stays open until you press Enter or Esc.
+- Backspace takes back the last letter; with nothing left, every window shows again, and the switcher stays open.
 - Letters, digits and Space type. They are read from the keys, so typing works the same with a Korean keyboard layout, but a title in Hangul can't be found this way.
 - With Each monitor shows only its own windows, each monitor searches its own windows.
 - A panel without a match says "No windows match"; Enter there closes the switcher without switching.
@@ -69,7 +79,7 @@ Once you have typed a letter, the switcher stays open when you let go of Alt, so
 
 While the switcher shows, press Delete to close the selected window, the way its title bar's X does. The switcher stays open: the window's tile goes once the window has closed, and the next tile takes its place, selected. Letting go of Alt (if you haven't typed a search) or Enter then switches as usual.
 
-With the mouse, point at a tile: an X shows at the right end of its title. Click the X to close that window; a click elsewhere on the tile still switches to it. The selection stays where it was. After a window closes, the X of the tile that slid under the mouse shows at once, so you can click again to close the next one. A double-click closes only one window.
+With the mouse, point at a tile: an X shows at the right end of its title (a very narrow tile has none). Click the X to close that window; a click elsewhere on the tile still switches to it. The selection stays where it was. After a window closes, the X of the tile that slid under the mouse shows at once, so you can click again to close the next one. A double-click closes only one window.
 
 - A program can still ask first, for example "Save changes?". Its tile stays until it has closed, and the question waits in that window, so nothing is lost. If the question comes to the front while you search, the switcher closes so you can answer it.
 - A dialog's tile, such as Notepad's "Save as", closes only the dialog. Its main window then takes the tile, and a second Delete or click closes that.
@@ -78,7 +88,7 @@ With the mouse, point at a tile: an X shows at the right end of its title. Click
 
 ## Log
 
-OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from, the git commit its code is based on, and the panels it made, one per monitor, plus a hidden spare for a monitor plugged in later; each Alt+Tab with its window list and how long each part of opening and showing took; each switch with its time, which way worked and how long each of its steps took; each key typed to search, with the search text so far and how many windows match; the key press OmniTab sends at an Alt+Tab, when it was slow or may have come after Alt's release; each display change (a monitor plugged in or out) or work-area change (the taskbar moved or appeared), which panels were kept, made or closed after one (and when a new spare was made), and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB.
+OmniTab writes what it does to `%LOCALAPPDATA%\OmniTab\omnitab.log`: at each start, where it runs from, the git commit its code is based on, and the panels it made, one per monitor, plus a hidden spare for a monitor plugged in later; each Alt+Tab with its window list and how long each part of opening and showing took; each switch with its time, which way worked and how long each of its steps took; each key typed to search, with the search text so far and how many windows match; the key press OmniTab sends at an Alt+Tab, when it was slow or may have come after Alt's release; each display change (a monitor plugged in or out) or work-area change (the taskbar moved or appeared), which panels were kept, made or closed after one (and when a new spare was made), and problems such as a broken settings file. Each start moves the last log to `omnitab.old.log`, and so does a log that grows past 1 MB. The log holds your windows' titles, so read it before you share it.
 
 To watch it while you use OmniTab, in PowerShell:
 
@@ -86,4 +96,4 @@ To watch it while you use OmniTab, in PowerShell:
 Get-Content "$env:LOCALAPPDATA\OmniTab\omnitab.log" -Wait -Tail 20
 ```
 
-After OmniTab starts again or the log reaches 1 MB, run the command again: it keeps watching the moved file.
+After OmniTab starts again or the log reaches 1 MB, the command keeps watching the old, moved file: run it again to watch the new one.

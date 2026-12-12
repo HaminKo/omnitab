@@ -113,7 +113,7 @@ public partial class App : Application
             instanceLock.Dispose();
             if (testProcess == 0)
             {
-                MessageBox.Show("OmniTab is already running. Its icon is in the tray, by the clock.", "OmniTab", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("OmniTab is already running. Its icon is in the tray, by the clock, or under the ^ arrow there.", "OmniTab", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {

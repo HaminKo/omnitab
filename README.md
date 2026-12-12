@@ -9,12 +9,12 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 ## What it does
 
 - Alt+Tab opens OmniTab's switcher on every monitor at once, or only on the monitor you're using.
-- Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it.
+- Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it ([more](docs/guide.md#keys)).
 - Type part of a window's title or its program's name while the switcher shows: only the matching windows stay. Then let go of Alt, keep typing, and press Enter to switch ([more](docs/guide.md#searching-by-typing)).
 - Press Delete, or click the X on a tile, to close a window, as in Windows' own Alt+Tab ([more](docs/guide.md#closing-windows)).
 - Each monitor can list all windows, or only the windows on that monitor.
 - The switcher can be see-through, blurred or solid, in light or dark colours.
-- OmniTab can start with Windows, and Pause gives Alt+Tab back to Windows until you click it again.
+- OmniTab can start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again.
 
 ## Install
 
@@ -27,10 +27,12 @@ OmniTab runs on Windows 11. There's no download yet: you build it from this repo
    ```
 
    This makes `publish\OmniTab.exe`, one file with everything OmniTab needs.
-2. Copy `OmniTab.exe` to a folder where it can stay, and start it. Its icon appears in the tray, by the clock.
+2. Copy `OmniTab.exe` to a folder where it can stay, and start it. Its icon appears in the tray, by the clock; if you don't see it, click the ^ arrow there.
 3. To start OmniTab each time you sign in, click its tray icon and tick Start with Windows.
 
-OmniTab has no window of its own. To end it, click its tray icon and choose Exit. What it does is written to a log file: see [the guide](docs/guide.md#log).
+To update, choose Exit in OmniTab's tray menu, put the new `OmniTab.exe` in place of the old one, and start it.
+
+OmniTab runs in the tray, without a main window. To end it, click its tray icon and choose Exit. What it does is written to a log file: see [the guide](docs/guide.md#log).
 
 To try it without making the exe, run `dotnet run --project src/OmniTab` in the repo's folder. It runs until you choose Exit.
 
@@ -46,14 +48,19 @@ While a program that runs as administrator is in front, Windows hides its key pr
 
 1. Click OmniTab's tray icon, untick Start with Windows if it's ticked, and choose Exit.
 2. Delete `OmniTab.exe`.
-3. Delete OmniTab's settings, its log, and the libraries the exe unpacked at its first start. In PowerShell:
+3. Delete OmniTab's settings, its log, the libraries the exe unpacked, and its Start with Windows entry if one is left. In PowerShell:
 
    ```powershell
    "$env:APPDATA\OmniTab", "$env:LOCALAPPDATA\OmniTab", "$env:TEMP\.net\OmniTab" | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
+   Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run", "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" -Name OmniTab -ErrorAction SilentlyContinue
    ```
 
 ## Credits
 
 - [.NET](https://github.com/dotnet/runtime), [WPF](https://github.com/dotnet/wpf) and [Windows Forms](https://github.com/dotnet/winforms) by Microsoft and the .NET Foundation, MIT license.
-- [MSTest](https://github.com/microsoft/testfx) by Microsoft, MIT license (only for the tests; it brings Microsoft's [code coverage](https://github.com/microsoft/codecoverage) package, which has its own Microsoft license).
+- [MSTest](https://github.com/microsoft/testfx) by Microsoft, MIT license (only for the tests; it brings other Microsoft packages, all MIT except its [code coverage extension](https://www.nuget.org/packages/Microsoft.Testing.Extensions.CodeCoverage), which has its own Microsoft license).
 - [Mono.Cecil](https://github.com/jbevain/cecil) by Jb Evain, MIT license (comes with MSTest, only for the tests).
+
+## License
+
+MIT: see [LICENSE](LICENSE).

@@ -2,6 +2,12 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-12: MIT license, copyright "the OmniTab authors"
+- LICENSE at the repo root holds the standard MIT text, "Copyright (c) 2026 the OmniTab authors"; the README names it in a "License" section after Credits.
+- Reason: the shortest common license; anyone may use and change the code as long as the notice stays; the same license as .NET, WPF and Windows Forms, the only things in Credits the program ships with, so nothing clashes. "The OmniTab authors" (the form big projects use, such as "The Go Authors") because the GitHub login stays out of tracked files; the copyright doesn't depend on the line.
+- Decided by: the owner ("go with your suggestions", 2026-12-12; Claude's suggestions).
+- Rejected: the owner's name or login on the line (the login stays out of tracked files).
+
 ## 2026-12-12: The README's first picture is the owner's own desktop, with the switcher on all four monitors
 - docs/images/desktop.png: the owner's screenshot of every monitor with the switcher open, scaled to 2000 px wide, the gaps between the monitors transparent. Blurred in the copy: everything outside the panels (the owner's windows, a game among them), and inside them the tiles of private windows (games, another of the owner's projects, the Notepad windows, a chat server). The full-size original stays out of the repo. The GUI test's `switcher` close-up stays below it.
 - Decided by: the owner (the picture "is fine", then "blur if things are an issue", 2026-12-12; the parts to blur were Claude's suggestion).

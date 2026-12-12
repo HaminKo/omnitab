@@ -1,5 +1,5 @@
 ## Where we are
-- Now: no to-dos open
+- Now: Before a public release (CHANGELOG)
 - Next: none
 - Updated: 2026-12-12
 
@@ -32,3 +32,9 @@ Every to-do is its own file, docs/todo/NN-name.md (two-digit number, short name)
 
 ## Before a public release
 Items only this project needs before going public go here; /release adds the standard ones before the first release.
+- [x] License: a LICENSE file. Done 2026-12-12: MIT, "the OmniTab authors" (docs/decisions.md).
+- [x] Screenshot in the README: docs/images/desktop.png, the owner's four monitors with private parts blurred, plus the switcher.png close-up (2026-12-12)
+- [x] README follows the README rule (trim-readme skill). Checked 2026-12-12: already fits (63 lines, longest section Install at 18, install from line 19).
+- [x] Docs checked against the code by a fresh subagent. Done 2026-12-12: 14 findings, all decided; docs/research/docs-review.md.
+- [ ] CHANGELOG.md started, the first version under Unreleased
+- [ ] Nothing private in the files or the history (last)

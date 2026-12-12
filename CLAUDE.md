@@ -70,6 +70,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - Publish: a self-contained single-file exe, compressed, run every day from publish\. No version number yet: the log's start line shows the commit.
 - OmniTab's icon: three white tiles on blue (grey while paused), one drawing for the exe and the tray.
 - Private repo for now, maybe public later.
+- MIT license, copyright "the OmniTab authors" (no personal name or login).
 
 ## Project docs
 - README.md: the GitHub page. docs/images/: its pictures.
@@ -79,7 +80,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
 - docs/decisions.md: decisions with reasons, newest first.
 - docs/review.md: the review checklist.
-- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet, publishing, icons. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps.
+- docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet, publishing, icons. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps. docs-review.md: the docs checked against the code before the first release, and what was decided on each finding.
 
 ## Never in tracked files
 - Personal paths (the user folder, drive paths): they go in docs/local.md.
