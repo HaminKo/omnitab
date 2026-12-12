@@ -2,6 +2,11 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-12: The README's first picture is the owner's own desktop, with the switcher on all four monitors
+- docs/images/desktop.png: the owner's screenshot of every monitor with the switcher open, scaled to 2000 px wide, the gaps between the monitors transparent. Blurred in the copy: everything outside the panels (the owner's windows, a game among them), and inside them the tiles of private windows (games, another of the owner's projects, the Notepad windows, a chat server). The full-size original stays out of the repo. The GUI test's `switcher` close-up stays below it.
+- Decided by: the owner (the picture "is fine", then "blur if things are an issue", 2026-12-12; the parts to blur were Claude's suggestion).
+- Rejected: retaking it on an empty virtual desktop with only plain windows (the retake still showed the same windows); a GUI-test picture of every monitor with test windows only (clean and repeatable, but not a real desktop).
+
 ## 2026-12-12: The search also matches the window's program, read for the tiles at each Alt+Tab (To do 15)
 - A window matches when its title, its program's description (the exe's version info, such as "Google Chrome" or "Steam Client WebHelper") or its program's file name without ".exe" ("chrome") holds the text, case ignored. A Store app's frame window (ApplicationFrameHost.exe) is matched by its app's name from the shell, by the window's app ID, as for its icon; "ApplicationFrameHost" itself isn't matched, or "app" would find every Store app. A window whose process can't be read is matched by its title only.
 - Read at each Alt+Tab (and after a closed window), only for the windows that get a tile: each window's process and exe path; descriptions are kept by path and app names by app ID while OmniTab runs. Measured 2026-12-12 on this PC: 0.3 to 0.4 ms for 44 windows of 22 programs with the names kept, about 0.3 ms more per program the first time (docs/research/overlay.md). The Alt+Tab log line shows the time; each tile's log line ends with its program's names.

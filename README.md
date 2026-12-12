@@ -2,7 +2,9 @@
 
 A replacement for Windows 11's Alt+Tab that can show the window switcher on all your monitors at the same time. You can also set it to show only on the monitor you're using.
 
-![OmniTab's switcher: a live preview, the icon and the title of each window](docs/images/switcher.png)
+![OmniTab's switcher on four monitors at once](docs/images/desktop.png)
+
+![A close-up of one panel: a live preview, the icon and the title of each window](docs/images/switcher.png)
 
 ## What it does
 

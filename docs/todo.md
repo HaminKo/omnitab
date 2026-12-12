@@ -32,4 +32,3 @@ Every to-do is its own file, docs/todo/NN-name.md (two-digit number, short name)
 
 ## Before a public release
 Items only this project needs before going public go here; /release adds the standard ones before the first release.
-- The README's picture: one of the whole desktop with the switcher on every monitor, taken by the owner, in place of or beside docs/images/switcher.png (the GUI test's `switcher` screenshot: one panel of plain test windows, added 2026-12-06).
