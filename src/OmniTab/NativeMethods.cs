@@ -62,6 +62,8 @@ internal static class NativeMethods
     public const ushort VT_LPWSTR = 31;
     public const int SIIGBF_ICONONLY = 0x04;
     public const uint DIB_RGB_COLORS = 0;
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    public const int SIGDN_NORMALDISPLAY = 0;
 
     // The app ID (AppUserModelID) that the taskbar groups a window by.
     public static readonly PROPERTYKEY PKEY_AppUserModel_ID = new() { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
@@ -165,6 +167,23 @@ internal static class NativeMethods
 
         [PreserveSig]
         int GetValue(in PROPERTYKEY key, out PROPVARIANT pv);
+    }
+
+    // Only the first methods, up to the one OmniTab calls; the order must match the interface's.
+    [ComImport]
+    [Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IShellItem
+    {
+        [PreserveSig]
+        int BindToHandler(nint pbc, in Guid bhid, in Guid riid, out nint ppv);
+
+        [PreserveSig]
+        int GetParent(out nint ppsi);
+
+        // The text is the caller's to free with CoTaskMemFree.
+        [PreserveSig]
+        int GetDisplayName(int sigdnName, out nint ppszName);
     }
 
     [ComImport]
@@ -389,6 +408,10 @@ internal static class NativeMethods
     public static extern int SHCreateItemFromParsingName(
         string pszPath, nint pbc, in Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv);
 
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern int SHCreateItemFromParsingName(
+        string pszPath, nint pbc, in Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItem ppv);
+
     [DllImport("ole32.dll")]
     public static extern int PropVariantClear(ref PROPVARIANT pvar);
 
@@ -477,6 +500,18 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll")]
     public static extern uint GetCurrentThreadId();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+
+    // lpdwSize: the buffer's length in characters; on return, the path's, without its ending 0.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool QueryFullProcessImageNameW(nint hProcess, uint dwFlags, char[] lpExeName, ref uint lpdwSize);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool CloseHandle(nint hObject);
 
     public static string ReadText(Func<char[], int, int> read)
     {

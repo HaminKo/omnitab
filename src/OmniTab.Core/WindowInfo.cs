@@ -34,6 +34,19 @@ public sealed record WindowInfo
     public string ClassName { get; init; } = "";
 
     /// <summary>
+    /// The name of the window's program: its file's description, such as "Google Chrome", or a
+    /// Store app's own name, such as "Calculator". Read only for windows that get a tile; empty
+    /// when unknown.
+    /// </summary>
+    public string Program { get; init; } = "";
+
+    /// <summary>
+    /// The program's file name without ".exe", such as "chrome". Read only for windows that get
+    /// a tile; empty for a Store app or when unknown.
+    /// </summary>
+    public string ProgramFile { get; init; } = "";
+
+    /// <summary>
     /// The monitor (HMONITOR) with most of the window, or the nearest; for a minimized
     /// window, where it was before. Read only for shown windows; 0 otherwise.
     /// </summary>

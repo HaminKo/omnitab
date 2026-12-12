@@ -2,6 +2,14 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-12: The search also matches the window's program, read for the tiles at each Alt+Tab (To do 15)
+- A window matches when its title, its program's description (the exe's version info, such as "Google Chrome" or "Steam Client WebHelper") or its program's file name without ".exe" ("chrome") holds the text, case ignored. A Store app's frame window (ApplicationFrameHost.exe) is matched by its app's name from the shell, by the window's app ID, as for its icon; "ApplicationFrameHost" itself isn't matched, or "app" would find every Store app. A window whose process can't be read is matched by its title only.
+- Read at each Alt+Tab (and after a closed window), only for the windows that get a tile: each window's process and exe path; descriptions are kept by path and app names by app ID while OmniTab runs. Measured 2026-12-12 on this PC: 0.3 to 0.4 ms for 44 windows of 22 programs with the names kept, about 0.3 ms more per program the first time (docs/research/overlay.md). The Alt+Tab log line shows the time; each tile's log line ends with its program's names.
+- The search line's label is "Search: " (was "Search titles: "). The tiles don't show the program's name.
+- Reason: the owner's test of To do 14: "steam" didn't find Steam's "Friends List" window.
+- Decided by: the owner ("go with your suggestions", 2026-12-12; Claude's suggestions).
+- Rejected: only the description or only the file name (both cost the same, and each finds windows the other misses: "google" or "steamwebhelper"); reading the programs only at the first typed key (less work for a quick Alt+Tab, but more code for under 1 ms); the real app's process through a Store app's CoreWindow child (it isn't there while the app is minimized or suspended; the app ID works always); the program's name on each tile (a change of look nobody asked for).
+
 ## 2026-12-11: Once typed, a switch ends only by Enter, Esc, a click on a tile or another window coming to the front; all but the click are the hook's rules (To do 14 step C)
 - `KeyRules` remembers whether a character was typed in this switch (Backspace alone doesn't count). From then on, Alt's release and the timer's Alt check no longer end the switch; every key but Alt, Shift, Ctrl and the Windows keys stays swallowed without Alt held. Tab, Shift+Tab and the arrows move the selection with or without Alt; a new Alt press and release does nothing.
 - Enter switches to the selected window, in every switch (also a plain Alt+Tab with Alt held, like a click); on a "No windows match" panel it closes the switcher and switches to nothing, as Alt's release does there.

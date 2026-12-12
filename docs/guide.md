@@ -51,7 +51,9 @@ You can also edit it by hand: choose Exit in the tray icon's menu first, and sta
 
 ## Searching by typing
 
-While the switcher shows, type part of a window's title, such as "note" for Notepad or a document called "Meeting notes". Only the windows whose title holds the text stay, in the same order; upper and lower case don't matter. A line at the top of each panel shows what you typed ("Search titles: note"); a long text shows only its end. The first match is selected, or the second when the first is the window you're in.
+While the switcher shows, type part of a window's title or of its program's name, such as "note" for Notepad or a document called "Meeting notes", or "steam" for every Steam window, also its "Friends List". Only the windows whose title or program holds the text stay, in the same order; upper and lower case don't matter. A line at the top of each panel shows what you typed ("Search: note"); a long text shows only its end. The first match is selected, or the second when the first is the window you're in.
+
+A program is found by the name in its file's details, such as "Google Chrome" or "Visual Studio Code", and by its file name, such as "chrome" or "code". A Store app, such as Calculator, is found by its name in the Start menu. The [log](#log) shows the names after each window in an Alt+Tab's list.
 
 Once you have typed a letter, the switcher stays open when you let go of Alt, so you can type with both hands. Tab and the arrow keys move among the matches, with or without Alt. Press Enter or click a window to switch to it. Press Esc, or click another window, to close the switcher without switching.
 

@@ -33,7 +33,7 @@ public sealed class PanelList
 /// the windows on its own monitor and keeps its own selection, and only the active panel
 /// shows it. The keys move the selection of the active panel: the one on the mouse's
 /// monitor, whose rows Up and Down follow. A search, typed while switching, leaves only the
-/// windows whose title holds it.
+/// windows whose title or program's name holds it.
 /// </summary>
 public sealed class SwitcherLists
 {
@@ -90,7 +90,7 @@ public sealed class SwitcherLists
     /// </summary>
     public bool HasTyped { get; }
 
-    /// <summary>The windows whose title holds the search, in the switcher's order; every window without one.</summary>
+    /// <summary>The windows whose title or program's name holds the search, in the switcher's order; every window without one.</summary>
     public IReadOnlyList<WindowInfo> Matches { get; }
 
     /// <summary>How many windows get a tile, searched or not.</summary>
@@ -131,9 +131,9 @@ public sealed class SwitcherLists
 
     /// <summary>
     /// The switcher with this search: the same panels on the same monitors, the same one
-    /// active, each listing only the windows whose title holds the text, case ignored; every
-    /// window for an empty text. Each selection starts anew, one step from the window in
-    /// front as at Alt+Tab: so on the first match, or on the second when the first is the
+    /// active, each listing only the windows that match the text (<see cref="IsMatch"/>);
+    /// every window for an empty text. Each selection starts anew, one step from the window
+    /// in front as at Alt+Tab: so on the first match, or on the second when the first is the
     /// window in front. Counts as typed (<see cref="HasTyped"/>), also with an empty text.
     /// </summary>
     /// <param name="search">The text typed so far.</param>
@@ -272,12 +272,22 @@ public sealed class SwitcherLists
         return monitors.Select(monitor => new PanelList(monitor, windows, shared)).ToList();
     }
 
-    // The windows whose title holds the text, case ignored; all of them for an empty text.
+    /// <summary>
+    /// Whether the window's title, its program's name or its program's file name holds the
+    /// text, case ignored. "steam" finds Steam's "Friends List" window, "chrome" every Chrome
+    /// window, whatever their titles.
+    /// </summary>
+    public static bool IsMatch(WindowInfo window, string search)
+    {
+        return window.Title.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || window.Program.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || window.ProgramFile.Contains(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The windows that match the text; all of them for an empty text.
     private static IReadOnlyList<WindowInfo> Matching(IReadOnlyList<WindowInfo> windows, string search)
     {
-        return search.Length == 0
-            ? windows
-            : windows.Where(window => window.Title.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
+        return search.Length == 0 ? windows : windows.Where(window => IsMatch(window, search)).ToList();
     }
 
     // The panel among these, made in the same order as Panels, on the active panel's monitor.

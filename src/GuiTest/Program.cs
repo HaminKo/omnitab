@@ -289,8 +289,9 @@ internal static class Program
             () => $"after \"...{EveryMonitorNew}\": {LineAfter(app, EveryMonitorNew, " Monitors read again ")}");
     }
 
-    // Typing while switching leaves, on every panel, the tiles whose title holds the text;
-    // Backspace takes a character back; a text nothing matches has every panel say "No windows
+    // Typing while switching leaves, on every panel, the tiles whose title holds the text, or
+    // their program's name (To do 15: the test windows' program is GuiTest.exe); Backspace takes
+    // a character back; a text nothing matches has every panel say "No windows
     // match". The first match is selected, or the second when the first is the window in front.
     // Enter switches to the selected match, the next Alt+Tab starts without a search, and a
     // display change that shows the switcher again keeps it (To do 14). From the first key every
@@ -306,6 +307,10 @@ internal static class Program
         WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         WaitForTiles(app);
         List<string> all = Titles(app);
+        WaitUntil(
+            "the Alt+Tab's log lines name each tile's program, which the search finds too: \"(GuiTest)\" at the end (To do 15)",
+            () => app.LastLines.Any(line => line.Contains(TestWindows.TitleOf(1), StringComparison.Ordinal) && line.EndsWith("GuiTest)", StringComparison.Ordinal)),
+            () => "no tile line for test window 1 ends with \"GuiTest)\"");
         Check(
             app.ShownSwitchers().All(panel => TestedApp.SearchOf(panel) == null),
             "before a key is typed, no panel shows the search line",
@@ -313,7 +318,7 @@ internal static class Program
 
         app.Type("window 4");
         WaitForTitlesOnEvery(app, [TestWindows.TitleOf(4)], "typing \"window 4\" leaves only test window 4's tile");
-        WaitForSearchOnEvery(app, "window 4", "and every panel shows the line \"Search titles: window 4\"");
+        WaitForSearchOnEvery(app, "window 4", "and every panel shows the line \"Search: window 4\"");
         CheckSelected(app, 0, "and selects it");
         WaitForSearchLine(app, "window 4", "the test copy logs the search");
 
@@ -346,6 +351,18 @@ internal static class Program
             app.LastLines.Count(line => line.StartsWith("Search \"\": ", StringComparison.Ordinal)) == 1,
             "Backspace once more, with nothing to take back, does nothing",
             "it logged a search again");
+
+        // No test window's title holds "guitest", but their program's file name does (To do 15).
+        app.Type("guitest");
+        WaitForSearchOnEvery(app, "guitest", "typing \"guitest\" shows it on the search line");
+        WaitForTitlesOnEvery(app, all, "the test program's name, which no title holds, leaves every tile");
+        WaitForSearchLine(app, "guitest", "the test copy logs the search");
+        for (int i = 0; i < "guitest".Length; i++)
+        {
+            app.Send(SwitchCommand.Erase);
+        }
+
+        WaitForSearchOnEvery(app, "", "Backspace empties the search again");
 
         app.Type("2");
         WaitForTitlesOnEvery(app, [TestWindows.TitleOf(2)], "typing \"2\" leaves test window 2's tile");

@@ -48,9 +48,9 @@ internal sealed class Overlay : Window
     /// <summary>A panel's line when none of its windows match the search.</summary>
     public const string NoMatchText = "No windows match";
 
-    // The start of the search line; the typed text follows, semibold. "Titles", as the search
-    // also looks in the part of a title a tile cuts off.
-    private const string SearchLabel = "Search titles: ";
+    // The start of the search line; the typed text follows, semibold. The search looks in the
+    // whole title, also the part a tile cuts off, and in the program's names (To do 15).
+    private const string SearchLabel = "Search: ";
 
     // Where the search line cuts a long text, as WPF cuts the tiles' titles.
     private const string Ellipsis = "\u2026";
@@ -405,7 +405,7 @@ internal sealed class Overlay : Window
         IsPrepared = true;
     }
 
-    // "Search titles: " and the typed text, in device-independent pixels: from this left edge,
+    // "Search: " and the typed text, in device-independent pixels: from this left edge,
     // at most this wide, centred in this height. A text too long for it is cut at its start, so
     // what was typed last shows.
     private void AddSearchLine(string search, double left, double top, double width, double height)

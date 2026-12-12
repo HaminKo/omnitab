@@ -165,6 +165,13 @@ Setup: a throwaway WPF program (PerMonitorV2), six 480x320 px windows made like 
 - Mica wasn't tried: it shows the wallpaper, not what's behind the window.
 - With Windows' transparency effects off, Windows draws acrylic as a plain colour (general knowledge, not tested).
 
+## Program names for the search (measured 2026-12-12, To do 15)
+- How: GetWindowThreadProcessId, OpenProcess with PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW for the exe's path; the name from `FileVersionInfo.GetVersionInfo(path).FileDescription`. Store apps (ApplicationFrameHost.exe): the window's app ID, then `shell:AppsFolder\<ID>` through IShellItem::GetDisplayName (SIGDN_NORMALDISPLAY): "Calculator" for `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App` (checked through Shell.Application's ParseName, 2026-12-12).
+- Measured on this PC (a throwaway C# type in PowerShell, the same calls): 44 visible titled windows of 22 processes, every process readable. With the descriptions kept: 0.30 to 0.40 ms for all 44. The first round, descriptions not yet kept: 54.7 ms, mostly the throwaway type's first calls (inferred: 15 descriptions read again afterwards took 5.0 ms, about 0.3 ms each). OmniTab reads only the tiles' windows (about 30), so less (estimate). The real time is in each Alt+Tab's log line ("their programs in N ms").
+- Descriptions found: chrome.exe "Google Chrome", Code.exe "Visual Studio Code", steamwebhelper.exe "Steam Client WebHelper", explorer.exe "Windows Explorer", Discord.exe "Discord", obs64.exe "OBS Studio", SystemSettings.exe "Settings", ApplicationFrameHost.exe "Application Frame Host". Odd ones, still found by their file name: Notepad.exe "Notepad.exe", Microsoft.CmdPal.UI.exe "Microsoft.CmdPal.UI.dll", TextInputHost.exe none.
+- In OmniTab (the owner's log, 2026-12-12): the first Alt+Tab after the start, no names kept yet, read 32 tiles' programs in 6 ms. Later Alt+Tabs, with the names kept, weren't in the log read.
+- A program running as administrator: read as any other. Task Manager's tile line ended "(Task Manager, Taskmgr)", and the owner found it by "taskmgr" (2026-12-12).
+
 ## Notifications above the panel (measured 2026-12-04, after To do 5 step A)
 ~~The owner saw Windows' notifications (toasts) show above the switcher's panel.~~ Wrong: what showed above it were the popups of the owner's own notification hook, normal always-on-top windows; that hook's Windows toast goes only into the notification center (no banner). See "The notification hook's popups" below. What follows stays true for Windows' own toast banners, which no case has shown above the switcher yet.
 - Measured with GetWindowBand (user32, undocumented): the toast window (class `Windows.UI.Core.CoreWindow`, title `New notification`, process ShellExperienceHost) and Notification Center are in z-order band 4, the touch keyboard's host (TextInputHost) in 3, Start and Search in 6. Every topmost window EnumWindows lists, the taskbar included, is in band 1: the band of every window a normal program makes, OmniTab's panels too.
@@ -188,6 +195,10 @@ The owner's notification hook (a Claude Code hook, path in docs/local.md) shows 
 - DwmQueryThumbnailSourceSize: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmquerythumbnailsourcesize
 - WM_GETICON: https://learn.microsoft.com/en-us/windows/win32/winmsg/wm-geticon
 - SHGetPropertyStoreForWindow: https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shgetpropertystoreforwindow
+- QueryFullProcessImageNameW: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-queryfullprocessimagenamew
+- Process access rights (PROCESS_QUERY_LIMITED_INFORMATION): https://learn.microsoft.com/en-us/windows/win32/procthread/process-security-and-access-rights
+- IShellItem::GetDisplayName: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishellitem-getdisplayname
+- FileVersionInfo.FileDescription: https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.fileversioninfo.filedescription
 - IShellItemImageFactory::GetImage: https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-ishellitemimagefactory-getimage
 - DwmRegisterThumbnail: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail
 - DwmExtendFrameIntoClientArea: https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmextendframeintoclientarea

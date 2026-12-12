@@ -210,8 +210,8 @@ public sealed class KeyRules
         return (command, '\0');
     }
 
-    // The character a key types into the search, in lower case, as titles are matched with
-    // case ignored; null for a key that types none. From the key's code, not the layout's
+    // The character a key types into the search, in lower case, as titles and program names
+    // are matched with case ignored; null for a key that types none. From the key's code, not the layout's
     // character, so the US and Korean layouts type the same letters (docs/decisions.md).
     private static char? TypedBy(int virtualKey)
     {

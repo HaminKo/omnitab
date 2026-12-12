@@ -568,7 +568,7 @@ public partial class App : Application
     }
 
     // A key typed or Backspace while switching: the panels list only the windows whose title
-    // holds the text, each selection starting anew (SwitcherLists.WithSearch), laid out again
+    // or program's name holds the text, each selection starting anew (SwitcherLists.WithSearch), laid out again
     // in place as after a closed window. While the switcher waits to show again after a display
     // change, only the lists change, and Reopen keeps the search.
     private void Search(SwitcherLists before, string text)
@@ -819,7 +819,7 @@ public partial class App : Application
         }
 
         Stopwatch timer = Stopwatch.StartNew();
-        IReadOnlyList<WindowInfo> list = _mru.Arrange(WindowReader.ReadAll(_testProcess));
+        IReadOnlyList<WindowInfo> list = ProgramReader.AddTo(_mru.Arrange(WindowReader.ReadAll(_testProcess)));
         SwitcherLists switcher = before.WithWindows(list);
         LayOut(switcher);
         timer.Stop();
@@ -914,12 +914,16 @@ public partial class App : Application
         }
 
         IReadOnlyList<WindowInfo> windows = WindowReader.ReadAll(_testProcess);
-        IReadOnlyList<WindowInfo> list = _mru.Arrange(windows);
-        bool frontIsFirst = list.Count > 0 && new WindowFilter(windows).TileOf(front) == list[0].Handle;
+        IReadOnlyList<WindowInfo> arranged = _mru.Arrange(windows);
+        bool frontIsFirst = arranged.Count > 0 && new WindowFilter(windows).TileOf(front) == arranged[0].Handle;
 
         // The window in front itself (a dialog rather than its main window), if it has a tile.
         nint frontMonitor = frontIsFirst ? MonitorReader.OfWindow(front) : 0;
         long windowsRead = Stopwatch.GetTimestamp();
+
+        // Only for the windows that get a tile, for the search.
+        IReadOnlyList<WindowInfo> list = ProgramReader.AddTo(arranged);
+        long programsRead = Stopwatch.GetTimestamp();
         IReadOnlyList<MonitorInfo> monitors = _overlays?.ReadMonitors() ?? MonitorReader.ReadAll();
         long monitorsRead = Stopwatch.GetTimestamp();
         SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
@@ -953,7 +957,8 @@ public partial class App : Application
         Console.WriteLine();
         Console.WriteLine(
             $"--- {DateTime.Now:HH:mm:ss.fff} {(before != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
-            + $"({windows.Count} top-level windows read in {Ms(start, windowsRead)}, monitors in {Ms(windowsRead, monitorsRead)}, "
+            + $"({windows.Count} top-level windows read in {Ms(start, windowsRead)}, their programs in {Ms(windowsRead, programsRead)}, "
+            + $"monitors in {Ms(programsRead, monitorsRead)}, "
             + $"thumbnails made and {_overlays?.Count ?? 0} panels laid out in {Ms(monitorsRead, end)}; {Ms(start, end)} in all"
             + (posted != 0 ? $", after {Ms(posted, start)} waiting for the app's thread)" : ")"));
         if (list.Count > 0 && !frontIsFirst)
@@ -991,7 +996,7 @@ public partial class App : Application
     {
         for (int i = 0; i < windows.Count; i++)
         {
-            Console.WriteLine($"{(i == selected ? ">" : " ")} {i + 1,3}  {Describe(windows[i])}");
+            Console.WriteLine($"{(i == selected ? ">" : " ")} {i + 1,3}  {Describe(windows[i])}{ProgramOf(windows[i])}");
         }
     }
 
@@ -1005,6 +1010,15 @@ public partial class App : Application
     private static string Describe(WindowInfo window)
     {
         return $"{window.Title}  [{window.ClassName}]";
+    }
+
+    // The names the search finds the window's program by, for a tile's log line; "" for none.
+    private static string ProgramOf(WindowInfo window)
+    {
+        string names = window.Program.Length == 0 || window.Program.Equals(window.ProgramFile, StringComparison.OrdinalIgnoreCase) ? window.ProgramFile
+            : window.ProgramFile.Length == 0 ? window.Program
+            : $"{window.Program}, {window.ProgramFile}";
+        return names.Length > 0 ? $"  ({names})" : "";
     }
 
     // The panel's selected window with its place in the list.

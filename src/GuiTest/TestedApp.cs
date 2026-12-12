@@ -42,7 +42,7 @@ internal sealed class TestedApp : IDisposable
     private const string NoMatchLine = "No windows match";
 
     // The start of Overlay.cs's search line, before its space and the typed text.
-    private const string SearchLabel = "Search titles:";
+    private const string SearchLabel = "Search:";
 
     // SettingsWindow.xaml's title.
     private const string SettingsTitle = "OmniTab settings";
@@ -585,7 +585,7 @@ internal sealed class TestedApp : IDisposable
     }
 
     /// <summary>
-    /// The text a shown panel's search line shows after "Search titles: "; null without the
+    /// The text a shown panel's search line shows after "Search: "; null without the
     /// line, the whole line without that start.
     /// </summary>
     public static string? SearchOf(nint switcher)

@@ -41,6 +41,10 @@ public sealed class SwitcherListsTests
         Window(5, Primary) with { Title = "Downloads - File Explorer" },
     ];
 
+    // A window whose title doesn't name its program.
+    private static readonly WindowInfo FriendsList =
+        Window(3, Left) with { Title = "Friends List", Program = "Steam Client WebHelper", ProgramFile = "steamwebhelper" };
+
     [TestMethod]
     public void EveryPanelListsEveryWindow()
     {
@@ -615,6 +619,43 @@ public sealed class SwitcherListsTests
         Assert.IsFalse(cleared.IsSearching);
         Assert.IsTrue(cleared.WithWindows(Without(Titled, 2)).HasTyped, "kept after a closed window");
         Assert.IsFalse(opened.WithWindows(Without(Titled, 2)).HasTyped);
+    }
+
+    [TestMethod]
+    [DataRow("friends", DisplayName = "the title")]
+    [DataRow("steam", DisplayName = "the program's name and file name")]
+    [DataRow("client", DisplayName = "the program's name only")]
+    [DataRow("steamwebhelper", DisplayName = "the program's file name only")]
+    [DataRow("FrIeNdS", DisplayName = "case ignored")]
+    public void AWindowMatchesByItsTitleOrItsProgram(string search)
+    {
+        Assert.IsTrue(SwitcherLists.IsMatch(FriendsList, search));
+    }
+
+    [TestMethod]
+    public void AWindowWithoutTheTextInItsTitleOrProgramDoesntMatch()
+    {
+        Assert.IsFalse(SwitcherLists.IsMatch(FriendsList, "chrome"));
+        Assert.IsFalse(SwitcherLists.IsMatch(new WindowInfo { Handle = 7, Title = "Calculator" }, "steam"), "a window whose program is unknown, by its title only");
+    }
+
+    [TestMethod]
+    public void ASearchLeavesTheWindowsOfTheProgramWhateverTheirTitles()
+    {
+        IReadOnlyList<WindowInfo> windows =
+        [
+            Window(1, Primary) with { Title = "Steam", Program = "Steam Client WebHelper", ProgramFile = "steamwebhelper" },
+            Window(2, Primary) with { Title = "Inbox", Program = "Google Chrome", ProgramFile = "chrome" },
+            FriendsList with { Monitor = Primary.Handle },
+            Window(4, Primary) with { Title = "0 + 2 = 2", Program = "Calculator" },
+        ];
+
+        SwitcherLists lists = SwitcherLists.Open(windows, Three, All, Primary.Handle, Primary.Handle, frontIsFirst: true, backward: false);
+
+        CollectionAssert.AreEqual(new nint[] { 1, 3 }, Handles(lists.WithSearch("steam").Matches));
+        CollectionAssert.AreEqual(new nint[] { 2 }, Handles(lists.WithSearch("google").Matches), "by the description");
+        CollectionAssert.AreEqual(new nint[] { 2 }, Handles(lists.WithSearch("chrome").Matches), "by the file name");
+        CollectionAssert.AreEqual(new nint[] { 4 }, Handles(lists.WithSearch("calc").Matches), "a Store app by its own name");
     }
 
     private static WindowInfo Window(int handle, MonitorInfo monitor)

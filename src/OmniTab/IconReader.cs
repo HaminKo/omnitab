@@ -89,8 +89,8 @@ internal static class IconReader
     // by the app ID that the taskbar groups the window by.
     private static BitmapSource? AppIcon(nint hwnd, int pixels)
     {
-        if (AppId(hwnd) is not string appId
-            || SHCreateItemFromParsingName(@"shell:AppsFolder\" + appId, 0, typeof(IShellItemImageFactory).GUID, out IShellItemImageFactory factory) != 0)
+        if (ShellApps.IdOf(hwnd) is not string appId
+            || SHCreateItemFromParsingName(ShellApps.Folder + appId, 0, typeof(IShellItemImageFactory).GUID, out IShellItemImageFactory factory) != 0)
         {
             return null;
         }
@@ -114,35 +114,6 @@ internal static class IconReader
         finally
         {
             Marshal.ReleaseComObject(factory);
-        }
-    }
-
-    private static string? AppId(nint hwnd)
-    {
-        if (SHGetPropertyStoreForWindow(hwnd, typeof(IPropertyStore).GUID, out IPropertyStore store) != 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            if (store.GetValue(PKEY_AppUserModel_ID, out PROPVARIANT value) != 0)
-            {
-                return null;
-            }
-
-            try
-            {
-                return value.vt == VT_LPWSTR ? Marshal.PtrToStringUni(value.pointer) : null;
-            }
-            finally
-            {
-                PropVariantClear(ref value);
-            }
-        }
-        finally
-        {
-            Marshal.ReleaseComObject(store);
         }
     }
 

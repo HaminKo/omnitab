@@ -88,7 +88,7 @@ public static class GuiTestContract
 
     /// <summary>
     /// The automation id of the line at the top of a panel once a key was typed in a switch:
-    /// "Search titles: " and the text, cut at its start with "…" when long.
+    /// "Search: " and the text, cut at its start with "…" when long.
     /// </summary>
     public const string SearchLineId = "SearchLine";
 

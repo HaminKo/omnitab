@@ -1,13 +1,12 @@
 ## Where we are
-- Now: To do 15 (searching by the program's name)
+- Now: no to-dos open
 - Next: none
-- Updated: 2026-12-11
+- Updated: 2026-12-12
 
 ## To do
 Next number: 16. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 15: Searching windows by their program's name too (medium; user 2026-12-11): docs/todo/15-search-by-program.md
 
 ### Bugs me
 
