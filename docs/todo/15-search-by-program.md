@@ -11,7 +11,7 @@ To do 14 step A left this out because each window's program would have to be rea
 - src/OmniTab.Core/SwitcherLists.cs, `Matching` (about line 280: the title match, case ignored); src/OmniTab.Core/WindowInfo.cs (a window's facts; a program name would be one more).
 - src/OmniTab/WindowReader.cs `ReadAll` (reads the windows at each Alt+Tab, 1 to 8 ms for about 560 top-level windows in the owner's log); src/OmniTab/IconReader.cs (already finds a Store app's own app through the shell: the same problem for its name).
 - src/OmniTab/Overlay.cs: the search line's label "Search titles: " (`AddSearchLine`), which would no longer be exact.
-- docs/todo/14-search-by-typing.md (the search's rules) and docs/research/overlay.md (the times of each part of an Alt+Tab, which the log keeps).
+- docs/archive/14-search-by-typing.md (the search's rules) and docs/research/overlay.md (the times of each part of an Alt+Tab, which the log keeps).
 
 ## Approach
 - Each window gets its program's name: GetWindowThreadProcessId, then OpenProcess with PROCESS_QUERY_LIMITED_INFORMATION and QueryFullProcessImageNameW for the exe's path. The name: the file's description from its version info ("Steam", "Google Chrome", "Visual Studio Code"), else the file name without ".exe". Cached by exe path for the program's life, so an Alt+Tab reads only a process id and a path per window (a few ms for ~30 windows, an estimate: measure and log it).

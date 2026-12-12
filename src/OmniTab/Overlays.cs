@@ -123,7 +123,9 @@ internal sealed class Overlays
     /// place when laid out again after a window closed or a key typed. Once a key was typed,
     /// each panel shows the search line at its top. A panel without tiles says "No windows
     /// match" while searching; else, with the window filter, that its monitor has no windows;
-    /// else it hides. False when no panel has anything to show.
+    /// else, once typed (the text erased, or no windows at all), "No windows match" too, as the
+    /// switcher then stays open after Alt's release and must show; else it hides. False when no
+    /// panel has anything to show.
     /// </summary>
     /// <param name="lists">The panels and what they list, for the monitors <see cref="ReadMonitors"/> gave.</param>
     /// <param name="look">The panels' background and colours.</param>
@@ -132,7 +134,10 @@ internal sealed class Overlays
         _used = [];
         _lists = lists;
         bool any = false;
-        string? emptyText = lists.IsSearching ? Overlay.NoMatchText : lists.IsFiltered ? Overlay.NoWindowsText : null;
+        string? emptyText = lists.IsSearching ? Overlay.NoMatchText
+            : lists.IsFiltered ? Overlay.NoWindowsText
+            : lists.HasTyped ? Overlay.NoMatchText
+            : null;
         string? search = lists.HasTyped ? lists.Search : null;
         foreach (PanelList panel in lists.Panels)
         {

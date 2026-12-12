@@ -8,7 +8,7 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 
 - Alt+Tab opens OmniTab's switcher on every monitor at once, or only on the monitor you're using.
 - Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it.
-- Keep holding Alt and type part of a window's title: only the matching windows stay ([more](docs/guide.md#searching-by-typing)).
+- Type part of a window's title while the switcher shows: only the matching windows stay. Then let go of Alt, keep typing, and press Enter to switch ([more](docs/guide.md#searching-by-typing)).
 - Press Delete, or click the X on a tile, to close a window, as in Windows' own Alt+Tab ([more](docs/guide.md#closing-windows)).
 - Each monitor can list all windows, or only the windows on that monitor.
 - The switcher can be see-through, blurred or solid, in light or dark colours.

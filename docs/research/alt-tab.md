@@ -42,6 +42,10 @@ Measured 2026-12-01 on the owner's PC (Windows 11 build 26300) with a read-only 
 - Holding Alt with Task Manager running as administrator in front: the owner found the tests good, but didn't report whether it caused reinstalls (at most one per Alt press by design). Alt+Tab there stays Windows' own.
 - OmniTab ended with Stop-Process while switching: Alt isn't stuck, Alt+Tab is Windows' own again.
 
+### Tested by the owner (To do 14, step C, 2026-12-11)
+- Enter, Esc and another window coming to the front end a typed switch as built; the WinEvent hook for the window in front works on the hook's thread (logged "Another window came to the front: cancelled." after a click on another window).
+- One Enter did nothing (20:50:01, published copy): no "Enter:" line in the log, and the letters typed after it still went into the search, so the hook's rules got the press but made no command. Ruled out: another keyboard hook (PowerToys Keyboard Manager only remaps Win+Shift+S), an old exe. Not reproduced: at 23:16 Enter worked at the first press, after typing and in a plain Alt+Tab. Best guess (not tested): a release of an earlier Enter the hook never saw, so the rules still counted Enter as held and skipped one press. Two ways to miss a release are known above: one hook timeout (the event skips the hook, which stays) and a release while an administrator's window is in front. If it happens again, log a key press the rules skip as "still held".
+
 ## Switching to the chosen window
 - Before testing, the spec said SetForegroundWindow alone is unreliable (Windows' rules on which program may change the window in front). Microsoft: Windows allows SetForegroundWindow again "if the user presses the ALT key"; while switching, the user always has.
 - OmniTab tries three ways, each only if the one before failed, and prints which worked (To do 3, step A): SetForegroundWindow; again after a harmless key press; with AttachThreadInput (skipped when the program in front hangs). A minimized window gets ShowWindowAsync(SW_RESTORE) first.

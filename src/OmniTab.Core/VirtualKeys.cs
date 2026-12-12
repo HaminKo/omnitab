@@ -6,6 +6,9 @@ public static class VirtualKeys
     public const int Backspace = 0x08;
     public const int Tab = 0x09;
 
+    /// <summary>Both Enter keys: the number pad's has the same code.</summary>
+    public const int Enter = 0x0D;
+
     /// <summary>Either Shift key. The keyboard hook reports LeftShift or RightShift instead.</summary>
     public const int Shift = 0x10;
 

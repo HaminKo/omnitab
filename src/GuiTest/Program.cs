@@ -292,12 +292,14 @@ internal static class Program
     // Typing while switching leaves, on every panel, the tiles whose title holds the text;
     // Backspace takes a character back; a text nothing matches has every panel say "No windows
     // match". The first match is selected, or the second when the first is the window in front.
-    // Releasing Alt switches to the selected match, the next Alt+Tab starts without a search,
-    // and a display change that shows the switcher again keeps it (To do 14). From the first
-    // key every panel shows the search line, until the switch ends, also with the text erased;
-    // a long text is cut at its start (step B). The keys are posted as the hook sends them: one
-    // Type command each, in lower case. Here, before ReadAgainAfterChange, which waits for the
-    // spare panel the display change used.
+    // Enter switches to the selected match, the next Alt+Tab starts without a search, and a
+    // display change that shows the switcher again keeps it (To do 14). From the first key every
+    // panel shows the search line, until the switch ends, also with the text erased; a long text
+    // is cut at its start (step B). The commands are posted as the hook sends them: one Type
+    // command each key, in lower case; once typed, Enter rather than Alt's release, which the
+    // hook no longer reports then, and its cancel when another window came to the front (step C;
+    // the hook's own rules are unit-tested). Here, before ReadAgainAfterChange, which waits for
+    // the spare panel the display change used.
     private static void SearchByTyping(TestedApp app, TestWindows windows)
     {
         app.Send(SwitchCommand.OpenForward);
@@ -348,9 +350,10 @@ internal static class Program
         app.Type("2");
         WaitForTitlesOnEvery(app, [TestWindows.TitleOf(2)], "typing \"2\" leaves test window 2's tile");
         nint front = GetForegroundWindow();
-        app.Send(SwitchCommand.Switch);
-        WaitUntil("releasing Alt hides the switcher", () => !app.IsSwitcherShown(), app.State);
+        app.Send(SwitchCommand.Enter);
+        WaitUntil("Enter hides the switcher", () => !app.IsSwitcherShown(), app.State);
         WaitForFront(app, windows.Handles[1], "and brings test window 2, the match, to the front");
+        SwitchLine(app, "Enter", 2);
 
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
@@ -401,8 +404,13 @@ internal static class Program
                 && shown.All(panel => TestedApp.SearchOf(panel) is string text
                     && text.Length > 1 && text.Length < whole.Length && text[0] == '\u2026' && whole.EndsWith(text[1..], StringComparison.Ordinal)),
             () => Panels(app));
-        app.Send(SwitchCommand.Cancel);
-        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+        app.Send(SwitchCommand.CancelFrontChanged);
+        WaitUntil("another window coming to the front hides it", () => !app.IsSwitcherShown(), app.State);
+        WaitUntil(
+            "the test copy logs it as cancelled",
+            () => app.LastLines.Any(line => line.EndsWith(" Another window came to the front: cancelled.", StringComparison.Ordinal)),
+            () => "no line \"... Another window came to the front: cancelled.\"");
+        CheckFrontNotTaken(app, "and switches to no window");
     }
 
     // Every panel shows, one per monitor, each with the search line showing this text.

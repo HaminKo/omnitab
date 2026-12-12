@@ -72,7 +72,7 @@ public sealed class SwitcherLists
     /// </summary>
     public PanelList? Active { get; private set; }
 
-    /// <summary>The window releasing Alt switches to: the active panel's selected one; null for none.</summary>
+    /// <summary>The window releasing Alt or Enter switches to: the active panel's selected one; null for none.</summary>
     public WindowInfo? Selected => Active?.Selected;
 
     /// <summary>Whether each panel lists only the windows on its own monitor (the window filter).</summary>

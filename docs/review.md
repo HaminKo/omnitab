@@ -6,7 +6,7 @@ OmniTab's own rules, which a review checks the diff against, besides ordinary bu
 - Alt is never swallowed, neither its press nor its release. Every other key goes one way from its press to its release: both reach the program in front, or neither does (KeyRules).
 - The hook's callback returns at once: no SendInput, no log line, no file or registry access, no waiting. It only decides with KeyRules and hands commands on; the harmless key press at an Alt+Tab goes from the thread pool. Reason: Windows waits at most 1 s for it and then removes the hook.
 - OmniTab's switcher opens only on an Alt press the hook saw; otherwise Alt+Tab stays Windows'.
-- While switching, only Alt, Shift, Ctrl and the Windows keys pass; the last Alt key's release, Esc or a click on a tile ends the switch.
+- While switching, only Alt, Shift, Ctrl and the Windows keys pass; the last Alt key's release, Enter, Esc or a click on a tile ends the switch. Once a character was typed, Alt's release and the Alt check no longer end it: keys stay swallowed without Alt until Enter, Esc, a click on a tile or another window coming to the front, and every one of those but the click is decided on the hook's own thread (KeyRules), never only on the app's.
 - A removed hook is noticed by Alt being down without the hook having seen it, and installed again then; never on a timer.
 - Paused, there's no hook, and commands the hook posted before it went are ignored.
 - Keys OmniTab sends itself carry its mark in dwExtraInfo, so its own hook lets them pass.

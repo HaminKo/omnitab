@@ -51,21 +51,25 @@ You can also edit it by hand: choose Exit in the tray icon's menu first, and sta
 
 ## Searching by typing
 
-While the switcher shows, keep holding Alt and type part of a window's title, such as "note" for Notepad or a document called "Meeting notes". Only the windows whose title holds the text stay, in the same order; upper and lower case don't matter. A line at the top of each panel shows what you typed ("Search titles: note"); a long text shows only its end. The first match is selected, or the second when the first is the window you're in, so letting go of Alt switches as usual. Tab and the arrow keys move among the matches.
+While the switcher shows, type part of a window's title, such as "note" for Notepad or a document called "Meeting notes". Only the windows whose title holds the text stay, in the same order; upper and lower case don't matter. A line at the top of each panel shows what you typed ("Search titles: note"); a long text shows only its end. The first match is selected, or the second when the first is the window you're in.
 
-- Backspace takes back the last letter; with nothing left, every window shows again, and the line stays until the switcher closes.
+Once you have typed a letter, the switcher stays open when you let go of Alt, so you can type with both hands. Tab and the arrow keys move among the matches, with or without Alt. Press Enter or click a window to switch to it. Press Esc, or click another window, to close the switcher without switching.
+
+- Backspace takes back the last letter; with nothing left, every window shows again, and the switcher stays open until you press Enter or Esc.
 - Letters, digits and Space type. They are read from the keys, so typing works the same with a Korean keyboard layout, but a title in Hangul can't be found this way.
 - With Each monitor shows only its own windows, each monitor searches its own windows.
-- A panel without a match says "No windows match"; letting go of Alt there switches to nothing, and Esc closes the switcher as usual.
+- A panel without a match says "No windows match"; Enter there closes the switcher without switching.
+- Clicking the window you were in doesn't close the switcher, as that window is still in front: press Esc. The Windows key opens Start and closes the switcher.
 - The next Alt+Tab starts without a search. Delete still closes the selected window while you search.
+- Enter also switches in a plain Alt+Tab, while you hold Alt.
 
 ## Closing windows
 
-While the switcher shows, press Delete to close the selected window, the way its title bar's X does. The switcher stays open: the window's tile goes once the window has closed, and the next tile takes its place, selected. Letting go of Alt then switches as usual.
+While the switcher shows, press Delete to close the selected window, the way its title bar's X does. The switcher stays open: the window's tile goes once the window has closed, and the next tile takes its place, selected. Letting go of Alt (if you haven't typed a search) or Enter then switches as usual.
 
 With the mouse, point at a tile: an X shows at the right end of its title. Click the X to close that window; a click elsewhere on the tile still switches to it. The selection stays where it was. After a window closes, the X of the tile that slid under the mouse shows at once, so you can click again to close the next one. A double-click closes only one window.
 
-- A program can still ask first, for example "Save changes?". Its tile stays until it has closed, and the question waits in that window, so nothing is lost.
+- A program can still ask first, for example "Save changes?". Its tile stays until it has closed, and the question waits in that window, so nothing is lost. If the question comes to the front while you search, the switcher closes so you can answer it.
 - A dialog's tile, such as Notepad's "Save as", closes only the dialog. Its main window then takes the tile, and a second Delete or click closes that.
 - Holding Delete closes one window; press it again for the next. Delete right after Alt+Tab, before the switcher shows, closes nothing.
 - A window of a program running as administrator can't be closed from OmniTab: Windows doesn't allow it. Its tile stays, and the [log](#log) says why.

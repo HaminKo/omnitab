@@ -14,7 +14,11 @@ public readonly record struct KeyEvent(int VirtualKey, bool IsDown, bool AltDown
 /// <param name="Swallow">Keep the key from Windows and the program in front.</param>
 /// <param name="Command">What to tell the switcher.</param>
 /// <param name="Typed">For <see cref="SwitchCommand.Type"/>: the character, in lower case; else '\0'.</param>
-public readonly record struct KeyResult(bool Swallow, SwitchCommand Command, char Typed = '\0');
+/// <param name="NeedsHarmlessKey">
+/// An Alt press in a typed switch: the hook sends a harmless key press, as at an Alt+Tab, so
+/// the window in front doesn't see Alt alone and open its menu.
+/// </param>
+public readonly record struct KeyResult(bool Swallow, SwitchCommand Command, char Typed = '\0', bool NeedsHarmlessKey = false);
 
 /// <summary>What the timer's Alt check found.</summary>
 /// <param name="Command">What to tell the switcher.</param>
@@ -32,7 +36,9 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// Windows sees a press without its release. While switching, every key but the
 /// modifiers is swallowed, Delete closes the selected window, and letters, digits and Space
 /// type a search; switching ends with the last Alt key's release (or the timer's Alt check
-/// when the hook missed it), Esc, or a click on a tile (docs/decisions.md).
+/// when the hook missed it), Enter, Esc, or a click on a tile. Once a character was typed,
+/// Alt's release and the Alt check no longer end it, so typing goes on without Alt; another
+/// window coming to the front does then, and Esc and Enter still do (docs/decisions.md).
 /// </summary>
 public sealed class KeyRules
 {
@@ -50,14 +56,24 @@ public sealed class KeyRules
     /// <summary>Whether the switcher is open.</summary>
     public bool IsSwitching { get; private set; }
 
+    /// <summary>
+    /// Whether a character was typed in this switch: then it stays open without Alt held,
+    /// until Esc, Enter, a click on a tile or another window coming to the front.
+    /// </summary>
+    public bool HasTyped { get; private set; }
+
     /// <summary>A key went down or up.</summary>
     public KeyResult OnKey(KeyEvent key)
     {
         if (IsAlt(key.VirtualKey))
         {
+            // Once typed, Alt goes down and up with only swallowed keys between (Alt+Tab to move
+            // on), so the window in front would open its menu: a harmless key at its press, not
+            // at its repeats. Alt+Tab sends one at the switch's own Alt press.
+            bool needsHarmlessKey = false;
             if (key.IsDown)
             {
-                _altKeysDown.Add(key.VirtualKey);
+                needsHarmlessKey = _altKeysDown.Add(key.VirtualKey) && IsSwitching && HasTyped;
             }
             else
             {
@@ -66,9 +82,10 @@ public sealed class KeyRules
 
             // Never swallowed: a release Windows doesn't see leaves Alt stuck down. Only the
             // last Alt key's release switches: one tapped by accident while the other is held
-            // doesn't. A release the hook missed is forgotten at the next Alt check.
-            bool switches = !key.IsDown && IsSwitching && _altKeysDown.Count == 0;
-            return new KeyResult(false, switches ? Close(SwitchCommand.Switch) : SwitchCommand.None);
+            // doesn't, and none once typed. A release the hook missed is forgotten at the next
+            // Alt check.
+            bool switches = !key.IsDown && IsSwitching && !HasTyped && _altKeysDown.Count == 0;
+            return new KeyResult(false, switches ? Close(SwitchCommand.Switch) : SwitchCommand.None, NeedsHarmlessKey: needsHarmlessKey);
         }
 
         if (!key.IsDown)
@@ -99,14 +116,25 @@ public sealed class KeyRules
     /// </summary>
     public void EndSwitch()
     {
-        IsSwitching = false;
+        Close(SwitchCommand.None);
+    }
+
+    /// <summary>
+    /// Another window came to the front. Once typed, that ends the switch: the user clicked
+    /// elsewhere or opened Start, so keys must reach that window. But not when the window that
+    /// was in front closed or hid (Delete on its tile), as Windows then puts another in front.
+    /// </summary>
+    /// <param name="previousStillShows">The window in front before is still there and visible.</param>
+    public SwitchCommand OnFrontChanged(bool previousStillShows)
+    {
+        return IsSwitching && HasTyped && previousStillShows ? Close(SwitchCommand.CancelFrontChanged) : SwitchCommand.None;
     }
 
     /// <summary>
     /// Checked on a timer: whether Alt is down right now, as Windows sees it after every key
     /// the hook was shown. While switching, Alt up means it was released where the hook
-    /// couldn't see it, so the switcher closes. Alt down without the hook having seen it go
-    /// down means the hook missed it (docs/decisions.md).
+    /// couldn't see it, so the switcher closes; not once typed, when Alt is up on purpose. Alt
+    /// down without the hook having seen it go down means the hook missed it (docs/decisions.md).
     /// </summary>
     public AltCheckResult OnAltCheck(bool altDown)
     {
@@ -115,7 +143,7 @@ public sealed class KeyRules
             // Forget presses whose release the hook missed (lock screen, Ctrl+Alt+Del).
             _altKeysDown.Clear();
             _missedAltReported = false;
-            return new AltCheckResult(IsSwitching ? Close(SwitchCommand.CancelAltLost) : SwitchCommand.None, false);
+            return new AltCheckResult(IsSwitching && !HasTyped ? Close(SwitchCommand.CancelAltLost) : SwitchCommand.None, false);
         }
 
         // Once per press: a hook installed again while Alt is held still hasn't seen it go down.
@@ -138,11 +166,13 @@ public sealed class KeyRules
             or VirtualKeys.LeftWindows or VirtualKeys.RightWindows;
     }
 
-    // Only Tab, the arrows, Delete, Esc, Backspace and the keys that type do something while
-    // switching. Ctrl+Alt+Tab stays Windows' own, and so does Alt+Tab with an Alt press the
-    // hook didn't see: Windows' switcher may be open then. Delete closes one window per press:
-    // not its repeats, so a held key can't close a row of windows, and not with Ctrl, so
-    // Ctrl+Alt+Del never does. A held letter or Backspace repeats, as in a text box.
+    // Only Tab, the arrows, Delete, Enter, Esc, Backspace and the keys that type do something
+    // while switching, with or without Alt held. Ctrl+Alt+Tab stays Windows' own, and so does
+    // Alt+Tab with an Alt press the hook didn't see: Windows' switcher may be open then. Delete
+    // closes one window per press: not its repeats, so a held key can't close a row of windows,
+    // and not with Ctrl, so Ctrl+Alt+Del never does. Enter switches only at its press, so one
+    // held since the last switch can't end the next. A held letter or Backspace repeats, as in
+    // a text box.
     private (SwitchCommand Command, char Typed) CommandFor(KeyEvent key)
     {
         if (!IsSwitching)
@@ -160,6 +190,7 @@ public sealed class KeyRules
         // AltGr's on some layouts, rather than a search.
         if (!key.CtrlDown && TypedBy(key.VirtualKey) is char typed)
         {
+            HasTyped = true;
             return (SwitchCommand.Type, typed);
         }
 
@@ -171,6 +202,7 @@ public sealed class KeyRules
             VirtualKeys.Up => SwitchCommand.Up,
             VirtualKeys.Down => SwitchCommand.Down,
             VirtualKeys.Delete when !key.CtrlDown && !_swallowedKeys.Contains(key.VirtualKey) => SwitchCommand.CloseWindow,
+            VirtualKeys.Enter when !_swallowedKeys.Contains(key.VirtualKey) => Close(SwitchCommand.Enter),
             VirtualKeys.Escape => Close(SwitchCommand.Cancel),
             VirtualKeys.Backspace => SwitchCommand.Erase,
             _ => SwitchCommand.None,
@@ -196,6 +228,7 @@ public sealed class KeyRules
     private SwitchCommand Close(SwitchCommand command)
     {
         IsSwitching = false;
+        HasTyped = false;
         return command;
     }
 }

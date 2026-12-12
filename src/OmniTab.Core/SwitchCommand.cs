@@ -44,4 +44,13 @@ public enum SwitchCommand
 
     /// <summary>Backspace: remove the search's last character.</summary>
     Erase,
+
+    /// <summary>Enter: switch to the selected window, with or without Alt held.</summary>
+    Enter,
+
+    /// <summary>
+    /// Once a character was typed, another window came to the front (a click elsewhere, the
+    /// Start menu): close the switcher without switching.
+    /// </summary>
+    CancelFrontChanged,
 }

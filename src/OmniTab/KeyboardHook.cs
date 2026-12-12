@@ -13,6 +13,8 @@ namespace OmniTab;
 /// thread that installed it and waits at most 1 second for each key, so this thread does
 /// nothing else: it decides with <see cref="KeyRules"/> and hands the commands on. When
 /// Windows has removed the hook, which it does without notice, this thread installs it again.
+/// Windows also tells this thread when another window comes to the front, which ends a switch
+/// once typed (<see cref="KeyRules.OnFrontChanged"/>).
 /// </summary>
 internal sealed class KeyboardHook : IDisposable
 {
@@ -37,12 +39,16 @@ internal sealed class KeyboardHook : IDisposable
     // Kept in a field: Windows holds only a pointer to it, which the garbage collector
     // doesn't see.
     private readonly LowLevelKeyboardProc _callback;
+    private readonly WinEventProc _frontCallback;
     private readonly Thread _thread;
     private uint _threadId;
     private Exception? _startError;
 
     // Used only on the hook's thread.
     private nint _hook;
+
+    // The window in front, as this thread last heard; used only on the hook's thread.
+    private nint _front;
 
     /// <param name="onCommand">
     /// Called on the hook's thread for each command, with the character a
@@ -63,6 +69,7 @@ internal sealed class KeyboardHook : IDisposable
         _onReinstalled = onReinstalled;
         _onOpenKeySent = onOpenKeySent;
         _callback = OnKey;
+        _frontCallback = OnFrontChanged;
         using ManualResetEventSlim started = new();
         _thread = new Thread(() => Run(started))
         {
@@ -125,6 +132,21 @@ internal sealed class KeyboardHook : IDisposable
             return;
         }
 
+        // On this thread, not the app's: a typed switch then ends when another window comes to
+        // the front also while the app's thread is busy or stuck, and in order with the keys,
+        // so no message from the app can end the next Alt+Tab's switch instead (docs/decisions.md).
+        _front = GetForegroundWindow();
+        nint frontHook = SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, _frontCallback, 0, 0, WINEVENT_OUTOFCONTEXT);
+        if (frontHook == 0)
+        {
+            _startError = new Win32Exception("SetWinEventHook for the window in front failed on the hook's thread.");
+            KillTimer(0, timer);
+            UnhookWindowsHookEx(_hook);
+            started.Set();
+            return;
+        }
+
         started.Set();
         try
         {
@@ -144,6 +166,7 @@ internal sealed class KeyboardHook : IDisposable
         }
         finally
         {
+            UnhookWinEvent(frontHook);
             KillTimer(0, timer);
             if (_hook != 0)
             {
@@ -195,12 +218,20 @@ internal sealed class KeyboardHook : IDisposable
             Send(result.Command, result.Typed);
             if (result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
             {
+                // From here, not an event that may have come before: a window closed with nothing
+                // put in front leaves the last event's window, which no longer shows.
+                _front = GetForegroundWindow();
+
                 // Not sent here: SendInput waits for every program's keyboard hook, and right
                 // after a monitor was plugged in it took 799 and 861 ms in this callback (To do
                 // 13; the switch's own press once took 1,248 ms), close to Windows' limit of
                 // 1 s, past which Tab would reach Windows and the hook could be removed.
                 long pressed = Stopwatch.GetTimestamp();
                 ThreadPool.QueueUserWorkItem(_ => SendOpenKey(pressed));
+            }
+            else if (result.NeedsHarmlessKey)
+            {
+                ThreadPool.QueueUserWorkItem(_ => SendHarmlessKey());
             }
 
             if (result.Swallow)
@@ -210,6 +241,25 @@ internal sealed class KeyboardHook : IDisposable
         }
 
         return CallNextHookEx(0, nCode, wParam, lParam);
+    }
+
+    // Windows calls it from inside GetMessageW, as it does the keyboard hook, so the two never
+    // run at once. A window that closes is hidden before Windows puts another in front, so
+    // "still shows" tells a click elsewhere from the window in front closing (Delete on it).
+    // A closing Store app is cloaked rather than hidden, and a program may minimize instead of
+    // closing: those read as still there, so the switch ends, the safe way; the cloaked check
+    // (WindowCloser.IsGone) asks DWM, which this thread mustn't wait for. With no window in
+    // front at the Alt+Tab, any window coming to the front ends a typed switch.
+    private void OnFrontChanged(nint winEventHook, uint eventType, nint hwnd, int idObject, int idChild, uint eventThread, uint eventTime)
+    {
+        if (hwnd == 0 || hwnd == _front)
+        {
+            return;
+        }
+
+        bool previousStillShows = _front == 0 || IsWindowVisible(_front);
+        _front = hwnd;
+        Send(_rules.OnFrontChanged(previousStillShows), '\0');
     }
 
     // On a thread-pool thread. Usually it comes within a few ms, long before Alt's release;

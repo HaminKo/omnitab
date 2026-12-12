@@ -537,9 +537,10 @@ public partial class App : Application
 
                 break;
             case SwitchCommand.Switch:
+            case SwitchCommand.Enter:
                 // Hidden first, so it isn't over the window coming to the front.
                 CloseSwitcher();
-                SwitchTo(switcher.Selected, "Alt released");
+                SwitchTo(switcher.Selected, command == SwitchCommand.Enter ? "Enter" : "Alt released");
                 break;
             case SwitchCommand.Cancel:
                 CloseSwitcher();
@@ -548,6 +549,10 @@ public partial class App : Application
             case SwitchCommand.CancelAltLost:
                 CloseSwitcher();
                 Console.WriteLine("Alt was released where OmniTab couldn't see it: cancelled.");
+                break;
+            case SwitchCommand.CancelFrontChanged:
+                CloseSwitcher();
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} Another window came to the front: cancelled.");
                 break;
             case SwitchCommand.Type:
                 Search(switcher, switcher.Search + typed);
@@ -613,7 +618,7 @@ public partial class App : Application
             return;
         }
 
-        // Alt is still held, so the hook still thinks the switcher is open.
+        // Alt is still held, or a key was typed, so the hook still thinks the switcher is open.
         _keyboardHook?.EndSwitch();
         CloseSwitcher();
         SwitchTo(window, "Click");
@@ -631,8 +636,8 @@ public partial class App : Application
 
     // A monitor plugged in or out, another resolution or another primary, while the switcher
     // is open (also before it showed): its panels may be on a monitor that's gone, so they hide
-    // at once. The switch goes on, as Alt is still held: the keys still move the selection, and
-    // Alt's release or Esc ends it as usual. ReopenDelay after the first change, Reopen shows
+    // at once. The switch goes on, as Alt is still held or a key was typed: the keys still move
+    // the selection, and Alt's release (before typing), Enter or Esc ends it as usual. ReopenDelay after the first change, Reopen shows
     // it again on the monitors as they are then; a change after that hides it again.
     // But with the monitors exactly as the open switcher has them, it stays open: an Alt+Tab
     // right after a plug-in can find the new monitor before this change comes (To do 13).
