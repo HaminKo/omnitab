@@ -920,7 +920,11 @@ public partial class App : Application
         SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
         if (before != null)
         {
-            switcher = switcher.WithSearch(before.Search);
+            if (before.HasTyped)
+            {
+                switcher = switcher.WithSearch(before.Search);
+            }
+
             switcher.Reselect(before.SelectedWindows());
         }
 

@@ -604,6 +604,19 @@ public sealed class SwitcherListsTests
         CollectionAssert.AreEqual(new nint[] { 1, 3, 4, 5 }, Handles(after.WithSearch("").Matches));
     }
 
+    [TestMethod]
+    public void TypingIsRememberedUntilTheSwitchEnds()
+    {
+        SwitcherLists opened = OpenTitled(All);
+        SwitcherLists cleared = opened.WithSearch("n").WithSearch("");
+
+        Assert.IsFalse(opened.HasTyped, "nothing typed at Alt+Tab");
+        Assert.IsTrue(cleared.HasTyped, "Backspace emptied the text, but a key was typed");
+        Assert.IsFalse(cleared.IsSearching);
+        Assert.IsTrue(cleared.WithWindows(Without(Titled, 2)).HasTyped, "kept after a closed window");
+        Assert.IsFalse(opened.WithWindows(Without(Titled, 2)).HasTyped);
+    }
+
     private static WindowInfo Window(int handle, MonitorInfo monitor)
     {
         return new WindowInfo { Handle = handle, IsVisible = true, Title = $"Window {handle} on {monitor.Handle}", Monitor = monitor.Handle };

@@ -120,6 +120,60 @@ public sealed class TileLayoutTests
     }
 
     [TestMethod]
+    public void TheSearchLineMovesTheTilesDownAndWidensANarrowPanel()
+    {
+        // Clamped to 0.75: a tile 150 + 16 wide, so a panel 198 wide without the line.
+        PixelSize tall = new(600, 1000);
+
+        TileLayout plain = TileLayout.Arrange([tall], MaxPanel, Metrics);
+        TileLayout layout = TileLayout.Arrange([tall], MaxPanel, Metrics, searchLine: true);
+
+        Assert.AreEqual(default, plain.SearchLine);
+        Assert.AreEqual(new PixelSize(198, 280), plain.Panel);
+
+        // 360 wide; the tile centred in the 328 inside the padding, under the line and a gap.
+        Assert.AreEqual(200, layout.ThumbnailHeight);
+        Assert.AreEqual(new PixelSize(360, 16 + 24 + 8 + 248 + 16), layout.Panel);
+        Assert.AreEqual(new PixelRect(24, 16, 312, 24), layout.SearchLine);
+        Assert.AreEqual(new PixelRect(16 + (328 - 166) / 2, 48, 166, 248), layout.Tiles.Single().Bounds);
+        CheckTiles(layout, MaxPanel);
+    }
+
+    [TestMethod]
+    public void TheSearchLineLeavesAWidePanelAsWide()
+    {
+        TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 5), MaxPanel, Metrics, searchLine: true);
+
+        Assert.AreEqual(1400, layout.Panel.Width);
+        Assert.AreEqual(new PixelRect(24, 16, 1400 - 48, 24), layout.SearchLine);
+        Assert.AreEqual(48, layout.Tiles[0].Bounds.Y);
+        CheckTiles(layout, MaxPanel);
+    }
+
+    [TestMethod]
+    public void TheSearchLineShrinksTheThumbnailsInAFullPanel()
+    {
+        // Just high enough for one tile at its largest without the line.
+        PixelSize full = new(1728, 280);
+
+        TileLayout layout = TileLayout.Arrange([Ordinary], full, Metrics, searchLine: true);
+
+        // The line and its gap, 32, come off the thumbnail.
+        Assert.AreEqual(168, layout.ThumbnailHeight);
+        Assert.AreEqual(280, layout.Panel.Height);
+        CheckTiles(layout, full);
+    }
+
+    [TestMethod]
+    public void NoWindowsGetNoSearchLine()
+    {
+        TileLayout layout = TileLayout.Arrange([], MaxPanel, Metrics, searchLine: true);
+
+        Assert.AreEqual(new PixelSize(0, 0), layout.Panel);
+        Assert.AreEqual(default, layout.SearchLine);
+    }
+
+    [TestMethod]
     public void TooManyWindowsStopAtTheSmallestSize()
     {
         TileLayout layout = TileLayout.Arrange(Repeat(Ordinary, 500), new PixelSize(400, 300), Metrics);
@@ -241,11 +295,17 @@ public sealed class TileLayoutTests
 
     // Every tile inside the panel and the panel within its limit; no two tiles overlap;
     // the list's order runs left to right, then top to bottom; title and thumbnail inside
-    // their tile; every row the same height.
+    // their tile; every row the same height; a search line inside the panel, above the tiles.
     private static void CheckTiles(TileLayout layout, PixelSize maxPanel)
     {
         Assert.IsLessThanOrEqualTo(maxPanel.Width, layout.Panel.Width);
         Assert.IsLessThanOrEqualTo(maxPanel.Height, layout.Panel.Height);
+        if (layout.SearchLine != default)
+        {
+            Assert.IsTrue(Inside(layout.SearchLine, new PixelRect(0, 0, layout.Panel.Width, layout.Panel.Height)), "search line");
+            Assert.IsLessThanOrEqualTo(layout.Tiles[0].Bounds.Y, layout.SearchLine.Bottom, "search line above the tiles");
+        }
+
         for (int i = 0; i < layout.Tiles.Count; i++)
         {
             Tile tile = layout.Tiles[i];

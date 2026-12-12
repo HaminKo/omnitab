@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 14, step B (the typed text at the top of each panel)
+- Now: To do 14, step C (the switcher stays open once typed)
 - Next: none
 - Updated: 2026-12-11
 

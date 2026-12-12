@@ -41,6 +41,9 @@ internal sealed class TestedApp : IDisposable
     private const string NoWindowsLine = "No windows on this monitor";
     private const string NoMatchLine = "No windows match";
 
+    // The start of Overlay.cs's search line, before its space and the typed text.
+    private const string SearchLabel = "Search titles:";
+
     // SettingsWindow.xaml's title.
     private const string SettingsTitle = "OmniTab settings";
 
@@ -578,12 +581,35 @@ internal sealed class TestedApp : IDisposable
     /// <summary>The line a shown panel shows instead of tiles; null for none.</summary>
     public static string? LineOf(nint switcher)
     {
+        return TextOf(switcher, GuiTestContract.NoWindowsId);
+    }
+
+    /// <summary>
+    /// The text a shown panel's search line shows after "Search titles: "; null without the
+    /// line, the whole line without that start.
+    /// </summary>
+    public static string? SearchOf(nint switcher)
+    {
+        string? line = TextOf(switcher, GuiTestContract.SearchLineId);
+        if (line == null || !line.StartsWith(SearchLabel, StringComparison.Ordinal))
+        {
+            return line;
+        }
+
+        // UI Automation might leave out the label's last space when nothing follows it.
+        string text = line[SearchLabel.Length..];
+        return text.StartsWith(' ') ? text[1..] : text;
+    }
+
+    // The text of a shown panel's element with this automation id; null for none.
+    private static string? TextOf(nint switcher, string automationId)
+    {
         if (switcher == 0 || !IsWindowVisible(switcher))
         {
             return null;
         }
 
-        PropertyCondition id = new(AutomationElement.AutomationIdProperty, GuiTestContract.NoWindowsId);
+        PropertyCondition id = new(AutomationElement.AutomationIdProperty, automationId);
         return AutomationElement.FromHandle(switcher).FindFirst(TreeScope.Descendants, id)?.Current.Name;
     }
 

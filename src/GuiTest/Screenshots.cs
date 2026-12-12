@@ -27,14 +27,16 @@ internal static class Screenshots
     /// "switcher" and "minimized": the primary monitor's panel; "hover": the same with tile 2
     /// under the mouse, the mouse on its X. "empty": with the window filter,
     /// the panel of the first monitor that isn't the primary, which has none of the test's
-    /// windows; skipped with one monitor. "light" and "blurred": the primary monitor's panel in
+    /// windows; skipped with one monitor. "search" and "search-none": the primary monitor's
+    /// panel after typing "window 2" (one tile under the search line) and "window x" (no match,
+    /// To do 14). "light" and "blurred": the primary monitor's panel in
     /// light colours, and with a blurred background in dark colours. "menu" and "menu-light":
     /// the tray menu with its Look submenu open, on the primary monitor, dark and light.
     /// "settings" and "settings-light": the settings window, on the primary monitor, dark, and
     /// light after a change to Light while it was open (so its title bar shows that it follows).
     /// </summary>
     public static readonly IReadOnlyList<string> Names =
-        ["scale", "switcher", "minimized", "hover", "empty", "light", "blurred", "menu", "menu-light", "settings", "settings-light"];
+        ["scale", "switcher", "minimized", "hover", "empty", "search", "search-none", "light", "blurred", "menu", "menu-light", "settings", "settings-light"];
 
     // Of backdrop around the panel, in pixels, so its rounded corners show.
     private const int Margin = 16;
@@ -142,6 +144,17 @@ internal static class Screenshots
                 {
                     Program.MoveAndCheck(app, SwitchCommand.Forward, (Program.SelectedIndex(app) + 1) % tiles.Count, "Tab selects the next tile");
                 }
+            }
+            else if (name.StartsWith("search", StringComparison.Ordinal))
+            {
+                Program.WaitForTiles(app);
+                string typed = name == "search" ? "window 2" : "window x";
+                app.Type(typed);
+                WaitUntil(
+                    $"\"{name}\": typing \"{typed}\" leaves {(name == "search" ? "test window 2's tile" : "no tile")} under the search line",
+                    () => TestedApp.SearchOf(app.SwitcherOn(screen)) == typed
+                        && app.Tiles(app.SwitcherOn(screen)).Count == (name == "search" ? 1 : 0),
+                    app.State);
             }
             else
             {

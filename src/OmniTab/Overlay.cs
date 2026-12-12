@@ -16,7 +16,8 @@ namespace OmniTab;
 /// <summary>
 /// The switcher's panel on one monitor: a topmost window that never takes the focus, with
 /// one tile per window (its icon, title and live thumbnail) and a border around the selected
-/// one; with the window filter and no windows on its monitor, only a line saying so. A normal
+/// one; with the window filter and no windows on its monitor, only a line saying so. Once a
+/// key was typed in the switch, a line at the top shows the search. A normal
 /// window with its DWM frame extended over it, so it's see-through (docs/research/overlay.md).
 /// The tile under the mouse shows an X at the right end of its title row. A click on a tile
 /// raises <see cref="TileClicked"/>, a click on its X <see cref="CloseClicked"/>.
@@ -46,6 +47,13 @@ internal sealed class Overlay : Window
 
     /// <summary>A panel's line when none of its windows match the search.</summary>
     public const string NoMatchText = "No windows match";
+
+    // The start of the search line; the typed text follows, semibold. "Titles", as the search
+    // also looks in the part of a title a tile cuts off.
+    private const string SearchLabel = "Search titles: ";
+
+    // Where the search line cuts a long text, as WPF cuts the tiles' titles.
+    private const string Ellipsis = "\u2026";
 
     // A panel's title, once it has its monitor; a spare's is GuiTestContract.SpareTitle.
     private const string PanelTitle = "OmniTab switcher";
@@ -235,8 +243,9 @@ internal sealed class Overlay : Window
     /// <param name="windows">The windows, in the switcher's order.</param>
     /// <param name="selected">The selected window's place in the list; -1 for none.</param>
     /// <param name="emptyText">Without windows, the line to show instead (<see cref="NoWindowsText"/>, <see cref="NoMatchText"/>); null to show nothing.</param>
+    /// <param name="search">The typed search, for a line at the top, also above <paramref name="emptyText"/>; null for no line.</param>
     /// <param name="look">Its background and colours.</param>
-    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, string? emptyText, PanelLook look)
+    public bool Prepare(IReadOnlyList<WindowInfo> windows, int selected, string? emptyText, string? search, PanelLook look)
     {
         ReleaseThumbnails();
         _canvas.Children.Clear();
@@ -267,7 +276,7 @@ internal sealed class Overlay : Window
 
         double scale = Monitor.Scale;
         PixelSize maxPanel = new((int)(work.Width * MaxShare), (int)(work.Height * MaxShare));
-        TileLayout layout = TileLayout.Arrange(sizes, maxPanel, TileMetrics.ForScale(scale));
+        TileLayout layout = TileLayout.Arrange(sizes, maxPanel, TileMetrics.ForScale(scale), searchLine: search != null);
         if (layout.Tiles.Count == 0)
         {
             if (emptyText == null)
@@ -275,11 +284,17 @@ internal sealed class Overlay : Window
                 return false;
             }
 
-            PrepareMessage(emptyText);
+            PrepareMessage(emptyText, search);
             return true;
         }
 
         Layout = layout;
+        if (search != null)
+        {
+            PixelRect line = layout.SearchLine;
+            AddSearchLine(search, line.X / scale, line.Y / scale, line.Width / scale, line.Height / scale);
+        }
+
         for (int i = 0; i < layout.Tiles.Count; i++)
         {
             AddTile(layout.Tiles[i], windows[i].Title, scale);
@@ -360,22 +375,65 @@ internal sealed class Overlay : Window
         Paint(_selected);
     }
 
-    // Only this line of text, on a panel just big enough for it.
-    private void PrepareMessage(string message)
+    // Only this line of text, on a panel just big enough for it; with a search, the search line
+    // above it, on a panel as wide as one with tiles at least is then.
+    private void PrepareMessage(string message, string? search)
     {
         TextBlock text = new() { Text = message, Foreground = _look.Text, FontSize = MessageFontSize };
         AutomationProperties.SetAutomationId(text, GuiTestContract.NoWindowsId);
-        Canvas.SetLeft(text, MessagePadding);
-        Canvas.SetTop(text, MessagePadding);
-        _canvas.Children.Add(text);
 
         // In the canvas's units, which are the monitor's scale's.
         text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double scale = Monitor.Scale;
+        double width = text.DesiredSize.Width + (2 * MessagePadding);
+        double top = MessagePadding;
+        if (search != null)
+        {
+            TileMetrics metrics = TileMetrics.ForScale(scale);
+            width = Math.Max(width, metrics.MinSearchPanelWidth / scale);
+            double lineHeight = metrics.SearchLineHeight / scale;
+            AddSearchLine(search, MessagePadding, top, width - (2 * MessagePadding), lineHeight);
+            top += lineHeight + (metrics.Gap / scale);
+        }
+
+        Canvas.SetLeft(text, MessagePadding);
+        Canvas.SetTop(text, top);
+        _canvas.Children.Add(text);
         PlaceCentred(new PixelSize(
-            (int)Math.Ceiling((text.DesiredSize.Width + (2 * MessagePadding)) * scale),
-            (int)Math.Ceiling((text.DesiredSize.Height + (2 * MessagePadding)) * scale)));
+            (int)Math.Ceiling(width * scale),
+            (int)Math.Ceiling((top + text.DesiredSize.Height + MessagePadding) * scale)));
         IsPrepared = true;
+    }
+
+    // "Search titles: " and the typed text, in device-independent pixels: from this left edge,
+    // at most this wide, centred in this height. A text too long for it is cut at its start, so
+    // what was typed last shows.
+    private void AddSearchLine(string search, double left, double top, double width, double height)
+    {
+        TextBlock line = new() { Foreground = _look.Text, FontSize = MessageFontSize };
+        AutomationProperties.SetAutomationId(line, GuiTestContract.SearchLineId);
+
+        // A character at a time: a search is a few dozen characters at most, typed by hand.
+        string shown = search;
+        bool cut = false;
+        while (true)
+        {
+            line.Inlines.Clear();
+            line.Inlines.Add(new Run(SearchLabel));
+            line.Inlines.Add(new Run(cut ? Ellipsis + shown : shown) { FontWeight = FontWeights.SemiBold });
+            line.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (line.DesiredSize.Width <= width || shown.Length == 0)
+            {
+                break;
+            }
+
+            shown = shown[1..];
+            cut = true;
+        }
+
+        Canvas.SetLeft(line, left);
+        Canvas.SetTop(line, top + ((height - line.DesiredSize.Height) / 2));
+        _canvas.Children.Add(line);
     }
 
     // Sizes the canvas and the window for a panel of this size in pixels, and places it in the

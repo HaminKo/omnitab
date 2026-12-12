@@ -120,9 +120,10 @@ internal sealed class Overlays
 
     /// <summary>
     /// Lays out the switcher's panels, each with its own list: still hidden at an Alt+Tab, in
-    /// place when laid out again after a window closed or a key typed. A panel without tiles
-    /// says "No windows match" while searching; else, with the window filter, that its monitor
-    /// has no windows; else it hides. False when no panel has anything to show.
+    /// place when laid out again after a window closed or a key typed. Once a key was typed,
+    /// each panel shows the search line at its top. A panel without tiles says "No windows
+    /// match" while searching; else, with the window filter, that its monitor has no windows;
+    /// else it hides. False when no panel has anything to show.
     /// </summary>
     /// <param name="lists">The panels and what they list, for the monitors <see cref="ReadMonitors"/> gave.</param>
     /// <param name="look">The panels' background and colours.</param>
@@ -132,12 +133,13 @@ internal sealed class Overlays
         _lists = lists;
         bool any = false;
         string? emptyText = lists.IsSearching ? Overlay.NoMatchText : lists.IsFiltered ? Overlay.NoWindowsText : null;
+        string? search = lists.HasTyped ? lists.Search : null;
         foreach (PanelList panel in lists.Panels)
         {
             if (_overlays.FirstOrDefault(overlay => overlay.Monitor == panel.Monitor) is Overlay overlay)
             {
                 _used.Add((overlay, panel));
-                if (overlay.Prepare(panel.Windows, lists.ShownSelection(panel), emptyText, look))
+                if (overlay.Prepare(panel.Windows, lists.ShownSelection(panel), emptyText, search, look))
                 {
                     any = true;
                 }

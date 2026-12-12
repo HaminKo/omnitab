@@ -258,6 +258,10 @@ internal static class Program
         CheckEveryMonitor(app, WaitForTiles(app));
         CheckSelected(app, 1, "still with tile 2 selected");
         Check(
+            app.ShownSwitchers().All(panel => TestedApp.SearchOf(panel) == null),
+            "and no search line, as nothing was typed",
+            Panels(app));
+        Check(
             spare != 0 && app.Switchers().Contains(spare) && app.Spares().Count == 0,
             "one of the new panels is the spare one",
             $"the spare was {spare:X}; panels now: {string.Join(", ", app.Switchers().Select(hwnd => $"{hwnd:X}"))}; {app.Spares().Count} spare windows");
@@ -289,18 +293,25 @@ internal static class Program
     // Backspace takes a character back; a text nothing matches has every panel say "No windows
     // match". The first match is selected, or the second when the first is the window in front.
     // Releasing Alt switches to the selected match, the next Alt+Tab starts without a search,
-    // and a display change that shows the switcher again keeps it (To do 14). The keys are
-    // posted as the hook sends them: one Type command each, in lower case. Here, before
-    // ReadAgainAfterChange, which waits for the spare panel the display change used.
+    // and a display change that shows the switcher again keeps it (To do 14). From the first
+    // key every panel shows the search line, until the switch ends, also with the text erased;
+    // a long text is cut at its start (step B). The keys are posted as the hook sends them: one
+    // Type command each, in lower case. Here, before ReadAgainAfterChange, which waits for the
+    // spare panel the display change used.
     private static void SearchByTyping(TestedApp app, TestWindows windows)
     {
         app.Send(SwitchCommand.OpenForward);
         WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         WaitForTiles(app);
         List<string> all = Titles(app);
+        Check(
+            app.ShownSwitchers().All(panel => TestedApp.SearchOf(panel) == null),
+            "before a key is typed, no panel shows the search line",
+            Panels(app));
 
         app.Type("window 4");
         WaitForTitlesOnEvery(app, [TestWindows.TitleOf(4)], "typing \"window 4\" leaves only test window 4's tile");
+        WaitForSearchOnEvery(app, "window 4", "and every panel shows the line \"Search titles: window 4\"");
         CheckSelected(app, 0, "and selects it");
         WaitForSearchLine(app, "window 4", "the test copy logs the search");
 
@@ -315,6 +326,7 @@ internal static class Program
             () => app.ShownSwitchers() is { Count: > 0 } shown && shown.Count == Screen.AllScreens.Length
                 && shown.All(panel => app.Tiles(panel).Count == 0 && TestedApp.SaysNoMatch(panel)),
             () => Panels(app));
+        WaitForSearchOnEvery(app, "window x", "with the search line above it");
 
         // One Backspace more than the text has: nothing to take back then.
         for (int i = 0; i <= "window x".Length; i++)
@@ -326,6 +338,7 @@ internal static class Program
         WaitForSearchLine(app, "", "Backspace until the search is empty: the test copy logs it");
         WaitForTitlesOnEvery(app, all, "every tile again");
         CheckSelected(app, 0, "the first selected again");
+        WaitForSearchOnEvery(app, "", "the search line stays, empty, as a key was typed in this switch");
         Thread.Sleep(Settle);
         Check(
             app.LastLines.Count(line => line.StartsWith("Search \"\": ", StringComparison.Ordinal)) == 1,
@@ -343,6 +356,10 @@ internal static class Program
         WaitUntil("the next Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
         List<TileView> tiles = WaitForTiles(app);
         Check(tiles[0].Title == TestWindows.TitleOf(2), "without a search, test window 2 first, as the window in front", app.State());
+        Check(
+            app.ShownSwitchers().All(panel => TestedApp.SearchOf(panel) == null),
+            "and no search line",
+            Panels(app));
 
         // Moved away first, so a search that starts the selection anew shows: "window" may
         // match every tile, test window 2's first.
@@ -358,6 +375,7 @@ internal static class Program
         WaitUntil("it shows again", app.IsSwitcherShown, app.State);
         WaitForTitlesOnEvery(app, [TestWindows.TitleOf(4)], "with the search kept: still only test window 4's tile");
         CheckSelected(app, 0, "selected");
+        WaitForSearchOnEvery(app, "window 4", "and the search line");
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
         GiveFrontBack(app, front);
@@ -368,6 +386,33 @@ internal static class Program
             "the monitors are read again 1 s after the display change, with the switcher closed",
             () => LineAfter(app, EveryMonitorNew, " Monitors read again ").Length > 0,
             () => $"no line \"... Monitors read again ...\" after \"...{EveryMonitorNew}\"");
+
+        // In a switch of its own, after that wait: its log line per key would push the display
+        // change's out of the test's last lines. It matches no window, and is far longer than the
+        // line has room for on a "No windows match" panel: 360 px at 100 % less the label. (A
+        // tile panel's line is wider than any test window's title.)
+        const string whole = "window and more text than the line at the top has room for";
+        app.Send(SwitchCommand.OpenForward);
+        WaitUntil("Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
+        app.Type(whole);
+        WaitUntil(
+            "a long text is cut at its start on every panel: \"…\" and the end of what was typed",
+            () => app.ShownSwitchers() is { Count: > 0 } shown && shown.Count == Screen.AllScreens.Length
+                && shown.All(panel => TestedApp.SearchOf(panel) is string text
+                    && text.Length > 1 && text.Length < whole.Length && text[0] == '\u2026' && whole.EndsWith(text[1..], StringComparison.Ordinal)),
+            () => Panels(app));
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+    }
+
+    // Every panel shows, one per monitor, each with the search line showing this text.
+    private static void WaitForSearchOnEvery(TestedApp app, string text, string what)
+    {
+        WaitUntil(
+            $"{what}, on every panel",
+            () => app.ShownSwitchers() is { Count: > 0 } shown && shown.Count == Screen.AllScreens.Length
+                && shown.All(panel => TestedApp.SearchOf(panel) == text),
+            () => $"expected the search \"{text}\"; {Panels(app)}");
     }
 
     // The test copy's log line for a search with this text, after a key typed or Backspace.
@@ -1333,7 +1378,8 @@ internal static class Program
             string content = tiles.Count > 0
                 ? "test windows " + string.Join(", ", tiles.Select(tile => $"{NumberOf(tile.Title)}{(tile.IsSelected ? " (selected)" : "")}"))
                 : TestedApp.LineOf(panel) is string line ? $"\"{line}\"" : "nothing";
-            return $"on {where}: {content}";
+            string search = TestedApp.SearchOf(panel) is string text ? $" under the search \"{text}\"" : "";
+            return $"on {where}: {content}{search}";
         })) + $"; the mouse on {Where(MouseScreen())}";
     }
 

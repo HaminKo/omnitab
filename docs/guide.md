@@ -51,9 +51,9 @@ You can also edit it by hand: choose Exit in the tray icon's menu first, and sta
 
 ## Searching by typing
 
-While the switcher shows, keep holding Alt and type part of a window's title, such as "note" for Notepad or a document called "Meeting notes". Only the windows whose title holds the text stay, in the same order; upper and lower case don't matter. The first match is selected, or the second when the first is the window you're in, so letting go of Alt switches as usual. Tab and the arrow keys move among the matches.
+While the switcher shows, keep holding Alt and type part of a window's title, such as "note" for Notepad or a document called "Meeting notes". Only the windows whose title holds the text stay, in the same order; upper and lower case don't matter. A line at the top of each panel shows what you typed ("Search titles: note"); a long text shows only its end. The first match is selected, or the second when the first is the window you're in, so letting go of Alt switches as usual. Tab and the arrow keys move among the matches.
 
-- Backspace takes back the last letter; with nothing left, every window shows again.
+- Backspace takes back the last letter; with nothing left, every window shows again, and the line stays until the switcher closes.
 - Letters, digits and Space type. They are read from the keys, so typing works the same with a Korean keyboard layout, but a title in Hangul can't be found this way.
 - With Each monitor shows only its own windows, each monitor searches its own windows.
 - A panel without a match says "No windows match"; letting go of Alt there switches to nothing, and Esc closes the switcher as usual.

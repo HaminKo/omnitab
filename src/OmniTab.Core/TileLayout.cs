@@ -45,6 +45,15 @@ public sealed record TileMetrics
     /// <summary>Thumbnails shrink no further, even if the panel then doesn't fit.</summary>
     public required int MinThumbnailHeight { get; init; }
 
+    /// <summary>The line above the tiles showing the typed search; a gap under it.</summary>
+    public required int SearchLineHeight { get; init; }
+
+    /// <summary>
+    /// While the search line shows, the panel is at least this wide, so a panel of one narrow
+    /// tile has room for the line.
+    /// </summary>
+    public required int MinSearchPanelWidth { get; init; }
+
     /// <summary>The sizes for a monitor at this scale (1.0 = 100 %).</summary>
     public static TileMetrics ForScale(double scale)
     {
@@ -61,6 +70,8 @@ public sealed record TileMetrics
             TitleHeight = Scaled(24),
             MaxThumbnailHeight = Scaled(200),
             MinThumbnailHeight = Scaled(24),
+            SearchLineHeight = Scaled(24),
+            MinSearchPanelWidth = Scaled(360),
         };
     }
 }
@@ -87,11 +98,12 @@ public sealed class TileLayout
     // For a window whose size couldn't be read.
     private const double DefaultShape = 1.6;
 
-    private TileLayout(PixelSize panel, IReadOnlyList<Tile> tiles, int thumbnailHeight)
+    private TileLayout(PixelSize panel, IReadOnlyList<Tile> tiles, int thumbnailHeight, PixelRect searchLine)
     {
         Panel = panel;
         Tiles = tiles;
         ThumbnailHeight = thumbnailHeight;
+        SearchLine = searchLine;
     }
 
     /// <summary>The panel's size; 0 x 0 when there are no windows.</summary>
@@ -103,26 +115,38 @@ public sealed class TileLayout
     /// <summary>The height of every row's thumbnails.</summary>
     public int ThumbnailHeight { get; }
 
+    /// <summary>
+    /// The line above the tiles for the typed search, as far in from each side as the titles
+    /// of a row that starts at the padding; 0 x 0 without one.
+    /// </summary>
+    public PixelRect SearchLine { get; }
+
     /// <summary>Lays out one tile per window.</summary>
     /// <param name="windows">Each window's size, in the switcher's order.</param>
     /// <param name="maxPanel">The largest the panel may be.</param>
     /// <param name="metrics">The fixed sizes for the monitor's scale.</param>
-    public static TileLayout Arrange(IReadOnlyList<PixelSize> windows, PixelSize maxPanel, TileMetrics metrics)
+    /// <param name="searchLine">
+    /// Leave room above the tiles for the line showing the typed search, and make the panel at
+    /// least <see cref="TileMetrics.MinSearchPanelWidth"/> wide. Not without windows: that
+    /// panel shows only lines of text, which the panel lays out itself.
+    /// </param>
+    public static TileLayout Arrange(IReadOnlyList<PixelSize> windows, PixelSize maxPanel, TileMetrics metrics, bool searchLine = false)
     {
         if (windows.Count == 0)
         {
-            return new TileLayout(new PixelSize(0, 0), [], 0);
+            return new TileLayout(new PixelSize(0, 0), [], 0, default);
         }
 
         // The largest thumbnail height at which the panel fits, one pixel at a time: at most
         // a few hundred tries of a few dozen additions each.
+        int top = TilesTop(metrics, searchLine);
         int height = metrics.MaxThumbnailHeight;
-        while (height > metrics.MinThumbnailHeight && !Fits(windows, height, maxPanel, metrics))
+        while (height > metrics.MinThumbnailHeight && !Fits(windows, height, maxPanel, metrics, top))
         {
             height--;
         }
 
-        return Place(windows, height, maxPanel, metrics);
+        return Place(windows, height, maxPanel, metrics, searchLine);
     }
 
     /// <summary>
@@ -195,7 +219,7 @@ public sealed class TileLayout
         return 2 * rect.X + rect.Width;
     }
 
-    private static bool Fits(IReadOnlyList<PixelSize> windows, int height, PixelSize maxPanel, TileMetrics metrics)
+    private static bool Fits(IReadOnlyList<PixelSize> windows, int height, PixelSize maxPanel, TileMetrics metrics, int top)
     {
         int[] widths = TileWidths(windows, height, metrics);
         int available = maxPanel.Width - 2 * metrics.Padding;
@@ -205,10 +229,10 @@ public sealed class TileLayout
         }
 
         int rows = BreakIntoRows(widths, available, metrics.Gap).Count;
-        return PanelHeight(rows, height, metrics) <= maxPanel.Height;
+        return PanelHeight(rows, height, metrics, top) <= maxPanel.Height;
     }
 
-    private static TileLayout Place(IReadOnlyList<PixelSize> windows, int height, PixelSize maxPanel, TileMetrics metrics)
+    private static TileLayout Place(IReadOnlyList<PixelSize> windows, int height, PixelSize maxPanel, TileMetrics metrics, bool searchLine)
     {
         int[] widths = TileWidths(windows, height, metrics);
         List<(int Start, int Count, int Width)> rows =
@@ -220,13 +244,21 @@ public sealed class TileLayout
             contentWidth = Math.Max(contentWidth, width);
         }
 
+        // Wider for the search line: the rows are centred in it as in any panel.
+        if (searchLine)
+        {
+            int minPanel = Math.Min(metrics.MinSearchPanelWidth, maxPanel.Width);
+            contentWidth = Math.Max(contentWidth, minPanel - 2 * metrics.Padding);
+        }
+
+        int top = TilesTop(metrics, searchLine);
         int tileHeight = TileHeight(height, metrics);
         List<Tile> tiles = new(windows.Count);
         for (int row = 0; row < rows.Count; row++)
         {
             (int start, int count, int rowWidth) = rows[row];
             int x = metrics.Padding + (contentWidth - rowWidth) / 2;
-            int y = metrics.Padding + row * (tileHeight + metrics.Gap);
+            int y = top + row * (tileHeight + metrics.Gap);
             for (int i = start; i < start + count; i++)
             {
                 int slotWidth = widths[i] - 2 * metrics.Inset;
@@ -240,8 +272,18 @@ public sealed class TileLayout
             }
         }
 
-        PixelSize panel = new(contentWidth + 2 * metrics.Padding, PanelHeight(rows.Count, height, metrics));
-        return new TileLayout(panel, tiles, height);
+        PixelSize panel = new(contentWidth + 2 * metrics.Padding, PanelHeight(rows.Count, height, metrics, top));
+        int lineX = metrics.Padding + metrics.Inset;
+        PixelRect line = searchLine
+            ? new PixelRect(lineX, metrics.Padding, panel.Width - 2 * lineX, metrics.SearchLineHeight)
+            : default;
+        return new TileLayout(panel, tiles, height, line);
+    }
+
+    // Where the first row starts: under the padding, and under the search line if there's one.
+    private static int TilesTop(TileMetrics metrics, bool searchLine)
+    {
+        return metrics.Padding + (searchLine ? metrics.SearchLineHeight + metrics.Gap : 0);
     }
 
     private static int[] TileWidths(IReadOnlyList<PixelSize> windows, int height, TileMetrics metrics)
@@ -284,9 +326,9 @@ public sealed class TileLayout
         return 3 * metrics.Inset + metrics.TitleHeight + thumbnailHeight;
     }
 
-    private static int PanelHeight(int rows, int thumbnailHeight, TileMetrics metrics)
+    private static int PanelHeight(int rows, int thumbnailHeight, TileMetrics metrics, int top)
     {
-        return 2 * metrics.Padding + rows * TileHeight(thumbnailHeight, metrics) + (rows - 1) * metrics.Gap;
+        return top + metrics.Padding + rows * TileHeight(thumbnailHeight, metrics) + (rows - 1) * metrics.Gap;
     }
 
     private static double Shape(PixelSize window)

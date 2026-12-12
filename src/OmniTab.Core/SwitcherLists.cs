@@ -50,7 +50,8 @@ public sealed class SwitcherLists
         bool isFiltered,
         IReadOnlyList<WindowInfo> all,
         nint front,
-        string search)
+        string search,
+        bool hasTyped)
     {
         Panels = panels;
         Active = active;
@@ -58,6 +59,7 @@ public sealed class SwitcherLists
         _all = all;
         _front = front;
         Search = search;
+        HasTyped = hasTyped;
         Matches = Matching(all, search);
     }
 
@@ -81,6 +83,12 @@ public sealed class SwitcherLists
 
     /// <summary>Whether a search was typed.</summary>
     public bool IsSearching => Search.Length > 0;
+
+    /// <summary>
+    /// Whether a key was typed in this switch: from then on the panels show the search line,
+    /// also when Backspace emptied the text.
+    /// </summary>
+    public bool HasTyped { get; }
 
     /// <summary>The windows whose title holds the search, in the switcher's order; every window without one.</summary>
     public IReadOnlyList<WindowInfo> Matches { get; }
@@ -118,7 +126,7 @@ public sealed class SwitcherLists
         PanelList? active = Find(panels, cursorMonitor)
             ?? panels.FirstOrDefault(panel => panel.Monitor.IsPrimary)
             ?? panels.FirstOrDefault();
-        return new SwitcherLists(panels, active, settings.OnlyWindowsOnThisMonitor, windows, front, "");
+        return new SwitcherLists(panels, active, settings.OnlyWindowsOnThisMonitor, windows, front, "", hasTyped: false);
     }
 
     /// <summary>
@@ -126,14 +134,14 @@ public sealed class SwitcherLists
     /// active, each listing only the windows whose title holds the text, case ignored; every
     /// window for an empty text. Each selection starts anew, one step from the window in
     /// front as at Alt+Tab: so on the first match, or on the second when the first is the
-    /// window in front.
+    /// window in front. Counts as typed (<see cref="HasTyped"/>), also with an empty text.
     /// </summary>
     /// <param name="search">The text typed so far.</param>
     public SwitcherLists WithSearch(string search)
     {
         string text = search.ToLowerInvariant();
         List<PanelList> panels = MakePanels(Matching(_all, text), Panels.Select(panel => panel.Monitor).ToList(), IsFiltered, _front, backward: false);
-        return new SwitcherLists(panels, SamePanel(panels), IsFiltered, _all, _front, text);
+        return new SwitcherLists(panels, SamePanel(panels), IsFiltered, _all, _front, text, hasTyped: true);
     }
 
     /// <summary>The tile a panel shows as selected; -1 for none. With the window filter only the active panel shows one.</summary>
@@ -235,7 +243,7 @@ public sealed class SwitcherLists
             }
         }
 
-        return new SwitcherLists(panels, active, IsFiltered, windows, _front, Search);
+        return new SwitcherLists(panels, active, IsFiltered, windows, _front, Search, HasTyped);
     }
 
     // One panel per monitor. With the window filter each lists the windows on its own monitor

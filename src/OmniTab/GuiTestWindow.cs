@@ -86,6 +86,12 @@ public static class GuiTestContract
     /// </summary>
     public const string NoWindowsId = "NoWindows";
 
+    /// <summary>
+    /// The automation id of the line at the top of a panel once a key was typed in a switch:
+    /// "Search titles: " and the text, cut at its start with "…" when long.
+    /// </summary>
+    public const string SearchLineId = "SearchLine";
+
     /// <summary>The ItemStatus of the selected tile's title; the others have none.</summary>
     public const string SelectedStatus = "selected";
 
