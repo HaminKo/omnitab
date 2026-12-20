@@ -15,6 +15,8 @@ public sealed class KeyRulesTests
     private const int LetterB = VirtualKeys.A + 1;
     private const int F4 = 0x73;
     private const int Period = 0xBE;
+    private const int Backtick = 0xC0;
+    private const int Minus = 0xBD;
 
     private static KeyResult Down(KeyRules rules, int key, bool alt = true, bool shift = false, bool ctrl = false)
     {
@@ -55,6 +57,115 @@ public sealed class KeyRulesTests
         Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Tab));
         Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
         Assert.IsFalse(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void AltBacktickOpensWithTheFilterAndAltsReleaseSwitches()
+    {
+        KeyRules rules = new();
+
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenFilteredForward), Down(rules, Backtick));
+        Assert.IsTrue(rules.IsSwitching);
+        Assert.AreEqual(Swallowed(SwitchCommand.None), Up(rules, Backtick));
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+    }
+
+    [TestMethod]
+    public void AltShiftBacktickOpensWithTheFilterBackward()
+    {
+        KeyRules rules = new();
+        Down(rules, LeftAlt, alt: false);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenFilteredBack), Down(rules, Backtick, shift: true));
+    }
+
+    [TestMethod]
+    public void EitherHotkeyMovesWhileSwitching()
+    {
+        KeyRules rules = Switching();
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Backtick));
+        Up(rules, Backtick);
+        Assert.AreEqual(Swallowed(SwitchCommand.Back), Down(rules, Backtick, shift: true));
+        Up(rules, Backtick);
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Tab));
+        Assert.IsTrue(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void TabMovesInASwitchOpenedWithTheOtherHotkey()
+    {
+        KeyRules rules = new();
+        Down(rules, LeftAlt, alt: false);
+        Down(rules, Backtick);
+        Up(rules, Backtick);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Tab));
+        Up(rules, Tab);
+        Assert.AreEqual(Swallowed(SwitchCommand.Back), Down(rules, Tab, shift: true));
+    }
+
+    [TestMethod]
+    public void BacktickWithoutAltOrWithCtrlOrAnAltTheHookDidntSeePasses()
+    {
+        KeyRules rules = new();
+
+        // Typed into the program, and Windows' Alt press missed: the program's own.
+        Assert.AreEqual(Passed(), Down(rules, Backtick, alt: false));
+        Assert.AreEqual(Passed(), Up(rules, Backtick, alt: false));
+        Assert.AreEqual(Passed(), Down(rules, Backtick));
+        Assert.AreEqual(Passed(), Up(rules, Backtick));
+
+        // Ctrl+Alt is AltGr on some layouts, or another program's shortcut.
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Passed(), Down(rules, Backtick, ctrl: true));
+        Assert.AreEqual(Passed(), Up(rules, Backtick));
+        Assert.IsFalse(rules.IsSwitching);
+    }
+
+    [TestMethod]
+    public void OtherHotkeysOpenAndAKeyTurnedOffStaysWindowsOrTheProgramsOwn()
+    {
+        KeyRules rules = new(Hotkey.Minus, Hotkey.None);
+        Down(rules, LeftAlt, alt: false);
+
+        Assert.AreEqual(Passed(), Down(rules, Tab));
+        Assert.AreEqual(Passed(), Up(rules, Tab));
+        Assert.AreEqual(Passed(), Down(rules, Backtick));
+        Assert.AreEqual(Passed(), Up(rules, Backtick));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Minus));
+    }
+
+    [TestMethod]
+    public void TheHotkeysCanSwap()
+    {
+        KeyRules rules = new(Hotkey.Backtick, Hotkey.Tab);
+        Down(rules, LeftAlt, alt: false);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenFilteredForward), Down(rules, Tab));
+        Up(rules, Tab);
+        Up(rules, LeftAlt, alt: false);
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(rules, Backtick));
+    }
+
+    [TestMethod]
+    public void NewHotkeysWorkAtOnceAndAnOpenSwitchGoesOn()
+    {
+        KeyRules rules = Switching();
+        Up(rules, Tab);
+
+        rules.SetHotkeys(Hotkey.Minus, Hotkey.Period);
+        Assert.IsTrue(rules.IsSwitching);
+        Assert.AreEqual(Swallowed(SwitchCommand.Forward), Down(rules, Minus));
+        Up(rules, Minus);
+        Assert.AreEqual(Passed(SwitchCommand.Switch), Up(rules, LeftAlt, alt: false));
+
+        Down(rules, LeftAlt, alt: false);
+        Assert.AreEqual(Passed(), Down(rules, Backtick));
+        Assert.AreEqual(Passed(), Up(rules, Backtick));
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenFilteredForward), Down(rules, Period));
     }
 
     [TestMethod]
@@ -720,7 +831,7 @@ public sealed class KeyRulesTests
             VirtualKeys.LeftAlt, VirtualKeys.RightAlt, VirtualKeys.Shift, VirtualKeys.Control, Tab, Escape,
             VirtualKeys.Left, VirtualKeys.Up, VirtualKeys.Right, VirtualKeys.Down, VirtualKeys.Delete, LetterA, F4, VirtualKeys.LeftWindows,
             VirtualKeys.LeftShift, VirtualKeys.RightControl, VirtualKeys.Backspace, VirtualKeys.Space, VirtualKeys.NumPad0,
-            VirtualKeys.Enter,
+            VirtualKeys.Enter, Backtick,
         ];
         Random random = new(seed);
         KeyRules rules = new();
@@ -835,7 +946,7 @@ public sealed class KeyRulesTests
                 Assert.IsFalse(wasTyped, $"Alt's release switched after typing at step {step}");
             }
 
-            bool opens = result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack;
+            bool opens = SwitchCommands.Opens(result.Command);
             if (opens)
             {
                 Assert.IsFalse(wasSwitching, $"opened twice at step {step}");

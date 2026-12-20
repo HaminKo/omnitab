@@ -4,6 +4,9 @@ What each version of OmniTab gives you, newest first. The format follows [Keep a
 
 ## [Unreleased]
 
+### Changed
+- Two hotkeys instead of the "Each monitor shows only its own windows" setting: Alt+Tab lists all windows, and Alt+` lists on each monitor only its own windows. If you had that setting on, the two keys start swapped, so Alt+Tab keeps doing what it did. Once this version saves its settings, version 0.1.0 reads that file as broken and starts with its defaults.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

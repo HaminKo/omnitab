@@ -107,6 +107,7 @@ public sealed class SwitcherLists
     /// <param name="windows">The windows that get a tile, in the switcher's order.</param>
     /// <param name="monitors">The monitors, in Windows' order.</param>
     /// <param name="settings">The display mode.</param>
+    /// <param name="filtered">Opened with the own-windows hotkey: each panel lists only its monitor's windows.</param>
     /// <param name="cursorMonitor">The monitor the mouse is on; 0 when unknown.</param>
     /// <param name="frontMonitor">The monitor of the window in front when it has a tile; else 0.</param>
     /// <param name="frontIsFirst">Whether the first window is the window in front.</param>
@@ -115,6 +116,7 @@ public sealed class SwitcherLists
         IReadOnlyList<WindowInfo> windows,
         IReadOnlyList<MonitorInfo> monitors,
         Settings settings,
+        bool filtered,
         nint cursorMonitor,
         nint frontMonitor,
         bool frontIsFirst,
@@ -122,11 +124,11 @@ public sealed class SwitcherLists
     {
         IReadOnlyList<MonitorInfo> chosen = PanelMonitors.Choose(monitors, settings, cursorMonitor, frontMonitor);
         nint front = frontIsFirst && windows.Count > 0 ? windows[0].Handle : 0;
-        List<PanelList> panels = MakePanels(windows, chosen, settings.OnlyWindowsOnThisMonitor, front, backward);
+        List<PanelList> panels = MakePanels(windows, chosen, filtered, front, backward);
         PanelList? active = Find(panels, cursorMonitor)
             ?? panels.FirstOrDefault(panel => panel.Monitor.IsPrimary)
             ?? panels.FirstOrDefault();
-        return new SwitcherLists(panels, active, settings.OnlyWindowsOnThisMonitor, windows, front, "", hasTyped: false);
+        return new SwitcherLists(panels, active, filtered, windows, front, "", hasTyped: false);
     }
 
     /// <summary>

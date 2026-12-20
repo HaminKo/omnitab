@@ -29,9 +29,13 @@ internal sealed class KeyboardHook : IDisposable
 
     private const uint WM_APP_END_SWITCH = WM_APP;
 
+    // The hotkeys changed: wParam the all-windows one, lParam the own-windows one (Hotkey).
+    private const uint WM_APP_SET_HOTKEYS = WM_APP + 1;
+
     private static readonly INPUT[] HarmlessKeyPressAndRelease = [HarmlessKeyInput(0), HarmlessKeyInput(KEYEVENTF_KEYUP)];
 
-    private readonly KeyRules _rules = new();
+    // Used only on the hook's thread, after the constructor.
+    private readonly KeyRules _rules;
     private readonly Action<SwitchCommand, char> _onCommand;
     private readonly Action<bool> _onReinstalled;
     private readonly Action<DateTime, long, bool> _onOpenKeySent;
@@ -59,12 +63,14 @@ internal sealed class KeyboardHook : IDisposable
     /// (true) or couldn't be (false, tried again at the next Alt press); must return at once.
     /// </param>
     /// <param name="onOpenKeySent">
-    /// Called on a thread-pool thread after each harmless key press at an Alt+Tab: the Tab's
+    /// Called on a thread-pool thread after each harmless key press at an open (Alt with a hotkey): the hotkey's
     /// clock time, the ms from the Tab until the press returned, and whether Alt was still
     /// down then; must return at once.
     /// </param>
-    public KeyboardHook(Action<SwitchCommand, char> onCommand, Action<bool> onReinstalled, Action<DateTime, long, bool> onOpenKeySent)
+    /// <param name="settings">The settings whose hotkeys open the switcher (<see cref="SetHotkeys"/>).</param>
+    public KeyboardHook(Action<SwitchCommand, char> onCommand, Action<bool> onReinstalled, Action<DateTime, long, bool> onOpenKeySent, Settings settings)
     {
+        _rules = new KeyRules(settings.AllWindowsKey, settings.OwnWindowsKey);
         _onCommand = onCommand;
         _onReinstalled = onReinstalled;
         _onOpenKeySent = onOpenKeySent;
@@ -96,13 +102,22 @@ internal sealed class KeyboardHook : IDisposable
     }
 
     /// <summary>
-    /// The switch ended without the keyboard (a click on a tile), so the next Tab with Alt
+    /// The switch ended without the keyboard (a click on a tile), so the next hotkey with Alt
     /// held opens the switcher again. Keys the hook handles before this message arrives
     /// still count as switching; the app ignores their commands.
     /// </summary>
     public void EndSwitch()
     {
         PostThreadMessageW(_threadId, WM_APP_END_SWITCH, 0, 0);
+    }
+
+    /// <summary>
+    /// The settings changed: their hotkeys open the switcher from the next press the hook
+    /// handles after this message.
+    /// </summary>
+    public void SetHotkeys(Settings settings)
+    {
+        PostThreadMessageW(_threadId, WM_APP_SET_HOTKEYS, (nint)settings.AllWindowsKey, (nint)settings.OwnWindowsKey);
     }
 
     private void Run(ManualResetEventSlim started)
@@ -161,6 +176,9 @@ internal sealed class KeyboardHook : IDisposable
                     case WM_APP_END_SWITCH:
                         _rules.EndSwitch();
                         break;
+                    case WM_APP_SET_HOTKEYS:
+                        _rules.SetHotkeys((Hotkey)message.wParam, (Hotkey)message.lParam);
+                        break;
                 }
             }
         }
@@ -216,7 +234,7 @@ internal sealed class KeyboardHook : IDisposable
                 ShiftDown: IsDown(VirtualKeys.Shift),
                 CtrlDown: IsDown(VirtualKeys.Control)));
             Send(result.Command, result.Typed);
-            if (result.Command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
+            if (SwitchCommands.Opens(result.Command))
             {
                 // From here, not an event that may have come before: a window closed with nothing
                 // put in front leaves the last event's window, which no longer shows.
@@ -225,7 +243,7 @@ internal sealed class KeyboardHook : IDisposable
                 // Not sent here: SendInput waits for every program's keyboard hook, and right
                 // after a monitor was plugged in it took 799 and 861 ms in this callback (To do
                 // 13; the switch's own press once took 1,248 ms), close to Windows' limit of
-                // 1 s, past which Tab would reach Windows and the hook could be removed.
+                // 1 s, past which the hotkey would reach Windows and the hook could be removed.
                 long pressed = Stopwatch.GetTimestamp();
                 ThreadPool.QueueUserWorkItem(_ => SendOpenKey(pressed));
             }

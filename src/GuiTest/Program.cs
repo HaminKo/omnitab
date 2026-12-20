@@ -802,9 +802,10 @@ internal static class Program
         app.Send(new Settings());
     }
 
-    // The window filter: each monitor's panel lists only the windows on that monitor, and only
-    // the panel on the mouse's monitor shows a selection, which the keys move within that
-    // panel's own tiles. Test windows 1 and 2 go off-screen next to the mouse's monitor, the
+    // The window filter, opened with the own-windows hotkey (Alt+` by default): each monitor's
+    // panel lists only the windows on that monitor, and only the panel on the mouse's monitor
+    // shows a selection, which the keys move within that panel's own tiles; the all-windows
+    // hotkey (Alt+Tab) still lists every window. Test windows 1 and 2 go off-screen next to the mouse's monitor, the
     // others next to a second one, so a third stays empty. A check fails when the user moves
     // the mouse to another monitor meanwhile: run it again.
     private static void OnlyWindowsOnThisMonitor(TestedApp app, TestWindows windows)
@@ -837,10 +838,9 @@ internal static class Program
             Console.WriteLine("note  two monitors: no panel is empty, so \"No windows on this monitor\" isn't checked");
         }
 
-        app.Send(new Settings { OnlyWindowsOnThisMonitor = true });
-        app.Send(SwitchCommand.OpenForward);
+        app.Send(SwitchCommand.OpenFilteredForward);
         WaitUntil(
-            $"with the window filter, Alt+Tab shows a panel on each of the {Screen.AllScreens.Length} monitors",
+            $"with the window filter, Alt+` shows a panel on each of the {Screen.AllScreens.Length} monitors",
             () => app.ShownSwitchers().Count == Screen.AllScreens.Length,
             () => Panels(app));
         foreach (Screen screen in Screen.AllScreens)
@@ -888,14 +888,21 @@ internal static class Program
         GiveFrontBack(app, front);
 
         List<int> mouseOwn = expected[mouse.DeviceName];
-        app.Send(new Settings { Monitors = MonitorMode.Active, OnlyWindowsOnThisMonitor = true });
-        app.Send(SwitchCommand.OpenForward);
+        app.Send(new Settings { Monitors = MonitorMode.Active });
+        app.Send(SwitchCommand.OpenFilteredForward);
         WaitUntil(
-            $"with one panel, on the mouse's monitor, and the filter: Alt+Tab shows it there with only test windows {string.Join(", ", mouseOwn)}",
+            $"with one panel, on the mouse's monitor, and the filter: Alt+` shows it there with only test windows {string.Join(", ", mouseOwn)}",
             () => app.ShownSwitchers() is [nint panel] && TestedApp.ScreenOf(panel)?.DeviceName == mouse.DeviceName
                 && NumbersOn(app, panel).SequenceEqual(mouseOwn),
             () => Panels(app));
         Check(app.ShownSwitchers().Count == 1, "and no other panel", Panels(app));
+        app.Send(SwitchCommand.Cancel);
+        WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
+        app.Send(SwitchCommand.OpenBack);
+        WaitUntil(
+            "Alt+Shift+Tab there shows every test window: the filter comes from the hotkey",
+            () => app.ShownSwitchers() is [nint panel] && NumbersOn(app, panel).Distinct().SequenceEqual(Enumerable.Range(1, TestWindows.Count)),
+            () => Panels(app));
         app.Send(SwitchCommand.Cancel);
         WaitUntil("Esc hides it", () => !app.IsSwitcherShown(), app.State);
 
@@ -1122,7 +1129,7 @@ internal static class Program
         string[] main =
         [
             "Settings...", "Every monitor", "The active monitor only", "The mouse's monitor", "The front window's monitor",
-            "Each monitor shows only its own windows", "Start with Windows", "Pause OmniTab", "Exit",
+            "Start with Windows", "Pause OmniTab", "Exit",
         ];
         Dictionary<string, MenuItemView> items = [];
         WaitUntil(
@@ -1208,16 +1215,14 @@ internal static class Program
         app.ShowMenu(MenuShow.Close, at);
         WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
 
-        PickSetting(app, "Each monitor shows only its own windows");
         PickSetting(app, "Light");
         WaitUntil(
-            "a tick on the window filter and a pick of Light are saved",
-            () => TestedApp.SavedSettings() is { OnlyWindowsOnThisMonitor: true, Colours: PanelColours.Light },
+            "a pick of Light is saved",
+            () => TestedApp.SavedSettings() is { Colours: PanelColours.Light },
             () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
-        PickSetting(app, "Each monitor shows only its own windows");
         PickSetting(app, "Follow Windows");
         WaitUntil(
-            "unticked and Follow Windows again: the defaults are saved",
+            "Follow Windows again: the defaults are saved",
             () => TestedApp.SavedSettings() == new Settings(),
             () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
 
@@ -1252,7 +1257,7 @@ internal static class Program
         string[] all =
         [
             "Every monitor", "The active monitor only", "The mouse's monitor", "The front window's monitor",
-            "Each monitor shows only its own windows", "See-through", "Blurred", "Solid", "Follow Windows", "Dark", "Light",
+            "See-through", "Blurred", "Solid", "Follow Windows", "Dark", "Light",
             "Start with Windows",
         ];
         Dictionary<string, ControlView> controls = [];

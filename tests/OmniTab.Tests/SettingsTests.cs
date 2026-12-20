@@ -7,13 +7,14 @@ namespace OmniTab.Tests;
 public sealed class SettingsTests
 {
     [TestMethod]
-    public void TheDefaultsAreAllMonitorsAllWindowsTheMouseSeeThroughAndWindowsColours()
+    public void TheDefaultsAreAllMonitorsAltTabAndAltBacktickTheMouseSeeThroughAndWindowsColours()
     {
         Settings defaults = new();
 
         Assert.AreEqual(MonitorMode.All, defaults.Monitors);
         Assert.AreEqual(ActiveMonitorMode.Cursor, defaults.ActiveMonitor);
-        Assert.IsFalse(defaults.OnlyWindowsOnThisMonitor);
+        Assert.AreEqual(Hotkey.Tab, defaults.AllWindowsKey);
+        Assert.AreEqual(Hotkey.Backtick, defaults.OwnWindowsKey);
         Assert.AreEqual(PanelBackground.SeeThrough, defaults.Background);
         Assert.AreEqual(PanelColours.FollowWindows, defaults.Colours);
     }
@@ -22,7 +23,7 @@ public sealed class SettingsTests
     public void ReadsEverySetting()
     {
         Settings settings = Settings.Parse(
-            """{ "monitors": "active", "activeMonitor": "foreground", "onlyWindowsOnThisMonitor": true, "background": "blurred", "colours": "light" }""",
+            """{ "monitors": "active", "activeMonitor": "foreground", "allWindowsKey": "slash", "ownWindowsKey": "none", "background": "blurred", "colours": "light" }""",
             out string? problem);
 
         Assert.IsNull(problem);
@@ -31,7 +32,8 @@ public sealed class SettingsTests
             {
                 Monitors = MonitorMode.Active,
                 ActiveMonitor = ActiveMonitorMode.Foreground,
-                OnlyWindowsOnThisMonitor = true,
+                AllWindowsKey = Hotkey.Slash,
+                OwnWindowsKey = Hotkey.None,
                 Background = PanelBackground.Blurred,
                 Colours = PanelColours.Light,
             },
@@ -41,7 +43,9 @@ public sealed class SettingsTests
     [TestMethod]
     [DataRow("{}")]
     [DataRow("""{ "monitors": "all" }""")]
-    [DataRow("""{ "activeMonitor": "cursor", "onlyWindowsOnThisMonitor": false }""")]
+    [DataRow("""{ "activeMonitor": "cursor", "allWindowsKey": "tab" }""")]
+    [DataRow("""{ "ownWindowsKey": "backtick" }""")]
+    [DataRow("""{ "onlyWindowsOnThisMonitor": false }""")]
     [DataRow("""{ "background": "seeThrough", "colours": "followWindows" }""")]
     public void AKeyLeftOutKeepsItsDefault(string json)
     {
@@ -79,6 +83,12 @@ public sealed class SettingsTests
     [DataRow("""{ "background": "blurry" }""")]
     [DataRow("""{ "background": "see-through" }""")]
     [DataRow("""{ "colors": "light" }""")]
+    [DataRow("""{ "allWindowsKey": "f4" }""")]
+    [DataRow("""{ "ownWindowsKey": "a" }""")]
+    [DataRow("""{ "ownWindowsKey": "`" }""")]
+    [DataRow("""{ "allWindowsKey": "backtick" }""")]
+    [DataRow("""{ "allWindowsKey": "minus", "ownWindowsKey": "minus" }""")]
+    [DataRow("""{ "onlyWindowsOnThisMonitor": true, "allWindowsKey": "tab", "ownWindowsKey": "tab" }""")]
     public void ABrokenFileGivesTheDefaultsAndSaysWhy(string json)
     {
         Settings settings = Settings.Parse(json, out string? problem);
@@ -88,17 +98,13 @@ public sealed class SettingsTests
     }
 
     [TestMethod]
-    [DataRow(MonitorMode.All, ActiveMonitorMode.Cursor, false)]
-    [DataRow(MonitorMode.All, ActiveMonitorMode.Cursor, true)]
-    [DataRow(MonitorMode.All, ActiveMonitorMode.Foreground, false)]
-    [DataRow(MonitorMode.All, ActiveMonitorMode.Foreground, true)]
-    [DataRow(MonitorMode.Active, ActiveMonitorMode.Cursor, false)]
-    [DataRow(MonitorMode.Active, ActiveMonitorMode.Cursor, true)]
-    [DataRow(MonitorMode.Active, ActiveMonitorMode.Foreground, false)]
-    [DataRow(MonitorMode.Active, ActiveMonitorMode.Foreground, true)]
-    public void WrittenSettingsReadBackTheSame(MonitorMode monitors, ActiveMonitorMode activeMonitor, bool onlyWindowsOnThisMonitor)
+    [DataRow(MonitorMode.All, ActiveMonitorMode.Cursor, Hotkey.Tab, Hotkey.Backtick)]
+    [DataRow(MonitorMode.All, ActiveMonitorMode.Foreground, Hotkey.Backtick, Hotkey.Tab)]
+    [DataRow(MonitorMode.Active, ActiveMonitorMode.Cursor, Hotkey.None, Hotkey.None)]
+    [DataRow(MonitorMode.Active, ActiveMonitorMode.Foreground, Hotkey.Backslash, Hotkey.Quote)]
+    public void WrittenSettingsReadBackTheSame(MonitorMode monitors, ActiveMonitorMode activeMonitor, Hotkey allWindowsKey, Hotkey ownWindowsKey)
     {
-        Settings settings = new() { Monitors = monitors, ActiveMonitor = activeMonitor, OnlyWindowsOnThisMonitor = onlyWindowsOnThisMonitor };
+        Settings settings = new() { Monitors = monitors, ActiveMonitor = activeMonitor, AllWindowsKey = allWindowsKey, OwnWindowsKey = ownWindowsKey };
 
         Assert.AreEqual(settings, Settings.Parse(settings.ToJson(), out string? problem));
         Assert.IsNull(problem);
@@ -110,7 +116,7 @@ public sealed class SettingsTests
     [DataRow(PanelBackground.Solid, PanelColours.Light)]
     public void TheLookReadsBackTheSame(PanelBackground background, PanelColours colours)
     {
-        Settings settings = new() { OnlyWindowsOnThisMonitor = true, Background = background, Colours = colours };
+        Settings settings = new() { Background = background, Colours = colours };
 
         Assert.AreEqual(settings, Settings.Parse(settings.ToJson(), out string? problem));
         Assert.IsNull(problem);
@@ -123,9 +129,42 @@ public sealed class SettingsTests
 
         Assert.Contains("\"monitors\": \"active\"", json);
         Assert.Contains("\"activeMonitor\": \"foreground\"", json);
-        Assert.Contains("\"onlyWindowsOnThisMonitor\": false", json);
+        Assert.Contains("\"allWindowsKey\": \"tab\"", json);
+        Assert.Contains("\"ownWindowsKey\": \"backtick\"", json);
+        Assert.DoesNotContain("onlyWindowsOnThisMonitor", json);
         Assert.Contains("\"background\": \"seeThrough\"", json);
         Assert.Contains("\"colours\": \"followWindows\"", json);
+    }
+
+    [TestMethod]
+    public void AnOlderFileWithTheWindowFilterOnSwapsTheHotkeys()
+    {
+        Settings settings = Settings.Parse("""{ "monitors": "all", "onlyWindowsOnThisMonitor": true, "colours": "dark" }""", out string? problem);
+
+        // So Alt+Tab goes on listing each monitor's own windows; saved, the old key is gone.
+        Assert.IsNull(problem);
+        Assert.AreEqual(new Settings { AllWindowsKey = Hotkey.Backtick, OwnWindowsKey = Hotkey.Tab, Colours = PanelColours.Dark }, settings);
+        Assert.DoesNotContain("onlyWindowsOnThisMonitor", settings.ToJson());
+    }
+
+    [TestMethod]
+    public void TheOldWindowFilterKeepsHotkeysSetByHand()
+    {
+        Settings settings = Settings.Parse(
+            """{ "onlyWindowsOnThisMonitor": true, "allWindowsKey": "minus", "ownWindowsKey": "tab" }""",
+            out string? problem);
+
+        Assert.IsNull(problem);
+        Assert.AreEqual(new Settings { AllWindowsKey = Hotkey.Minus, OwnWindowsKey = Hotkey.Tab }, settings);
+    }
+
+    [TestMethod]
+    public void TheSameHotkeyTwiceIsNamed()
+    {
+        Settings.Parse("""{ "allWindowsKey": "comma", "ownWindowsKey": "comma" }""", out string? problem);
+
+        Assert.IsNotNull(problem);
+        Assert.Contains("Alt+,", problem);
     }
 
     [TestMethod]

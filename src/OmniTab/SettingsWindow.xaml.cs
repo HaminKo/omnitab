@@ -59,8 +59,6 @@ internal sealed partial class SettingsWindow : Window
         OnPick(ColoursFollowWindows, s => s with { Colours = PanelColours.FollowWindows });
         OnPick(ColoursDark, s => s with { Colours = PanelColours.Dark });
         OnPick(ColoursLight, s => s with { Colours = PanelColours.Light });
-        OnlyWindowsOnThisMonitor.Checked += (_, _) => Change(() => _changeSettings(_settings() with { OnlyWindowsOnThisMonitor = true }));
-        OnlyWindowsOnThisMonitor.Unchecked += (_, _) => Change(() => _changeSettings(_settings() with { OnlyWindowsOnThisMonitor = false }));
         StartWithWindows.Checked += (_, _) => Change(() => _setStartWithWindows(true));
         StartWithWindows.Unchecked += (_, _) => Change(() => _setStartWithWindows(false));
 
@@ -88,7 +86,6 @@ internal sealed partial class SettingsWindow : Window
             FrontWindowMonitor.IsChecked = settings.ActiveMonitor == ActiveMonitorMode.Foreground;
             MouseMonitor.IsEnabled = activeOnly;
             FrontWindowMonitor.IsEnabled = activeOnly;
-            OnlyWindowsOnThisMonitor.IsChecked = settings.OnlyWindowsOnThisMonitor;
             BackgroundSeeThrough.IsChecked = settings.Background == PanelBackground.SeeThrough;
             BackgroundBlurred.IsChecked = settings.Background == PanelBackground.Blurred;
             BackgroundSolid.IsChecked = settings.Background == PanelBackground.Solid;

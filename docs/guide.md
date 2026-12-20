@@ -2,9 +2,9 @@
 
 ## Keys
 
-Alt+Tab opens the switcher with the previous window selected; Alt+Shift+Tab with the last one. While it shows:
+Alt+Tab opens the switcher with every window, the previous one selected; Alt+Shift+Tab with the last one selected. Alt+` (the key left of 1) and Alt+Shift+` open it with [each monitor's own windows](#each-monitors-own-windows). You can change both keys, or turn one off, in the [settings file](#the-settings-file). While the switcher shows:
 
-- Tab or Right selects the next window, Shift+Tab or Left the one before; Up and Down move by row.
+- Tab or Right selects the next window, Shift+Tab or Left the one before; Up and Down move by row. ` and Shift+` move as Tab does.
 - Let go of Alt, press Enter, or click a window to switch to it. Esc closes the switcher without switching.
 - Type to narrow the windows ([searching by typing](#searching-by-typing)); Delete closes the selected window ([closing windows](#closing-windows)).
 
@@ -16,7 +16,6 @@ Click OmniTab's tray icon (left or right) to choose:
 
 - **Show the switcher on**: Every monitor, or The active monitor only.
 - **Active monitor**, for The active monitor only: The mouse's monitor, or The front window's monitor (the mouse's when the window in front has no tile, such as the desktop or the taskbar). Greyed out while the switcher shows on every monitor.
-- **Each monitor shows only its own windows**: each monitor's panel lists only the windows on that monitor.
 - **Look**, a submenu:
   - **Background**: See-through (what's behind shows faintly), Blurred (Windows' frosted glass, as in Windows' own menus and flyouts), or Solid. With Windows' transparency effects turned off, Blurred looks solid.
   - **Colours**: Follow Windows (light or dark as Windows' mode, in Settings > Personalization > Colors > Choose your default Windows mode), Dark, or Light. The menu and the settings window take these colours too.
@@ -27,7 +26,9 @@ The menu stays open after each choice, so you can change several at once. Press 
 
 A choice works from the next Alt+Tab on. OmniTab keeps it for its next start, in its [settings file](#the-settings-file).
 
-With Each monitor shows only its own windows and a panel on every monitor, the selection is on the monitor the mouse is on. Move the mouse to another monitor while you hold Alt, and the selection moves to that monitor's panel; each monitor keeps its own selection until you let go. A monitor without windows says "No windows on this monitor", and letting go of Alt there does nothing. A quick Alt+Tab switches to the previous window on the mouse's monitor.
+### Each monitor's own windows
+
+Alt+` opens the switcher with each monitor's panel listing only the windows on that monitor. With a panel on every monitor, the selection is on the monitor the mouse is on. Move the mouse to another monitor while you hold Alt, and the selection moves to that monitor's panel; each monitor keeps its own selection until you let go. A monitor without windows says "No windows on this monitor", and letting go of Alt there does nothing. A quick Alt+` switches to the previous window on the mouse's monitor.
 
 ### Start with Windows
 
@@ -45,7 +46,8 @@ The menu and the settings window save the settings in `%APPDATA%\OmniTab\setting
 {
   "monitors": "all",
   "activeMonitor": "cursor",
-  "onlyWindowsOnThisMonitor": false,
+  "allWindowsKey": "tab",
+  "ownWindowsKey": "backtick",
   "background": "seeThrough",
   "colours": "followWindows"
 }
@@ -53,7 +55,7 @@ The menu and the settings window save the settings in `%APPDATA%\OmniTab\setting
 
 - `monitors`: `all` (every monitor) or `active` (one monitor).
 - `activeMonitor`: which monitor is the active one: `cursor` (the monitor the mouse is on) or `foreground` (the monitor of the window in front).
-- `onlyWindowsOnThisMonitor`: `false` (every panel lists every window) or `true` (each monitor's panel lists only the windows on that monitor).
+- `allWindowsKey`: the key that opens the switcher with every window, with Alt held. `ownWindowsKey`: the key that opens it with [each monitor's own windows](#each-monitors-own-windows). Each one of `tab`, `backtick` (the key left of 1 on a US layout), `minus`, `equal`, `leftBracket`, `rightBracket`, `semicolon`, `quote`, `comma`, `period`, `slash`, `backslash` (named for the US layout), or `none` to turn it off. With `allWindowsKey` off, Alt+Tab shows Windows' own switcher. The two can't be the same key, so to swap them, set both. An older file with `"onlyWindowsOnThisMonitor": true` starts with the two keys swapped.
 - `background`: `seeThrough`, `blurred` or `solid`.
 - `colours`: `followWindows`, `dark` or `light`.
 
@@ -69,7 +71,7 @@ Once you have typed a letter, the switcher stays open when you let go of Alt, so
 
 - Backspace takes back the last letter; with nothing left, every window shows again, and the switcher stays open.
 - Letters, digits and Space type. They are read from the keys, so typing works the same with a Korean keyboard layout, but a title in Hangul can't be found this way.
-- With Each monitor shows only its own windows, each monitor searches its own windows.
+- Opened with Alt+`, each monitor searches its own windows.
 - A panel without a match says "No windows match"; Enter there closes the switcher without switching.
 - Clicking the window you were in doesn't close the switcher, as that window is still in front: press Esc. The Windows key opens Start and closes the switcher.
 - The next Alt+Tab starts without a search. Delete still closes the selected window while you search.

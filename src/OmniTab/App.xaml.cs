@@ -257,7 +257,8 @@ public partial class App : Application
 
         _keyboardHook = NewKeyboardHook();
         _trayIcon = new TrayIcon(menu.OpenAtMouse);
-        Console.WriteLine("Alt+Tab shows the switcher; each one is logged here with its window list. Exit is in the tray icon's menu.");
+        Console.WriteLine(
+            $"The switcher opens with {_settings.DescribeHotkeys()}; each one is logged here with its window list. Exit is in the tray icon's menu.");
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -324,11 +325,12 @@ public partial class App : Application
         }
     }
 
-    // Used from the next Alt+Tab on; an open switcher stays as it is, an open settings window
-    // shows them. Where they come from goes in the log with them.
+    // Used from the next Alt+Tab on, the hotkeys from the hook's next key; an open switcher
+    // stays as it is, an open settings window shows them. Where they come from goes in the log with them.
     private void UseSettings(Settings settings, string from)
     {
         _settings = settings;
+        _keyboardHook?.SetHotkeys(settings);
         Console.WriteLine($"Settings: {settings.Describe()}. {from}");
         _settingsWindow?.ShowSettings();
     }
@@ -412,7 +414,8 @@ public partial class App : Application
                 {
                     dispatcher.InvokeAsync(() => OnLateOpenKey(tab, milliseconds, altDown));
                 }
-            });
+            },
+            _settings);
     }
 
     // Logged when slow, or when it may have come too late to keep the program in front from
@@ -420,7 +423,7 @@ public partial class App : Application
     private static void OnLateOpenKey(DateTime tab, long milliseconds, bool altDown)
     {
         string alt = altDown ? "" : "; Alt was up when it returned, so it may have come after Alt's release";
-        Console.WriteLine($"{tab:HH:mm:ss.fff} The hook's harmless key press at this Alt+Tab took {milliseconds} ms from the Tab{alt}.");
+        Console.WriteLine($"{tab:HH:mm:ss.fff} The hook's harmless key press at this open took {milliseconds} ms from the hotkey{alt}.");
     }
 
     // Pause OmniTab in the menu. Paused, the hook is removed, so Windows' Alt+Tab works at once,
@@ -496,9 +499,12 @@ public partial class App : Application
             return;
         }
 
-        if (command is SwitchCommand.OpenForward or SwitchCommand.OpenBack)
+        if (SwitchCommands.Opens(command))
         {
-            Open(backward: command == SwitchCommand.OpenBack, posted);
+            Open(
+                filtered: command is SwitchCommand.OpenFilteredForward or SwitchCommand.OpenFilteredBack,
+                backward: command is SwitchCommand.OpenBack or SwitchCommand.OpenFilteredBack,
+                posted);
             return;
         }
 
@@ -745,7 +751,7 @@ public partial class App : Application
         _reopenTimer?.Stop();
         if (_switcher is SwitcherLists before)
         {
-            Open(backward: false, posted: 0, before);
+            Open(before.IsFiltered, backward: false, posted: 0, before);
         }
     }
 
@@ -901,7 +907,7 @@ public partial class App : Application
     // whose selected windows are selected again (SwitcherLists.Reselect); null at an Alt+Tab.
     // The log line splits the time into its parts, as the first Alt+Tab after plugging in a
     // monitor can take seconds (To do 11).
-    private void Open(bool backward, long posted, SwitcherLists? before = null)
+    private void Open(bool filtered, bool backward, long posted, SwitcherLists? before = null)
     {
         long start = Stopwatch.GetTimestamp();
         _reopenTimer?.Stop();
@@ -926,7 +932,7 @@ public partial class App : Application
         long programsRead = Stopwatch.GetTimestamp();
         IReadOnlyList<MonitorInfo> monitors = _overlays?.ReadMonitors() ?? MonitorReader.ReadAll();
         long monitorsRead = Stopwatch.GetTimestamp();
-        SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
+        SwitcherLists switcher = SwitcherLists.Open(list, monitors, _settings, filtered, MonitorReader.UnderCursor(), frontMonitor, frontIsFirst, backward);
         if (before != null)
         {
             if (before.HasTyped)
@@ -951,12 +957,15 @@ public partial class App : Application
         }
 
         long end = Stopwatch.GetTimestamp();
+        string opened = before != null ? "Again after the display change"
+            : $"{Hotkeys.Describe(filtered ? _settings.OwnWindowsKey : _settings.AllWindowsKey)}{(backward ? " with Shift" : "")}, "
+                + (filtered ? "each monitor's own windows" : "all windows");
 
         // The monitors' time includes making the panels again, which logs its own line.
         static string Ms(long from, long to) => $"{Stopwatch.GetElapsedTime(from, to).TotalMilliseconds:0} ms";
         Console.WriteLine();
         Console.WriteLine(
-            $"--- {DateTime.Now:HH:mm:ss.fff} {(before != null ? "Again after the display change" : backward ? "Alt+Shift+Tab" : "Alt+Tab")}: {list.Count} windows, used last first "
+            $"--- {DateTime.Now:HH:mm:ss.fff} {opened}: {list.Count} windows, used last first "
             + $"({windows.Count} top-level windows read in {Ms(start, windowsRead)}, their programs in {Ms(windowsRead, programsRead)}, "
             + $"monitors in {Ms(programsRead, monitorsRead)}, "
             + $"thumbnails made and {_overlays?.Count ?? 0} panels laid out in {Ms(monitorsRead, end)}; {Ms(start, end)} in all"

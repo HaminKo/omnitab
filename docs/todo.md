@@ -1,17 +1,17 @@
 ## Where we are
-- Now: No to-dos open (0.1.0 released 2026-12-12)
-- Next: To do 16
+- Now: To do 16, step B (hotkeys in the settings window)
+- Next: no to-dos under Bugs me
 - Updated: 2026-12-20
 
 ## To do
 Next number: 17. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
+- To do 16: A hotkey for each window filter, both changeable in the settings (large; user 2026-12-20): docs/todo/16-two-hotkeys.md
 
 ### Bugs me
 
 ### Someday
-- To do 16: A hotkey for each window filter, both changeable in the settings (large; user 2026-12-20): docs/todo/16-two-hotkeys.md
 
 ## Later, only if the user asks
 - "Run as administrator" startup mode (a scheduled task with highest privileges), only for a copy in Program Files

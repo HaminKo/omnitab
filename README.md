@@ -12,7 +12,7 @@ A replacement for Windows 11's Alt+Tab that can show the window switcher on all 
 - Each window shows a live preview, its icon and its title. Release Alt or click a window to switch to it ([more](docs/guide.md#keys)).
 - Type part of a window's title or its program's name while the switcher shows: only the matching windows stay. Then let go of Alt, keep typing, and press Enter to switch ([more](docs/guide.md#searching-by-typing)).
 - Press Delete, or click the X on a tile, to close a window, as in Windows' own Alt+Tab ([more](docs/guide.md#closing-windows)).
-- Each monitor can list all windows, or only the windows on that monitor.
+- Alt+Tab lists all windows; Alt+` (the key left of 1) lists on each monitor only the windows on that monitor ([more](docs/guide.md#keys)).
 - The switcher can be see-through, blurred or solid, in light or dark colours.
 - OmniTab can start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again.
 
@@ -40,7 +40,7 @@ This makes `publish\OmniTab.exe`. To try OmniTab without making the exe, run `do
 
 ## Settings
 
-Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, whether each monitor lists only its own windows, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again. Settings... in the menu opens a window with the same settings, each with a line on what it does.
+Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again. Settings... in the menu opens a window with the same settings, each with a line on what it does.
 
 ## Known limitation
 

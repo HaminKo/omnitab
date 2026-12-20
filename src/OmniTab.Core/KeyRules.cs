@@ -33,7 +33,8 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// without Win32 calls, so the rules that keep the keyboard safe can be unit-tested:
 /// Alt is never swallowed, and every other key goes one way from its press to its
 /// release (swallowed or passed on, never mixed), so no program and no key state in
-/// Windows sees a press without its release. While switching, every key but the
+/// Windows sees a press without its release. Alt with one of the two hotkeys opens the
+/// switcher, with every window or each monitor's own (Alt+Tab and Alt+` by default). While switching, every key but the
 /// modifiers is swallowed, Delete closes the selected window, and letters, digits and Space
 /// type a search; switching ends with the last Alt key's release (or the timer's Alt check
 /// when the hook missed it), Enter, Esc, or a click on a tile. Once a character was typed,
@@ -53,6 +54,22 @@ public sealed class KeyRules
     // A missed Alt press was reported; quiet until Windows says Alt is up.
     private bool _missedAltReported;
 
+    // The two hotkeys' key codes; -1 for one turned off.
+    private int _allWindowsKey;
+    private int _ownWindowsKey;
+
+    /// <summary>Rules with the default hotkeys, Alt+Tab and Alt+`.</summary>
+    public KeyRules()
+        : this(new Settings().AllWindowsKey, new Settings().OwnWindowsKey)
+    {
+    }
+
+    /// <summary>Rules with these hotkeys.</summary>
+    public KeyRules(Hotkey allWindowsKey, Hotkey ownWindowsKey)
+    {
+        SetHotkeys(allWindowsKey, ownWindowsKey);
+    }
+
     /// <summary>Whether the switcher is open.</summary>
     public bool IsSwitching { get; private set; }
 
@@ -61,6 +78,16 @@ public sealed class KeyRules
     /// until Esc, Enter, a click on a tile or another window coming to the front.
     /// </summary>
     public bool HasTyped { get; private set; }
+
+    /// <summary>
+    /// The hotkeys changed in the settings. An open switcher stays as it opened, and from now
+    /// on these keys move its selection.
+    /// </summary>
+    public void SetHotkeys(Hotkey allWindowsKey, Hotkey ownWindowsKey)
+    {
+        _allWindowsKey = Hotkeys.VirtualKey(allWindowsKey);
+        _ownWindowsKey = Hotkeys.VirtualKey(ownWindowsKey);
+    }
 
     /// <summary>A key went down or up.</summary>
     public KeyResult OnKey(KeyEvent key)
@@ -112,7 +139,7 @@ public sealed class KeyRules
 
     /// <summary>
     /// The switcher was closed without the keyboard: a click on a tile switched. So the
-    /// next Tab with Alt still held opens it again, and other keys reach the program in front.
+    /// next hotkey with Alt still held opens it again, and other keys reach the program in front.
     /// </summary>
     public void EndSwitch()
     {
@@ -166,9 +193,11 @@ public sealed class KeyRules
             or VirtualKeys.LeftWindows or VirtualKeys.RightWindows;
     }
 
-    // Only Tab, the arrows, Delete, Enter, Esc, Backspace and the keys that type do something
-    // while switching, with or without Alt held. Ctrl+Alt+Tab stays Windows' own, and so does
-    // Alt+Tab with an Alt press the hook didn't see: Windows' switcher may be open then. Delete
+    // Only Tab, the hotkeys, the arrows, Delete, Enter, Esc, Backspace and the keys that type do
+    // something while switching, with or without Alt held; either hotkey moves the selection, and
+    // the filter stays as it opened. Ctrl with Alt and a hotkey stays the programs' or Windows'
+    // own (Ctrl+Alt+Tab, AltGr), and so does a hotkey with an Alt press the hook didn't see:
+    // Windows' switcher may be open then. Delete
     // closes one window per press: not its repeats, so a held key can't close a row of windows,
     // and not with Ctrl, so Ctrl+Alt+Del never does. Enter switches only at its press, so one
     // held since the last switch can't end the next. A held letter or Backspace repeats, as in
@@ -177,10 +206,11 @@ public sealed class KeyRules
     {
         if (!IsSwitching)
         {
-            if (key.VirtualKey == VirtualKeys.Tab && key.AltDown && _altKeysDown.Count > 0 && !key.CtrlDown)
+            bool opens = key.AltDown && _altKeysDown.Count > 0 && !key.CtrlDown;
+            if (opens && (key.VirtualKey == _allWindowsKey || key.VirtualKey == _ownWindowsKey))
             {
                 IsSwitching = true;
-                return (key.ShiftDown ? SwitchCommand.OpenBack : SwitchCommand.OpenForward, '\0');
+                return (SwitchCommands.Open(filtered: key.VirtualKey == _ownWindowsKey, backward: key.ShiftDown), '\0');
             }
 
             return (SwitchCommand.None, '\0');
@@ -194,9 +224,13 @@ public sealed class KeyRules
             return (SwitchCommand.Type, typed);
         }
 
+        if (key.VirtualKey == VirtualKeys.Tab || key.VirtualKey == _allWindowsKey || key.VirtualKey == _ownWindowsKey)
+        {
+            return (key.ShiftDown ? SwitchCommand.Back : SwitchCommand.Forward, '\0');
+        }
+
         SwitchCommand command = key.VirtualKey switch
         {
-            VirtualKeys.Tab => key.ShiftDown ? SwitchCommand.Back : SwitchCommand.Forward,
             VirtualKeys.Left => SwitchCommand.Back,
             VirtualKeys.Right => SwitchCommand.Forward,
             VirtualKeys.Up => SwitchCommand.Up,

@@ -49,10 +49,10 @@ public enum PanelColours
 
 /// <summary>
 /// OmniTab's settings, as in <c>%APPDATA%\OmniTab\settings.json</c>:
-/// <c>{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "onlyWindowsOnThisMonitor": false,
-/// "background": "seeThrough" | "blurred" | "solid", "colours": "followWindows" | "dark" | "light" }</c>.
-/// A key left out keeps its default; a new <see cref="Settings"/> holds the defaults. Read and
-/// saved by <see cref="SettingsFile"/>.
+/// <c>{ "monitors": "all" | "active", "activeMonitor": "cursor" | "foreground", "allWindowsKey": "tab",
+/// "ownWindowsKey": "backtick", "background": "seeThrough" | "blurred" | "solid", "colours": "followWindows" | "dark" | "light" }</c>,
+/// the keys a <see cref="Hotkey"/> each. A key left out keeps its default; a new
+/// <see cref="Settings"/> holds the defaults. Read and saved by <see cref="SettingsFile"/>.
 /// </summary>
 public sealed record Settings
 {
@@ -74,12 +74,26 @@ public sealed record Settings
 
     public ActiveMonitorMode ActiveMonitor { get; init; }
 
-    /// <summary>The window filter: each monitor's panel lists only its own windows.</summary>
-    public bool OnlyWindowsOnThisMonitor { get; init; }
+    /// <summary>The hotkey that opens the switcher with every window on each panel.</summary>
+    public Hotkey AllWindowsKey { get; init; } = Hotkey.Tab;
+
+    /// <summary>
+    /// The hotkey that opens the switcher with the window filter: each monitor's panel lists only
+    /// its own windows, and the selection follows the mouse.
+    /// </summary>
+    public Hotkey OwnWindowsKey { get; init; } = Hotkey.Backtick;
 
     public PanelBackground Background { get; init; }
 
     public PanelColours Colours { get; init; }
+
+    // The window filter's setting before the two hotkeys (To do 16), still read from an older
+    // file and never written. On, the hotkeys' defaults swap, so Alt+Tab goes on listing each
+    // monitor's own windows. Parse sets it back to false, so it never tells two settings apart.
+    [JsonInclude]
+    [JsonPropertyName("onlyWindowsOnThisMonitor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    private bool OldWindowFilter { get; init; }
 
     /// <summary>
     /// The settings in this text. When it isn't a settings object, the defaults, and in
@@ -91,6 +105,25 @@ public sealed record Settings
         {
             if (JsonSerializer.Deserialize<Settings>(json, Options) is Settings settings)
             {
+                // A file written before the hotkeys has neither key; one edited by hand with
+                // both the old value and the defaults' keys swaps too.
+                if (settings.OldWindowFilter)
+                {
+                    bool defaultKeys = settings.AllWindowsKey == Hotkey.Tab && settings.OwnWindowsKey == Hotkey.Backtick;
+                    settings = settings with
+                    {
+                        OldWindowFilter = false,
+                        AllWindowsKey = defaultKeys ? Hotkey.Backtick : settings.AllWindowsKey,
+                        OwnWindowsKey = defaultKeys ? Hotkey.Tab : settings.OwnWindowsKey,
+                    };
+                }
+
+                if (settings.AllWindowsKey == settings.OwnWindowsKey && settings.AllWindowsKey != Hotkey.None)
+                {
+                    problem = $"allWindowsKey and ownWindowsKey are both {Hotkeys.Describe(settings.AllWindowsKey)}; one key can open only one of them.";
+                    return new Settings();
+                }
+
                 problem = null;
                 return settings;
             }
@@ -111,13 +144,20 @@ public sealed record Settings
         return JsonSerializer.Serialize(this, Options);
     }
 
+    /// <summary>The hotkeys in words, for the log: "all windows with Alt+Tab, each monitor's own with Alt+`".</summary>
+    public string DescribeHotkeys()
+    {
+        static string With(string windows, Hotkey key) => key == Hotkey.None ? $"no hotkey for {windows}" : $"{windows} with {Hotkeys.Describe(key)}";
+        return $"{With("all windows", AllWindowsKey)}, {With("each monitor's own", OwnWindowsKey)}";
+    }
+
     /// <summary>The settings in words, for the log.</summary>
     public string Describe()
     {
         string monitors = Monitors == MonitorMode.All ? "a panel on every monitor"
             : ActiveMonitor == ActiveMonitorMode.Cursor ? "one panel, on the mouse's monitor"
             : "one panel, on the monitor of the window in front (or the mouse's)";
-        string windows = OnlyWindowsOnThisMonitor ? "each monitor's own windows" : "all windows";
+        string windows = DescribeHotkeys();
         string background = Background switch
         {
             PanelBackground.Blurred => "blurred",

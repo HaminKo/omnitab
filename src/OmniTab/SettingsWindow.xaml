@@ -44,10 +44,6 @@
     <RadioButton x:Name="MouseMonitor" GroupName="ActiveMonitor" Content="The mouse's monitor" />
     <RadioButton x:Name="FrontWindowMonitor" GroupName="ActiveMonitor" Content="The front window's monitor" />
 
-    <TextBlock Style="{StaticResource Heading}" Text="Window list" />
-    <TextBlock Style="{StaticResource Line}" Text="Each monitor's panel lists only the windows on that monitor, and the selection follows the mouse from monitor to monitor." />
-    <CheckBox x:Name="OnlyWindowsOnThisMonitor" Content="Each monitor shows only its own windows" />
-
     <!-- The Look's two settings side by side, their choices level with each other. -->
     <Grid>
       <Grid.ColumnDefinitions>

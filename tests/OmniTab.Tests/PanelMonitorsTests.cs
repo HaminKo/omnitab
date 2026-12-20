@@ -24,14 +24,6 @@ public sealed class PanelMonitorsTests
     }
 
     [TestMethod]
-    public void AllMonitorsIgnoresTheWindowFilter()
-    {
-        Settings filtered = All with { OnlyWindowsOnThisMonitor = true };
-
-        CollectionAssert.AreEqual(new[] { Left, Primary, Right }, Choose(filtered, cursor: Right.Handle, front: 0));
-    }
-
-    [TestMethod]
     public void CursorGivesTheMousesMonitor()
     {
         CollectionAssert.AreEqual(new[] { Right }, Choose(Cursor, cursor: Right.Handle, front: Left.Handle));

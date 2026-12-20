@@ -18,7 +18,6 @@ public enum TrayMenuItem
     ActiveMonitorOnly,
     MouseMonitor,
     FrontWindowMonitor,
-    OnlyWindowsOnThisMonitor,
     BackgroundSeeThrough,
     BackgroundBlurred,
     BackgroundSolid,
@@ -109,11 +108,6 @@ internal sealed class TrayMenu
         Add(items, TrayMenuItem.MouseMonitor, "The mouse's monitor", () => Change(s => s with { ActiveMonitor = ActiveMonitorMode.Cursor }));
         Add(items, TrayMenuItem.FrontWindowMonitor, "The front window's monitor", () => Change(s => s with { ActiveMonitor = ActiveMonitorMode.Foreground }));
         items.Add(new Separator());
-        Add(
-            items,
-            TrayMenuItem.OnlyWindowsOnThisMonitor,
-            "Each monitor shows only its own windows",
-            () => Change(s => s with { OnlyWindowsOnThisMonitor = !s.OnlyWindowsOnThisMonitor }));
 
         // Set once and rarely changed, so in a submenu (docs/decisions.md).
         MenuItem look = new() { Header = "Look" };
@@ -231,7 +225,6 @@ internal sealed class TrayMenu
         _items[TrayMenuItem.FrontWindowMonitor].IsChecked = settings.ActiveMonitor == ActiveMonitorMode.Foreground;
         _items[TrayMenuItem.MouseMonitor].IsEnabled = activeOnly;
         _items[TrayMenuItem.FrontWindowMonitor].IsEnabled = activeOnly;
-        _items[TrayMenuItem.OnlyWindowsOnThisMonitor].IsChecked = settings.OnlyWindowsOnThisMonitor;
         _items[TrayMenuItem.BackgroundSeeThrough].IsChecked = settings.Background == PanelBackground.SeeThrough;
         _items[TrayMenuItem.BackgroundBlurred].IsChecked = settings.Background == PanelBackground.Blurred;
         _items[TrayMenuItem.BackgroundSolid].IsChecked = settings.Background == PanelBackground.Solid;

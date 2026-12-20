@@ -11,7 +11,7 @@ public sealed class SettingsFileTests
 {
     private const string Broken = """{ "monitors": "left" }""";
 
-    private static readonly Settings ActiveOnly = new() { Monitors = MonitorMode.Active, OnlyWindowsOnThisMonitor = true };
+    private static readonly Settings ActiveOnly = new() { Monitors = MonitorMode.Active, AllWindowsKey = Hotkey.Backtick, OwnWindowsKey = Hotkey.Tab };
 
     private string _folder = "";
     private SettingsFile _file = new("");

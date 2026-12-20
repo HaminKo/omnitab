@@ -127,7 +127,8 @@ internal static class Screenshots
                 WaitUntil($"test window {Minimized} is minimized", () => IsIconic(window), () => "it isn't");
             }
 
-            app.Send(SwitchCommand.OpenForward);
+            // "empty" opens with the window filter, as the own-windows hotkey does.
+            app.Send(name == "empty" ? SwitchCommand.OpenFilteredForward : SwitchCommand.OpenForward);
             WaitUntil($"\"{name}\": Alt+Tab shows the switcher", app.IsSwitcherShown, app.State);
             if (name == "empty")
             {
@@ -188,7 +189,6 @@ internal static class Screenshots
     {
         return name switch
         {
-            "empty" => new Settings { OnlyWindowsOnThisMonitor = true },
             "light" => new Settings { Colours = PanelColours.Light },
             "blurred" => new Settings { Background = PanelBackground.Blurred, Colours = PanelColours.Dark },
             "menu" => new Settings { Colours = PanelColours.Dark },

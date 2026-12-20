@@ -17,9 +17,6 @@ public sealed class SwitcherListsTests
     private static readonly Settings All = new();
     private static readonly Settings Cursor = new() { Monitors = MonitorMode.Active };
     private static readonly Settings Foreground = new() { Monitors = MonitorMode.Active, ActiveMonitor = ActiveMonitorMode.Foreground };
-    private static readonly Settings AllFiltered = All with { OnlyWindowsOnThisMonitor = true };
-    private static readonly Settings CursorFiltered = Cursor with { OnlyWindowsOnThisMonitor = true };
-    private static readonly Settings ForegroundFiltered = Foreground with { OnlyWindowsOnThisMonitor = true };
 
     // In the switcher's order: 1 and 4 on the left monitor, 2 and 5 on the primary, 3 on the right.
     private static readonly IReadOnlyList<WindowInfo> Five =
@@ -113,7 +110,7 @@ public sealed class SwitcherListsTests
     [DataRow(99)]
     public void WithTheMouseOnNoKnownMonitorThePrimarysPanelIsActive(int cursor)
     {
-        SwitcherLists lists = SwitcherLists.Open(Five, Three, All, cursor, 0, frontIsFirst: true, backward: false);
+        SwitcherLists lists = SwitcherLists.Open(Five, Three, All, filtered: false, cursor, 0, frontIsFirst: true, backward: false);
 
         Assert.AreEqual(Primary, lists.Active?.Monitor);
     }
@@ -121,7 +118,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithoutAPrimaryTheFirstPanelIsActive()
     {
-        SwitcherLists lists = SwitcherLists.Open(Five, [Left, Right], All, 0, 0, frontIsFirst: true, backward: false);
+        SwitcherLists lists = SwitcherLists.Open(Five, [Left, Right], All, filtered: false, 0, 0, frontIsFirst: true, backward: false);
 
         Assert.AreEqual(Left, lists.Active?.Monitor);
     }
@@ -151,7 +148,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void NoWindowsSelectNothing()
     {
-        SwitcherLists lists = SwitcherLists.Open([], Three, All, Right.Handle, 0, frontIsFirst: false, backward: false);
+        SwitcherLists lists = SwitcherLists.Open([], Three, All, filtered: false, Right.Handle, 0, frontIsFirst: false, backward: false);
 
         Assert.IsNull(lists.Selected);
         Assert.AreEqual(-1, lists.ShownSelection(lists.Panels[0]));
@@ -162,7 +159,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void NoMonitorsGiveNoPanelsAndSelectNothing()
     {
-        SwitcherLists lists = SwitcherLists.Open(Five, [], All, Right.Handle, 0, frontIsFirst: true, backward: false);
+        SwitcherLists lists = SwitcherLists.Open(Five, [], All, filtered: false, Right.Handle, 0, frontIsFirst: true, backward: false);
 
         Assert.AreEqual(0, lists.Panels.Count);
         Assert.IsNull(lists.Active);
@@ -173,7 +170,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterEachPanelListsItsOwnWindowsInTheSwitchersOrder()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Right);
+        SwitcherLists lists = OpenFiltered(All, cursor: Right);
 
         Assert.IsTrue(lists.IsFiltered);
         CollectionAssert.AreEqual(new nint[] { 1, 4 }, Handles(lists.Panels[0].Windows));
@@ -184,8 +181,8 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterTheOnlyPanelListsItsMonitorsWindows()
     {
-        SwitcherLists cursor = Open(CursorFiltered, cursor: Primary, front: Left);
-        SwitcherLists foreground = Open(ForegroundFiltered, cursor: Primary, front: Left);
+        SwitcherLists cursor = OpenFiltered(Cursor, cursor: Primary, front: Left);
+        SwitcherLists foreground = OpenFiltered(Foreground, cursor: Primary, front: Left);
 
         Assert.AreEqual(Primary, cursor.Panels.Single().Monitor);
         CollectionAssert.AreEqual(new nint[] { 2, 5 }, Handles(cursor.Panels[0].Windows));
@@ -198,7 +195,7 @@ public sealed class SwitcherListsTests
     {
         IReadOnlyList<WindowInfo> windows = [Window(1, Left), new WindowInfo { Handle = 6, IsVisible = true, Title = "Gone", Monitor = 99 }];
 
-        SwitcherLists lists = SwitcherLists.Open(windows, Three, AllFiltered, Left.Handle, 0, frontIsFirst: true, backward: false);
+        SwitcherLists lists = SwitcherLists.Open(windows, Three, All, filtered: true, Left.Handle, 0, frontIsFirst: true, backward: false);
 
         Assert.AreEqual(1, lists.Panels.Sum(panel => panel.Windows.Count));
     }
@@ -207,7 +204,7 @@ public sealed class SwitcherListsTests
     public void WithTheFilterThePanelWithTheWindowInFrontStartsOnItsSecondWindow()
     {
         // Window 1, the window in front, is on the left monitor.
-        SwitcherLists lists = Open(AllFiltered, cursor: Left);
+        SwitcherLists lists = OpenFiltered(All, cursor: Left);
 
         Assert.AreEqual(1, lists.Panels[0].Selection.Index);
         Assert.AreEqual(Five[3], lists.Selected, "a quick Alt+Tab goes to the left monitor's previous window");
@@ -216,7 +213,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterTheOtherPanelsStartOnTheirFirstWindow()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Primary);
+        SwitcherLists lists = OpenFiltered(All, cursor: Primary);
 
         Assert.AreEqual(0, lists.Panels[1].Selection.Index);
         Assert.AreEqual(0, lists.Panels[2].Selection.Index);
@@ -226,7 +223,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterAndNoWindowInFrontEveryPanelStartsOnItsFirstWindow()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Left, frontIsFirst: false);
+        SwitcherLists lists = OpenFiltered(All, cursor: Left, frontIsFirst: false);
 
         CollectionAssert.AreEqual(new[] { 0, 0, 0 }, lists.Panels.Select(panel => panel.Selection.Index).ToList());
         Assert.AreEqual(Five[0], lists.Selected);
@@ -235,7 +232,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterBackwardStartsEachPanelOnItsLastWindow()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Left, backward: true);
+        SwitcherLists lists = OpenFiltered(All, cursor: Left, backward: true);
 
         CollectionAssert.AreEqual(new[] { 1, 1, 0 }, lists.Panels.Select(panel => panel.Selection.Index).ToList());
     }
@@ -243,7 +240,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterOnlyTheActivePanelShowsItsSelection()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Primary);
+        SwitcherLists lists = OpenFiltered(All, cursor: Primary);
 
         CollectionAssert.AreEqual(new[] { -1, 0, -1 }, lists.Panels.Select(lists.ShownSelection).ToList());
     }
@@ -251,7 +248,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterTheKeysMoveWithinTheActivePanelsOwnList()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Primary);
+        SwitcherLists lists = OpenFiltered(All, cursor: Primary);
 
         lists.MoveForward();
         Assert.AreEqual(Five[4], lists.Selected);
@@ -265,7 +262,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterTheSelectionFollowsTheMouseAndEachPanelKeepsItsOwn()
     {
-        SwitcherLists lists = Open(AllFiltered, cursor: Primary);
+        SwitcherLists lists = OpenFiltered(All, cursor: Primary);
         Assert.IsTrue(lists.FollowsMouse);
         lists.MoveForward();
 
@@ -286,7 +283,7 @@ public sealed class SwitcherListsTests
     {
         // Nothing on the right monitor.
         IReadOnlyList<WindowInfo> windows = [Window(1, Left), Window(2, Primary)];
-        SwitcherLists lists = SwitcherLists.Open(windows, Three, AllFiltered, Right.Handle, 0, frontIsFirst: true, backward: false);
+        SwitcherLists lists = SwitcherLists.Open(windows, Three, All, filtered: true, Right.Handle, 0, frontIsFirst: true, backward: false);
 
         Assert.AreEqual(0, lists.Panels[2].Windows.Count);
         Assert.AreEqual(Right, lists.Active?.Monitor);
@@ -302,7 +299,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterTheOnlyPanelKeepsTheSelectionWhenTheMouseLeaves()
     {
-        SwitcherLists lists = Open(CursorFiltered, cursor: Primary);
+        SwitcherLists lists = OpenFiltered(Cursor, cursor: Primary);
 
         Assert.IsFalse(lists.FollowsMouse);
         Assert.IsFalse(lists.Follow(Left.Handle));
@@ -327,13 +324,13 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterShownAgainEachPanelKeepsItsOwnSelection()
     {
-        SwitcherLists before = Open(AllFiltered, cursor: Primary);
+        SwitcherLists before = OpenFiltered(All, cursor: Primary);
         before.MoveForward();
         before.Follow(Left.Handle);
         before.MoveForward();
         before.Follow(Primary.Handle);
 
-        SwitcherLists again = Open(AllFiltered, cursor: Primary);
+        SwitcherLists again = OpenFiltered(All, cursor: Primary);
         again.Reselect(before.SelectedWindows());
 
         Assert.AreEqual(Five[4], again.Selected);
@@ -346,11 +343,11 @@ public sealed class SwitcherListsTests
     public void WithTheFilterShownAgainTheActivePanelsChoiceWins()
     {
         // The left monitor is gone, and Windows moved its windows to the primary.
-        SwitcherLists before = Open(AllFiltered, cursor: Primary);
+        SwitcherLists before = OpenFiltered(All, cursor: Primary);
         before.MoveForward();
         IReadOnlyList<WindowInfo> moved = Five.Select(window => window.Monitor == Left.Handle ? window with { Monitor = Primary.Handle } : window).ToList();
 
-        SwitcherLists again = SwitcherLists.Open(moved, [Primary, Right], AllFiltered, Primary.Handle, 0, frontIsFirst: true, backward: false);
+        SwitcherLists again = SwitcherLists.Open(moved, [Primary, Right], All, filtered: true, Primary.Handle, 0, frontIsFirst: true, backward: false);
         again.Reselect(before.SelectedWindows());
 
         Assert.AreEqual(Five[4], again.Selected, "not the left panel's window 4, nor the start");
@@ -408,7 +405,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void AfterTheOnlyWindowClosedNothingIsSelected()
     {
-        SwitcherLists before = SwitcherLists.Open([Five[0]], Three, All, Primary.Handle, 0, frontIsFirst: false, backward: false);
+        SwitcherLists before = SwitcherLists.Open([Five[0]], Three, All, filtered: false, Primary.Handle, 0, frontIsFirst: false, backward: false);
 
         SwitcherLists after = before.WithWindows([]);
 
@@ -441,7 +438,7 @@ public sealed class SwitcherListsTests
     public void WithTheFilterAfterAClosedWindowEachPanelKeepsItsOwnSelection()
     {
         // Left lists 1 and 4 and starts on 4, as 1 is in front; the primary lists 2 and 5, the right 3.
-        SwitcherLists before = Open(AllFiltered, cursor: Primary);
+        SwitcherLists before = OpenFiltered(All, cursor: Primary);
         before.MoveForward();
         before.Follow(Left.Handle);
 
@@ -459,7 +456,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterAfterAMonitorsLastWindowClosedItsPanelSelectsNothing()
     {
-        SwitcherLists after = Open(AllFiltered, cursor: Right).WithWindows(Without(Five, 3));
+        SwitcherLists after = OpenFiltered(All, cursor: Right).WithWindows(Without(Five, 3));
 
         Assert.IsNull(after.Selected);
         Assert.AreEqual(0, after.Panels[2].Windows.Count);
@@ -577,7 +574,7 @@ public sealed class SwitcherListsTests
     [TestMethod]
     public void WithTheFilterEachPanelSearchesItsOwnWindows()
     {
-        SwitcherLists lists = OpenTitled(AllFiltered).WithSearch("note");
+        SwitcherLists lists = OpenTitled(All, filtered: true).WithSearch("note");
 
         Assert.AreEqual(0, lists.Panels[0].Windows.Count, "the left monitor has only the mail");
         CollectionAssert.AreEqual(new nint[] { 1, 3 }, Handles(lists.Panels[1].Windows));
@@ -650,7 +647,7 @@ public sealed class SwitcherListsTests
             Window(4, Primary) with { Title = "0 + 2 = 2", Program = "Calculator" },
         ];
 
-        SwitcherLists lists = SwitcherLists.Open(windows, Three, All, Primary.Handle, Primary.Handle, frontIsFirst: true, backward: false);
+        SwitcherLists lists = SwitcherLists.Open(windows, Three, All, filtered: false, Primary.Handle, Primary.Handle, frontIsFirst: true, backward: false);
 
         CollectionAssert.AreEqual(new nint[] { 1, 3 }, Handles(lists.WithSearch("steam").Matches));
         CollectionAssert.AreEqual(new nint[] { 2 }, Handles(lists.WithSearch("google").Matches), "by the description");
@@ -676,12 +673,19 @@ public sealed class SwitcherListsTests
     private static SwitcherLists Open(
         Settings settings, MonitorInfo cursor, MonitorInfo? front = null, bool frontIsFirst = true, bool backward = false)
     {
-        return SwitcherLists.Open(Five, Three, settings, cursor.Handle, front?.Handle ?? 0, frontIsFirst, backward);
+        return SwitcherLists.Open(Five, Three, settings, filtered: false, cursor.Handle, front?.Handle ?? 0, frontIsFirst, backward);
+    }
+
+    // As the own-windows hotkey opens it: each panel lists only its monitor's windows.
+    private static SwitcherLists OpenFiltered(
+        Settings settings, MonitorInfo cursor, MonitorInfo? front = null, bool frontIsFirst = true, bool backward = false)
+    {
+        return SwitcherLists.Open(Five, Three, settings, filtered: true, cursor.Handle, front?.Handle ?? 0, frontIsFirst, backward);
     }
 
     // Window 1, in front, is first.
-    private static SwitcherLists OpenTitled(Settings settings, MonitorInfo? cursor = null, bool backward = false)
+    private static SwitcherLists OpenTitled(Settings settings, MonitorInfo? cursor = null, bool backward = false, bool filtered = false)
     {
-        return SwitcherLists.Open(Titled, Three, settings, (cursor ?? Primary).Handle, Primary.Handle, frontIsFirst: true, backward);
+        return SwitcherLists.Open(Titled, Three, settings, filtered, (cursor ?? Primary).Handle, Primary.Handle, frontIsFirst: true, backward);
     }
 }

@@ -35,3 +35,18 @@ Likely steps: A, the second hotkey with fixed keys (key rules, settings file, th
 ## Test
 - Claude: unit tests for KeyRules (each hotkey opens with its filter; Shift goes back; either key moves while switching; Ctrl+Alt with them stays Windows'; a key the hook's Alt press didn't see stays the program's) and for the settings file (the old filter value read into the new keys, a key not allowed, both the same); the GUI test opens with each hotkey and changes one in the settings window; `settings` screenshots.
 - User: Alt+Tab and Alt+` (and with Shift) on four monitors; change a hotkey in the settings window and use it; turn one off; Alt+` in a program that uses it (a terminal, a code editor) with OmniTab paused and exited; Windows' Alt+Tab works and Alt isn't stuck with OmniTab paused or exited.
+
+## Answers (user 2026-12-20: "go with your suggestions")
+- "Only active windows" is today's window filter: each monitor lists its own windows.
+- Defaults: Alt+Tab all windows, Alt+` each monitor's own. An older file with the filter on starts with the keys swapped (Alt+Tab keeps the monitor's own windows); the owner's own file has it on.
+- The filter setting goes, with its menu item and checkbox; the hotkeys are set in the settings window only. The menu keeps every item but the hotkeys.
+- The display mode stays its own setting, for both hotkeys.
+- Keys: the short list (Tab ` - = [ ] ; ' , . / \ or none).
+- Changed from the Approach: the settings window picks a key from a drop-down, not by pressing it: OmniTab's own hook catches Alt+Tab while the box would listen, and a list needs no "not allowed" message. Picking the other hotkey's key swaps the two.
+- Minor: file keys `allWindowsKey` / `ownWindowsKey` with `"none"` for off; the same key twice in a hand-edited file makes it broken; while switching either key moves, and the filter stays as it opened; all windows off gives Alt+Tab back to Windows.
+
+## Progress
+- [x] Step A (2026-12-20): the two hotkeys work. Core: `Hotkey` (Hotkey.cs, with `Hotkeys.VirtualKey` and `Describe`, "Alt+`" or "off"), `Settings.AllWindowsKey`/`OwnWindowsKey` (the old `onlyWindowsOnThisMonitor` read by a private property, swapping the defaults), `SwitchCommand.OpenFilteredForward/Back` with `SwitchCommands.Opens/Open`, `KeyRules.SetHotkeys`; the hook gets the keys by a posted message (`KeyboardHook.SetHotkeys`, from `App.UseSettings`); `SwitcherLists.Open` takes `filtered`. Menu item and checkbox gone; keys changed in the file until step B. The owner tested it.
+  - For step B: the settings window calls `_changeSettings(s with { AllWindowsKey = … })`; a pick of the other's key swaps (Core, unit-tested). Labels from `Hotkeys.Describe` without "Alt+" or a list of its own. `settings` and `settings-light` screenshots are out of date until then.
+  - GUI test: on 2026-12-20 its switch checks failed with VS Code in front (the "busy program" check failed the same on the last commit), so a run with front failures isn't this to-do's.
+- [ ] Step B: the settings window's Hotkeys section (two drop-downs, a pick of the other's key swaps), a GUI test step that changes a key and checks the saved file, `settings` screenshots, README and guide.

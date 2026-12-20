@@ -2,6 +2,15 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-20: Two hotkeys, one for each window list, in place of the window filter setting
+- Alt plus the all-windows key (Tab by default) opens the switcher with every window on each panel; Alt plus the own-windows key (` by default, the key left of 1) with each monitor's own windows. Shift with either goes back. While switching, either key moves the selection, and the list stays as it opened. Ctrl with them, or an Alt press the hook didn't see, leaves the key to Windows or the program, as Alt+Tab always did.
+- The keys come from a short list: Tab ` - = [ ] ; ' , . / \ (VK_OEM codes, named for the US layout), or none to turn one off; with the all-windows key off, Alt+Tab is Windows' again. Saved as `allWindowsKey` and `ownWindowsKey` in settings.json; the same key twice makes the file broken, like any wrong value. An older file with `onlyWindowsOnThisMonitor` on starts with the keys swapped, so Alt+Tab keeps listing each monitor's own windows; the old key is read, never written.
+- The window filter setting goes, with its menu item and its checkbox. The hotkeys are set in the settings window only (To do 16, step B), with a drop-down each; the menu keeps every item but the hotkeys. The display mode stays one setting for both hotkeys.
+- The hotkeys reach KeyRules through a message to the hook's thread, as EndSwitch does, so KeyRules stays on one thread.
+- Reason: the owner wants both lists a keypress away. Only Alt keeps the hook's model (the switch ends at Alt's release, Alt is never swallowed); letters and digits type the search and open menus with Alt; F4, Space, Esc and Enter are Windows' or the switcher's. A drop-down rather than "press the key": OmniTab's own hook would catch Alt+Tab pressed into the box, and a list needs no "not allowed" message.
+- Decided by: the owner ("go with your suggestions", 2026-12-20; Claude's suggestions in To do 16).
+- Rejected: any key with Alt (breaks the search, menus and Windows' shortcuts); hotkeys without Alt (they'd need a switcher that stays open, under Later); keeping the filter as a setting beside the hotkeys (two ways to say the same thing); a key picker that records a press; the hotkeys in the menu (13 choices each don't fit it); each hotkey also choosing the display mode.
+
 ## 2026-12-12: Version numbers from the first release, 0.1.0; a release ships OmniTab.exe and THIRD-PARTY-NOTICES.txt
 - Version: Semantic Versioning, in Directory.Build.props (`Version`, the only place). The exe's Details show it with the commit after a + ("0.1.0+…"); the log's start line still shows the commit only. CHANGELOG.md holds what each version gives users, without link references at its bottom (the repo URL holds the login).
 - First release 0.1.0: the first version other people run; 1.0 once others have used it.

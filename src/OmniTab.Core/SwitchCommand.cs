@@ -6,11 +6,23 @@ public enum SwitchCommand
     /// <summary>Nothing.</summary>
     None,
 
-    /// <summary>Alt+Tab: open the switcher, one step forward from the window in front.</summary>
+    /// <summary>
+    /// Alt with the all-windows hotkey (Alt+Tab by default): open the switcher, one step
+    /// forward from the window in front.
+    /// </summary>
     OpenForward,
 
-    /// <summary>Alt+Shift+Tab: open the switcher, one step back from the window in front.</summary>
+    /// <summary>The same with Shift: open the switcher, one step back from the window in front.</summary>
     OpenBack,
+
+    /// <summary>
+    /// Alt with the own-windows hotkey (Alt+` by default): open the switcher with the window
+    /// filter, each monitor listing its own windows, one step forward.
+    /// </summary>
+    OpenFilteredForward,
+
+    /// <summary>The same with Shift: open it with the window filter, one step back.</summary>
+    OpenFilteredBack,
 
     /// <summary>Select the next window.</summary>
     Forward,
@@ -53,4 +65,29 @@ public enum SwitchCommand
     /// Start menu): close the switcher without switching.
     /// </summary>
     CancelFrontChanged,
+}
+
+/// <summary>What the four commands that open the switcher have in common.</summary>
+public static class SwitchCommands
+{
+    /// <summary>Whether the command opens the switcher.</summary>
+    public static bool Opens(SwitchCommand command)
+    {
+        return command is SwitchCommand.OpenForward or SwitchCommand.OpenBack
+            or SwitchCommand.OpenFilteredForward or SwitchCommand.OpenFilteredBack;
+    }
+
+    /// <summary>The command that opens the switcher this way.</summary>
+    /// <param name="filtered">Each monitor lists only its own windows.</param>
+    /// <param name="backward">One step back from the window in front, as with Shift.</param>
+    public static SwitchCommand Open(bool filtered, bool backward)
+    {
+        return (filtered, backward) switch
+        {
+            (false, false) => SwitchCommand.OpenForward,
+            (false, true) => SwitchCommand.OpenBack,
+            (true, false) => SwitchCommand.OpenFilteredForward,
+            (true, true) => SwitchCommand.OpenFilteredBack,
+        };
+    }
 }

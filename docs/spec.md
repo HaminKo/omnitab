@@ -25,12 +25,12 @@ Build a Windows 11 Alt+Tab replacement called "OmniTab" that can show the window
 ## Display modes (tray menu + settings file)
 - **All monitors (default):** open a borderless, topmost, non-activating overlay window on EVERY monitor at the same time, each showing the same switcher with the same selection. Moving the selection on one updates all of them.
 - **Active monitor only:** show a single overlay on the active monitor. Add a sub-option for what counts as "active": (a) the monitor the mouse cursor is on, or (b) the monitor holding the current foreground window.
-- **Window filter (separate toggle):** "Show all windows" vs "Show only windows on this monitor". With All monitors + filter on, each monitor's overlay lists only its own windows, and the selection follows the monitor the cursor is on.
+- **Window filter (separate toggle):** "Show all windows" vs "Show only windows on this monitor". With All monitors + filter on, each monitor's overlay lists only its own windows, and the selection follows the monitor the cursor is on. **[Changed 2026-12-20: no toggle; two hotkeys instead, each changeable in the settings: Alt+Tab with all windows, Alt+` with each monitor's own (To do 16).]**
 - Handle per-monitor DPI correctly (PerMonitorV2 manifest) and monitors being plugged in or removed while the app is running.
 
 ## Settings & polish
 - Save settings as JSON in %APPDATA%\OmniTab\settings.json.
-- Tray menu: display mode, active-monitor definition, window filter, "Start with Windows" (HKCU Run key), "Pause OmniTab" (gives Alt+Tab back to Windows), Exit.
+- Tray menu: display mode, active-monitor definition, window filter **[Changed 2026-12-20: the filter has its own hotkey instead, set in the settings window (To do 16)]**, "Start with Windows" (HKCU Run key), "Pause OmniTab" (gives Alt+Tab back to Windows), Exit.
 - Look should match Windows 11: Mica/acrylic background if available (fall back to semi-transparent dark), rounded corners, accent-color highlight on the selected tile. **[Changed 2026-12-01: semi-transparent dark first; Mica/acrylic is tried in To do 7.]** **[Changed 2026-12-06: semi-transparent dark stays the default; a blurred (acrylic) or solid background and light colours are settings, in a Look submenu of the tray menu.]**
 - If the hook fails or the app crashes, native Alt+Tab must keep working. Never leave the Alt key stuck down.
 
