@@ -52,4 +52,15 @@ public sealed class HotkeysTests
         Assert.IsTrue(Keys.All(hotkey => Hotkeys.Describe(hotkey) is { Length: >= 5 } text && text.StartsWith("Alt+", StringComparison.Ordinal)));
         Assert.AreEqual(Keys.Length, Keys.Select(Hotkeys.Describe).Distinct().Count());
     }
+
+    [TestMethod]
+    public void TheSettingsWindowOffersEveryKeyOnceThenOff()
+    {
+        Assert.HasCount(Keys.Length + 1, Hotkeys.Choices);
+        CollectionAssert.AreEquivalent(Enum.GetValues<Hotkey>(), Hotkeys.Choices.ToArray());
+        Assert.AreEqual(Hotkey.None, Hotkeys.Choices[^1]);
+        Assert.AreEqual(Hotkeys.Choices.Count, Hotkeys.Choices.Select(Hotkeys.KeyName).Distinct().Count());
+        Assert.AreEqual("Off", Hotkeys.KeyName(Hotkey.None));
+        Assert.AreEqual("`", Hotkeys.KeyName(Hotkey.Backtick));
+    }
 }

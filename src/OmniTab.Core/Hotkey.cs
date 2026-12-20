@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace OmniTab.Core;
 
 /// <summary>
@@ -58,12 +60,19 @@ public static class Hotkeys
         };
     }
 
-    /// <summary>The hotkey as the log and the settings window name it: "Alt+Tab", "Alt+`", or "off".</summary>
-    public static string Describe(Hotkey hotkey)
+    /// <summary>The keys the settings window offers, in its order: every key, then off.</summary>
+    public static IReadOnlyList<Hotkey> Choices { get; } =
+    [
+        Hotkey.Tab, Hotkey.Backtick, Hotkey.Minus, Hotkey.Equal, Hotkey.LeftBracket, Hotkey.RightBracket,
+        Hotkey.Semicolon, Hotkey.Quote, Hotkey.Comma, Hotkey.Period, Hotkey.Slash, Hotkey.Backslash, Hotkey.None,
+    ];
+
+    /// <summary>The key without Alt, as the settings window's list names it: "Tab", "`", or "Off".</summary>
+    public static string KeyName(Hotkey hotkey)
     {
-        string key = hotkey switch
+        return hotkey switch
         {
-            Hotkey.None => "",
+            Hotkey.None => "Off",
             Hotkey.Tab => "Tab",
             Hotkey.Backtick => "`",
             Hotkey.Minus => "-",
@@ -78,6 +87,11 @@ public static class Hotkeys
             Hotkey.Backslash => "\\",
             _ => hotkey.ToString(),
         };
-        return key.Length == 0 ? "off" : $"Alt+{key}";
+    }
+
+    /// <summary>The hotkey as the log names it: "Alt+Tab", "Alt+`", or "off".</summary>
+    public static string Describe(Hotkey hotkey)
+    {
+        return hotkey == Hotkey.None ? "off" : $"Alt+{KeyName(hotkey)}";
     }
 }

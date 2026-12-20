@@ -1215,6 +1215,8 @@ internal static class Program
         app.ShowMenu(MenuShow.Close, at);
         WaitUntil("the menu closes", () => app.MenuWindows().Count == 0, () => $"{app.MenuWindows().Count} menu windows");
 
+        TheHotkeysInTheSettingsWindow(app);
+
         PickSetting(app, "Light");
         WaitUntil(
             "a pick of Light is saved",
@@ -1239,6 +1241,58 @@ internal static class Program
         app.CloseSettings();
         WaitUntil("its close button closes it", () => app.SettingsWindows().Count == 0, () => $"{app.SettingsWindows().Count} settings windows");
         CheckFrontNotTaken(app, "the window in front is still the same");
+    }
+
+    // The hotkeys' lists in the settings window: they show the keys, a pick is saved, the other
+    // hotkey's key swaps with it, Off turns one off; the last picks put the defaults back.
+    private static void TheHotkeysInTheSettingsWindow(TestedApp app)
+    {
+        const string all = "All windows hotkey";
+        const string own = "Own windows hotkey";
+        CheckHotkeys(app, "the settings window's lists show Tab for all windows and ` for each monitor's own", "Tab", "`");
+
+        PickHotkey(app, all, "`");
+        WaitUntil(
+            "all windows picked with `: saved with the two keys swapped",
+            () => TestedApp.SavedSettings() is { AllWindowsKey: Hotkey.Backtick, OwnWindowsKey: Hotkey.Tab },
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        CheckHotkeys(app, "and the lists show the swap", "`", "Tab");
+
+        PickHotkey(app, own, "Off");
+        WaitUntil(
+            "each monitor's own picked Off: saved as none, the other key as it was",
+            () => TestedApp.SavedSettings() is { AllWindowsKey: Hotkey.Backtick, OwnWindowsKey: Hotkey.None },
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        CheckHotkeys(app, "and its list shows Off", "`", "Off");
+
+        PickHotkey(app, all, "Tab");
+        PickHotkey(app, own, "`");
+        WaitUntil(
+            "Tab and ` picked again: the defaults are saved",
+            () => TestedApp.SavedSettings() == new Settings(),
+            () => $"the file holds {TestedApp.SavedSettings()?.ToJson() ?? "no settings"}");
+        CheckHotkeys(app, "and the lists show them", "Tab", "`");
+    }
+
+    // A pick in a hotkey's list, waited for until the test copy has saved it, as PickSetting does.
+    private static void PickHotkey(TestedApp app, string list, string key)
+    {
+        int before = app.SettingsHandled;
+        app.PickHotkey(list, key);
+        WaitUntil($"the settings window's \"{list}\" picked with {key} is used and saved", () => app.SettingsHandled > before, app.State);
+    }
+
+    private static void CheckHotkeys(TestedApp app, string what, string allKey, string ownKey)
+    {
+        Dictionary<string, string> keys = [];
+        WaitUntil(
+            what,
+            () =>
+            {
+                keys = app.SettingsHotkeys();
+                return keys.GetValueOrDefault("All windows hotkey") == allKey && keys.GetValueOrDefault("Own windows hotkey") == ownKey;
+            },
+            () => keys.Count == 0 ? "the settings window has no lists" : string.Join("; ", keys.Select(pair => $"{pair.Key}: {pair.Value}")));
     }
 
     // A pick or a tick in the settings window, waited for until the test copy has saved it,

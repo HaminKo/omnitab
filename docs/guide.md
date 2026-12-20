@@ -2,7 +2,7 @@
 
 ## Keys
 
-Alt+Tab opens the switcher with every window, the previous one selected; Alt+Shift+Tab with the last one selected. Alt+` (the key left of 1) and Alt+Shift+` open it with [each monitor's own windows](#each-monitors-own-windows). You can change both keys, or turn one off, in the [settings file](#the-settings-file). While the switcher shows:
+Alt+Tab opens the switcher with every window, the previous one selected; Alt+Shift+Tab with the last one selected. Alt+` (the key left of 1) and Alt+Shift+` open it with [each monitor's own windows](#each-monitors-own-windows). You can change both keys, or turn one off, in the [settings window](#settings). While the switcher shows:
 
 - Tab or Right selects the next window, Shift+Tab or Left the one before; Up and Down move by row. ` and Shift+` move as Tab does.
 - Let go of Alt, press Enter, or click a window to switch to it. Esc closes the switcher without switching.
@@ -22,7 +22,7 @@ Click OmniTab's tray icon (left or right) to choose:
 
 The menu stays open after each choice, so you can change several at once. Press Esc or click elsewhere to close it.
 
-**Settings...**, at the top of the menu, opens OmniTab's settings window: the same settings and Start with Windows, each with a short line saying what it does. A choice there works at once, as in the menu, and the menu shows it too. Press Esc or click its close button to close it. Pause OmniTab and Exit are only in the menu.
+**Settings...**, at the top of the menu, opens OmniTab's settings window: the same settings, Start with Windows and the two hotkeys, each with a short line saying what it does. The **Hotkeys** are only there: pick the key for all windows and the key for each monitor's own windows from a list of keys that don't type into the search (Tab, the key left of 1, and ten punctuation keys), or Off. Choosing the key the other hotkey has swaps the two, so they are never the same. Off for all windows gives Alt+Tab back to Windows. A choice there works at once, as in the menu, and the menu shows it too. Press Esc or click its close button to close it. Pause OmniTab and Exit are only in the menu.
 
 A choice works from the next Alt+Tab on. OmniTab keeps it for its next start, in its [settings file](#the-settings-file).
 
@@ -55,7 +55,7 @@ The menu and the settings window save the settings in `%APPDATA%\OmniTab\setting
 
 - `monitors`: `all` (every monitor) or `active` (one monitor).
 - `activeMonitor`: which monitor is the active one: `cursor` (the monitor the mouse is on) or `foreground` (the monitor of the window in front).
-- `allWindowsKey`: the key that opens the switcher with every window, with Alt held. `ownWindowsKey`: the key that opens it with [each monitor's own windows](#each-monitors-own-windows). Each one of `tab`, `backtick` (the key left of 1 on a US layout), `minus`, `equal`, `leftBracket`, `rightBracket`, `semicolon`, `quote`, `comma`, `period`, `slash`, `backslash` (named for the US layout), or `none` to turn it off. With `allWindowsKey` off, Alt+Tab shows Windows' own switcher. The two can't be the same key, so to swap them, set both. An older file with `"onlyWindowsOnThisMonitor": true` starts with the two keys swapped.
+- `allWindowsKey`: the key that opens the switcher with every window, with Alt held. `ownWindowsKey`: the key that opens it with [each monitor's own windows](#each-monitors-own-windows). Each one of `tab`, `backtick` (the key left of 1 on a US layout), `minus`, `equal`, `leftBracket`, `rightBracket`, `semicolon`, `quote`, `comma`, `period`, `slash`, `backslash` (named for the US layout), or `none` to turn it off. With `allWindowsKey` off, Alt+Tab shows Windows' own switcher. The two can't be the same key; in the settings window, choosing the other's key swaps them, and in the file you set both. An older file with `"onlyWindowsOnThisMonitor": true` starts with the two keys swapped.
 - `background`: `seeThrough`, `blurred` or `solid`.
 - `colours`: `followWindows`, `dark` or `light`.
 

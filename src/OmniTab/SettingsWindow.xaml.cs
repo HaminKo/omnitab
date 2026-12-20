@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -9,7 +10,7 @@ using static OmniTab.NativeMethods;
 namespace OmniTab;
 
 /// <summary>
-/// The settings window, opened by the menu's "Settings...": the menu's settings, each with a
+/// The settings window, opened by the menu's "Settings...": the menu's settings and the two hotkeys, each with a
 /// line saying what it does (To do 12). A change is used and saved at once, as a click in the
 /// menu is, so there's no OK or Cancel; a change in the menu shows here too. Pause and Exit
 /// are only in the menu. Dark or light as the Look's Colours say, as the menu is.
@@ -49,6 +50,8 @@ internal sealed partial class SettingsWindow : Window
         _setStartWithWindows = setStartWithWindows;
         InitializeComponent();
 
+        OnPickKey(AllWindowsKey, (settings, key) => settings.WithAllWindowsKey(key));
+        OnPickKey(OwnWindowsKey, (settings, key) => settings.WithOwnWindowsKey(key));
         OnPick(EveryMonitor, s => s with { Monitors = MonitorMode.All });
         OnPick(ActiveMonitorOnly, s => s with { Monitors = MonitorMode.Active });
         OnPick(MouseMonitor, s => s with { ActiveMonitor = ActiveMonitorMode.Cursor });
@@ -80,6 +83,8 @@ internal sealed partial class SettingsWindow : Window
         _showing = true;
         try
         {
+            AllWindowsKey.SelectedIndex = Hotkeys.Choices.ToList().IndexOf(settings.AllWindowsKey);
+            OwnWindowsKey.SelectedIndex = Hotkeys.Choices.ToList().IndexOf(settings.OwnWindowsKey);
             EveryMonitor.IsChecked = !activeOnly;
             ActiveMonitorOnly.IsChecked = activeOnly;
             MouseMonitor.IsChecked = settings.ActiveMonitor == ActiveMonitorMode.Cursor;
@@ -110,6 +115,23 @@ internal sealed partial class SettingsWindow : Window
             e.Handled = true;
             Close();
         }
+    }
+
+    // A key picked in a hotkey's list: the other hotkey's key swaps with this one's (Settings).
+    private void OnPickKey(ComboBox list, Func<Settings, Hotkey, Settings> change)
+    {
+        foreach (Hotkey key in Hotkeys.Choices)
+        {
+            list.Items.Add(Hotkeys.KeyName(key));
+        }
+
+        list.SelectionChanged += (_, _) =>
+        {
+            if (!_showing && list.SelectedIndex >= 0)
+            {
+                Change(() => _changeSettings(change(_settings(), Hotkeys.Choices[list.SelectedIndex])));
+            }
+        };
     }
 
     private void OnPick(RadioButton button, Func<Settings, Settings> change)

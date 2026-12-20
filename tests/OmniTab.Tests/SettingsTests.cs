@@ -175,4 +175,49 @@ public sealed class SettingsTests
         Assert.IsNotNull(problem);
         Assert.Contains("activeMonitors", problem);
     }
+
+    [TestMethod]
+    public void AKeyThatTheOtherHotkeyHasSwapsTheTwo()
+    {
+        Settings defaults = new();
+
+        Assert.AreEqual(new Settings { AllWindowsKey = Hotkey.Backtick, OwnWindowsKey = Hotkey.Tab }, defaults.WithAllWindowsKey(Hotkey.Backtick));
+        Assert.AreEqual(new Settings { AllWindowsKey = Hotkey.Backtick, OwnWindowsKey = Hotkey.Tab }, defaults.WithOwnWindowsKey(Hotkey.Tab));
+    }
+
+    [TestMethod]
+    public void AFreeKeyOrOffChangesOnlyThatHotkey()
+    {
+        Settings defaults = new();
+
+        Assert.AreEqual(new Settings { AllWindowsKey = Hotkey.Slash }, defaults.WithAllWindowsKey(Hotkey.Slash));
+        Assert.AreEqual(new Settings { OwnWindowsKey = Hotkey.None }, defaults.WithOwnWindowsKey(Hotkey.None));
+        Assert.AreEqual(defaults, defaults.WithAllWindowsKey(Hotkey.Tab), "the key it has already");
+    }
+
+    [TestMethod]
+    public void TheOtherHotkeyGetsTheKeyOffGivesUp()
+    {
+        Settings allOff = new() { AllWindowsKey = Hotkey.None };
+
+        // The backtick moves to all windows; each monitor's own, which had it, gets off.
+        Assert.AreEqual(new Settings { AllWindowsKey = Hotkey.Backtick, OwnWindowsKey = Hotkey.None }, allOff.WithAllWindowsKey(Hotkey.Backtick));
+    }
+
+    [TestMethod]
+    public void NoPickMakesBothHotkeysTheSameKey()
+    {
+        foreach (Hotkey first in Hotkeys.Choices)
+        {
+            foreach (Hotkey second in Hotkeys.Choices)
+            {
+                foreach (Settings picked in new[] { new Settings().WithAllWindowsKey(first).WithOwnWindowsKey(second), new Settings().WithOwnWindowsKey(first).WithAllWindowsKey(second) })
+                {
+                    Assert.IsTrue(picked.AllWindowsKey != picked.OwnWindowsKey || picked.AllWindowsKey == Hotkey.None, $"{first}, {second}: {picked.DescribeHotkeys()}");
+                    Settings.Parse(picked.ToJson(), out string? problem);
+                    Assert.IsNull(problem);
+                }
+            }
+        }
+    }
 }

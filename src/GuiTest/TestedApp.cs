@@ -367,6 +367,64 @@ internal sealed class TestedApp : IDisposable
         }
     }
 
+    /// <summary>
+    /// The settings window's two hotkey lists by their automation name: the key each shows, as
+    /// the list names it ("Tab", "`", "Off"); none while it's closed.
+    /// </summary>
+    public Dictionary<string, string> SettingsHotkeys()
+    {
+        Dictionary<string, string> keys = [];
+        try
+        {
+            foreach (AutomationElement list in SettingsLists())
+            {
+                keys[list.Current.Name] = list.TryGetCurrentPattern(ValuePattern.Pattern, out object value)
+                    ? ((ValuePattern)value).Current.Value
+                    : ((SelectionPattern)list.GetCurrentPattern(SelectionPattern.Pattern)).Current.GetSelection().FirstOrDefault()?.Current.Name ?? "";
+            }
+        }
+        catch (ElementNotAvailableException)
+        {
+            // Closed while it was read: read again by the caller's wait.
+        }
+
+        return keys;
+    }
+
+    /// <summary>
+    /// Picks this key in the settings window's hotkey list of this automation name, with UI
+    /// Automation as a click on the list and on the key would: opens it, selects the key, closes it.
+    /// </summary>
+    public void PickHotkey(string list, string key)
+    {
+        AutomationElement box = SettingsLists().FirstOrDefault(found => found.Current.Name == list)
+            ?? throw new CheckFailed($"The settings window has no list \"{list}\"; {State()}");
+        ExpandCollapsePattern expand = (ExpandCollapsePattern)box.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        expand.Expand();
+        AutomationElement? item = null;
+        for (int wait = 0; wait < 20; wait++)
+        {
+            item = box.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem),
+                new PropertyCondition(AutomationElement.NameProperty, key)));
+            if (item != null)
+            {
+                break;
+            }
+
+            Thread.Sleep(50);
+        }
+
+        if (item == null)
+        {
+            expand.Collapse();
+            throw new CheckFailed($"The list \"{list}\" has no key \"{key}\"; {State()}");
+        }
+
+        ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        expand.Collapse();
+    }
+
     /// <summary>Closes the settings window with UI Automation, as its close button would.</summary>
     public void CloseSettings()
     {
@@ -724,6 +782,20 @@ internal sealed class TestedApp : IDisposable
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.RadioButton),
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox));
         return [.. AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, controls).Cast<AutomationElement>()];
+    }
+
+    // The shown settings window's drop-down lists, the hotkeys'; none while it's closed.
+    private List<AutomationElement> SettingsLists()
+    {
+        nint window = SettingsWindow();
+        if (window == 0)
+        {
+            return [];
+        }
+
+        return [.. AutomationElement.FromHandle(window).FindAll(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ComboBox)).Cast<AutomationElement>()];
     }
 
     // The OmniTab value in this key under HKEY_CURRENT_USER; null without one.

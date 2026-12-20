@@ -144,6 +144,25 @@ public sealed record Settings
         return JsonSerializer.Serialize(this, Options);
     }
 
+    /// <summary>
+    /// These settings with this key for all windows. A key the other hotkey has goes to the
+    /// other, so the two swap and never share one (off isn't shared, so it doesn't swap).
+    /// </summary>
+    public Settings WithAllWindowsKey(Hotkey key)
+    {
+        return key != Hotkey.None && key == OwnWindowsKey
+            ? this with { AllWindowsKey = key, OwnWindowsKey = AllWindowsKey }
+            : this with { AllWindowsKey = key };
+    }
+
+    /// <summary>These settings with this key for each monitor's own windows; see <see cref="WithAllWindowsKey"/>.</summary>
+    public Settings WithOwnWindowsKey(Hotkey key)
+    {
+        return key != Hotkey.None && key == AllWindowsKey
+            ? this with { OwnWindowsKey = key, AllWindowsKey = OwnWindowsKey }
+            : this with { OwnWindowsKey = key };
+    }
+
     /// <summary>The hotkeys in words, for the log: "all windows with Alt+Tab, each monitor's own with Alt+`".</summary>
     public string DescribeHotkeys()
     {

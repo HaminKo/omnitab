@@ -1,5 +1,5 @@
 <!--
-  The settings window: the tray menu's settings, each with a line saying what it does. Windows
+  The settings window: the tray menu's settings and the two hotkeys, each with a line saying what it does. Windows
   11's controls come from WPF's own Fluent dictionaries, which SettingsWindow puts in the
   window's resources, dark or light as the Look's Colours say; the colours here are theirs.
 -->
@@ -34,8 +34,28 @@
   </Window.Resources>
 
   <StackPanel Margin="24,4,24,24">
+    <TextBlock Style="{StaticResource Heading}" Text="Hotkeys" Margin="0,16,0,0" />
+    <TextBlock Style="{StaticResource Line}" Text="Hold Alt and press the key to show the switcher; add Shift to go backwards. Choosing the other hotkey's key swaps the two; Off gives the key back to the program in front (Alt+Tab to Windows)." />
+    <Grid Margin="0,4,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="90" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Text="All windows on every monitor" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Text="Alt +" Margin="0,0,8,0" VerticalAlignment="Center" />
+      <ComboBox x:Name="AllWindowsKey" Grid.Column="2" AutomationProperties.Name="All windows hotkey" />
+      <TextBlock Grid.Row="1" Text="Each monitor's own windows" VerticalAlignment="Center" Margin="0,6,0,0" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Text="Alt +" Margin="0,6,8,0" VerticalAlignment="Center" />
+      <ComboBox x:Name="OwnWindowsKey" Grid.Row="1" Grid.Column="2" Margin="0,6,0,0" AutomationProperties.Name="Own windows hotkey" />
+    </Grid>
+
     <TextBlock Style="{StaticResource Heading}" Text="Show the switcher on" />
-    <TextBlock Style="{StaticResource Line}" Text="Alt+Tab shows the switcher on every monitor at once, or only on the one you're using." />
+    <TextBlock Style="{StaticResource Line}" Text="The hotkeys show the switcher on every monitor at once, or only on the one you're using." />
     <RadioButton x:Name="EveryMonitor" GroupName="Monitors" Content="Every monitor" />
     <RadioButton x:Name="ActiveMonitorOnly" GroupName="Monitors" Content="The active monitor only" />
 

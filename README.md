@@ -40,7 +40,7 @@ This makes `publish\OmniTab.exe`. To try OmniTab without making the exe, run `do
 
 ## Settings
 
-Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again. Settings... in the menu opens a window with the same settings, each with a line on what it does.
+Alt+Tab lists every window and Alt+` lists on each monitor only its own windows; you can change both keys. Click OmniTab's tray icon to choose whether the switcher shows on every monitor or only on the one you're using, and its look: see-through, blurred or solid, light or dark. OmniTab remembers your choice: see [the guide](docs/guide.md#settings). The same menu can make OmniTab start with Windows, and Pause OmniTab gives Alt+Tab back to Windows until you click it again. Settings... in the menu opens a window with the same settings and the two keys, each with a line on what it does.
 
 ## Known limitation
 

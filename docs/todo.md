@@ -1,5 +1,5 @@
 ## Where we are
-- Now: To do 16, step B (hotkeys in the settings window)
+- Now: nothing open (To do 16 finished; no to-dos listed)
 - Next: no to-dos under Bugs me
 - Updated: 2026-12-20
 
@@ -7,7 +7,6 @@
 Next number: 17. Numbers are permanent: never renumber or reuse one; to move a to-do, move its line.
 
 ### Now
-- To do 16: A hotkey for each window filter, both changeable in the settings (large; user 2026-12-20): docs/todo/16-two-hotkeys.md
 
 ### Bugs me
 
