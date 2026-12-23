@@ -3,7 +3,7 @@
 ## Goal
 A Windows 11 Alt+Tab replacement that can show the window switcher on all monitors at the same time, with a setting to show it only on the active monitor instead. One user for now (the owner). The full spec, with the agreed changes marked: docs/spec.md.
 
-Don't build what's under "Later" in docs/todo.md until asked.
+Don't build issues labelled `someday` until asked.
 
 ## User and environment
 - Windows 11 (build 26300), several monitors with different scaling, one at negative coordinates.
@@ -12,7 +12,8 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Real paths: docs/local.md (gitignored).
 
 ## Working style
-- One to-do per chat, built with the /build-issue skill (`/build-issue N`, or `/build-issue N, step B` for one step of a bigger to-do); new to-dos are written with /add-issue.
+- Tracker: GitHub issues in this repo, board "OmniTab" (user project 7), release milestone "Public release" (made with its first item); rules in docs/tracker.md. #N = To do N from 3 on; To do 1 and 2 are only in docs/archive (#1 and #2 are old test issues).
+- One issue per chat, built with the /build-issue skill (`/build-issue N`, or `/build-issue N, step B` for one step of a bigger issue); new issues are written with /add-issue.
 - Commit after each working step; end a step with the finish-step skill.
 
 ## Build specifics
@@ -30,7 +31,7 @@ Don't build what's under "Later" in docs/todo.md until asked.
 - Review checklist: docs/review.md (OmniTab's own rules: the hook, the front, threads, the GUI test, the user's files).
 
 ## Status
-Now and next: the "Where we are" block at the top of docs/todo.md.
+Now and next: the In progress and Todo cards on the board (docs/tracker.md).
 
 ## Decisions
 Reasons, who decided and what was rejected: docs/decisions.md.
@@ -57,7 +58,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - A tray program without a console; what the console showed goes to %LOCALAPPDATA%\OmniTab\omnitab.log, written on the app's thread, never the hook's.
 - Up and Down move by row in the switcher's grid.
 - Typing while switching narrows the tiles to titles or program names (description, file name, a Store app's name) holding the text. Once typed, the switcher stays open after Alt's release; Enter, Esc and another window coming to the front end it inside the hook's rules (the front reported to the hook's own thread), a click on a tile in the app.
-- "Run as administrator" startup is under Later, and only for a copy in Program Files.
+- "Run as administrator" startup is for later (issue #17), and only for a copy in Program Files.
 - The window filter, MRU order and selection are plain code without Win32 calls, so they can be unit-tested.
 - The GUI test drives OmniTab with posted messages, never real keystrokes or clicks; a click is a message to the test copy, whose panel ignores the mouse. The real Alt+Tab is on the user's test checklist.
 - The GUI test's copy (`--gui-test PID`) lists only the test's own windows.
@@ -81,7 +82,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - docs/guide.md: for users: the settings in the tray menu and the settings file, the log.
 - docs/spec.md: the owner's full spec with agreed changes.
 - docs/local.md: this PC's paths and copy-ready commands (gitignored).
-- docs/todo.md: the to-do list. docs/todo/: one file per to-do. docs/archive/: finished to-dos' files (read only when a to-do names one).
+- docs/tracker.md: rules for the issues. docs/archive/: to-do files from before 2026-12-23 (read only when an issue or doc names one).
 - docs/decisions.md: decisions with reasons, newest first.
 - docs/review.md: the review checklist.
 - docs/research/: one file per topic. prior-art.md: similar tools and what they do. build-setup.md: .NET build settings, DPI manifest, NuGet, publishing, icons. gui-testing.md: the GUI test, what works and its times. startup-apps.md: the Run key and Task Manager's Startup apps. docs-review.md: the docs checked against the code before the first release, and what was decided on each finding.

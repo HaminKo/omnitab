@@ -41,4 +41,4 @@ Because of Windows' UIPI security rules, the hook can't see keystrokes while an 
 - A solution that builds with `dotnet build`, plus a `dotnet publish` profile for a self-contained single-file exe.
 - README covering install, settings, the elevation caveat, and how to uninstall.
 - Write the window-filtering rules and MRU ordering so they can be unit-tested, and add tests for them.
-- Build it in stages: (1) hook + suppress native Alt+Tab + console-logged window list, (2) a single overlay on the primary monitor, (3) multi-monitor overlays + modes, (4) settings, tray, startup, polish. Make sure each stage runs before moving on. **[Changed 2026-12-01: seven to-dos, see docs/todo.md. Stage 1 = To do 2, stage 2 = To do 3, stage 3 = To do 5, stage 4 = To dos 6 and 7.]**
+- Build it in stages: (1) hook + suppress native Alt+Tab + console-logged window list, (2) a single overlay on the primary monitor, (3) multi-monitor overlays + modes, (4) settings, tray, startup, polish. Make sure each stage runs before moving on. **[Changed 2026-12-01: seven to-dos, see docs/archive/. Stage 1 = To do 2, stage 2 = To do 3, stage 3 = To do 5, stage 4 = To dos 6 and 7.]**

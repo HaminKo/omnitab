@@ -2,6 +2,14 @@
 
 Newest first. Each entry: the date and the decision as the heading; then the reason, who decided, and what was rejected and why.
 
+## 2026-12-23: To-dos are GitHub issues on a Projects board
+- The rule: docs/todo.md and docs/todo/ are gone. To-dos are issues on a private board; rules in docs/tracker.md. #N = To do N from 3 on: #1 and #2 were already taken by two old test issues, so To do 1 and 2 have only their files in docs/archive. The five "Later" ideas are issues #17 to #21, label `someday`. Decisions and research stay in git. An issue closes only when the owner pushes a commit that says "Fixes #N", written after the owner's test.
+- Reason: one way to track work in all the owner's projects, which their assistant can also read and update; the list file no longer changes with nearly every commit (measured in another of the owner's projects, which moved first).
+- The Tracker line in CLAUDE.md says "this repo" instead of the repo's full name: the owner is the GitHub login, which stays out of tracked files. The tracker script reads it from the git remote.
+- The repo is public, so everyone can read the issues and their comments: nothing private goes in them. The board stays private.
+- Decided by: the owner approved moving all projects, and leaving #1 and #2 as they are. Claude chose the details while the owner slept: the issue types, no area labels, and no "Public release" milestone yet, as every item of the old release list was finished.
+- Rejected: keeping the list in files; renumbering; keeping "Later" in a docs file; the login in the Tracker line.
+
 ## 2026-12-20: Two hotkeys, one for each window list, in place of the window filter setting
 - Alt plus the all-windows key (Tab by default) opens the switcher with every window on each panel; Alt plus the own-windows key (` by default, the key left of 1) with each monitor's own windows. Shift with either goes back. While switching, either key moves the selection, and the list stays as it opened. Ctrl with them, or an Alt press the hook didn't see, leaves the key to Windows or the program, as Alt+Tab always did.
 - The keys come from a short list: Tab ` - = [ ] ; ' , . / \ (VK_OEM codes, named for the US layout), or none to turn one off; with the all-windows key off, Alt+Tab is Windows' again. Saved as `allWindowsKey` and `ownWindowsKey` in settings.json; the same key twice makes the file broken, like any wrong value. An older file with `onlyWindowsOnThisMonitor` on starts with the keys swapped, so Alt+Tab keeps listing each monitor's own windows; the old key is read, never written.
@@ -160,7 +168,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 
 ## 2026-12-06: The README installs by building the exe, and its picture is the GUI test's screenshot (To do 7 step D)
 - Install: build `publish\OmniTab.exe` from the repo with the .NET 10 SDK, copy it to a folder where it stays; `dotnet run` only to try it. No download until a release (the repo is private). The README says "clone this repo" without the URL, which holds the login. **Replaced 2026-12-12** (entry of that date): the README installs from the latest release; building stays as a short part.
-- Picture: docs/images/switcher.png, the GUI test's `switcher` screenshot (one panel of the test's plain windows), until the owner takes a whole-desktop one ("Before a public release" in docs/todo.md).
+- Picture: docs/images/switcher.png, the GUI test's `switcher` screenshot (one panel of the test's plain windows), until the owner takes a whole-desktop one (done 2026-12-12: docs/images/desktop.png).
 - Uninstall in the README itself: untick Start with Windows, Exit, delete the exe, then one PowerShell line for `%APPDATA%\OmniTab`, `%LOCALAPPDATA%\OmniTab` and `%TEMP%\.net\OmniTab`.
 - Reason: the spec asks for install and uninstall in the README; the screenshot shows nothing of the owner's and can be taken again.
 - Decided by: the owner ("go with your suggestions"; Claude's suggestions).
@@ -412,7 +420,7 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 - Rejected: SendInput.
 
 ## 2026-12-01: Not in the first version
-- Admin startup mode, browser tabs, snap groups, Ctrl+Alt+Tab, window search, closing windows from the switcher, an installer. The list is under "Later" in docs/todo.md.
+- Admin startup mode, browser tabs, snap groups, Ctrl+Alt+Tab, window search, closing windows from the switcher, an installer. What is still open: issues #17 to #21, label `someday`.
 - Decided by: the owner accepted Claude's suggestion.
 
 ## 2026-12-01: Publish as a self-contained single-file exe
