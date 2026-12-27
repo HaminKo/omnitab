@@ -18,14 +18,91 @@ public sealed class KeyRulesTests
     private const int Backtick = 0xC0;
     private const int Minus = 0xBD;
 
+    // Keys the hook sees one right after another, none of them down in Windows before: enough
+    // for the rules that don't look at either. PcKeys has both.
     private static KeyResult Down(KeyRules rules, int key, bool alt = true, bool shift = false, bool ctrl = false)
     {
-        return rules.OnKey(new KeyEvent(key, IsDown: true, alt, shift, ctrl));
+        return rules.OnKey(new KeyEvent(key, IsDown: true, alt, shift, ctrl, WasDown: false, Time: 0));
     }
 
     private static KeyResult Up(KeyRules rules, int key, bool alt = true)
     {
-        return rules.OnKey(new KeyEvent(key, IsDown: false, alt, ShiftDown: false, CtrlDown: false));
+        return rules.OnKey(new KeyEvent(key, IsDown: false, alt, ShiftDown: false, CtrlDown: false, WasDown: false, Time: 0));
+    }
+
+    // The keyboard with Windows' own record of which keys are down, and keys the hook misses,
+    // as with a window running as administrator in front.
+    private sealed class PcKeys
+    {
+        private long _now = 100_000;
+
+        public KeyRules Rules { get; } = new();
+
+        // The keys Windows has down.
+        public HashSet<int> InWindows { get; } = [];
+
+        public void Wait(int milliseconds)
+        {
+            _now += milliseconds;
+        }
+
+        public KeyResult Down(int key)
+        {
+            return Seen(key, isDown: true);
+        }
+
+        public KeyResult Up(int key)
+        {
+            return Seen(key, isDown: false);
+        }
+
+        public void DownMissed(int key)
+        {
+            _now += 40;
+            InWindows.Add(key);
+        }
+
+        public void UpMissed(int key)
+        {
+            _now += 40;
+            InWindows.Remove(key);
+        }
+
+        // Alt+Tab, with Alt released first, to a window where the hook misses Tab's release.
+        public void SwitchToAdministratorWindow()
+        {
+            Down(LeftAlt);
+            Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), Down(Tab));
+            Assert.AreEqual(Passed(SwitchCommand.Switch), Up(LeftAlt));
+            UpMissed(Tab);
+        }
+
+        private KeyResult Seen(int key, bool isDown)
+        {
+            _now += 40;
+            KeyResult result = Rules.OnKey(new KeyEvent(
+                key,
+                isDown,
+                AltDown: InWindows.Contains(LeftAlt),
+                ShiftDown: false,
+                CtrlDown: false,
+                // As the hook asks for it.
+                WasDown: !isDown && Rules.PressWasSwallowed(key) && InWindows.Contains(key),
+                _now));
+            if (!result.Swallow)
+            {
+                if (isDown)
+                {
+                    InWindows.Add(key);
+                }
+                else
+                {
+                    InWindows.Remove(key);
+                }
+            }
+
+            return result;
+        }
     }
 
     private static KeyRules Switching(bool backward = false)
@@ -45,6 +122,8 @@ public sealed class KeyRulesTests
     {
         return new KeyResult(false, command);
     }
+
+    private static readonly KeyResult FreedStuckKey = new(false, SwitchCommand.None, FreedStuckKey: true);
 
     [TestMethod]
     public void AltTabOpensAndAltsReleaseSwitches()
@@ -531,6 +610,187 @@ public sealed class KeyRulesTests
         Assert.AreEqual(Passed(), Down(rules, Tab, alt: false));
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void TabIsntStuckAfterAltTabOutOfAnAdministratorWindow(bool altReleasedFirst)
+    {
+        PcKeys keys = new();
+        keys.SwitchToAdministratorWindow();
+
+        // The hook misses both presses there, then sees keys again with Windows' switcher in front.
+        keys.DownMissed(LeftAlt);
+        keys.DownMissed(Tab);
+        if (altReleasedFirst)
+        {
+            keys.Up(LeftAlt);
+        }
+
+        Assert.AreEqual(FreedStuckKey, keys.Up(Tab));
+        Assert.IsFalse(keys.InWindows.Contains(Tab), "Tab is stuck down in Windows");
+    }
+
+    [TestMethod]
+    public void AHeldTabIsntStuckWhenItRepeatsInWindowsSwitcher()
+    {
+        PcKeys keys = new();
+        keys.SwitchToAdministratorWindow();
+        keys.DownMissed(LeftAlt);
+        keys.DownMissed(Tab);
+
+        keys.Down(Tab);
+
+        Assert.AreEqual(FreedStuckKey, keys.Up(Tab));
+        Assert.IsFalse(keys.InWindows.Contains(Tab), "Tab is stuck down in Windows");
+    }
+
+    [TestMethod]
+    public void AKeyIsntStuckWhenTheHookAnsweredItsPressTooLate()
+    {
+        PcKeys keys = new();
+        keys.Down(LeftAlt);
+        Assert.AreEqual(Swallowed(SwitchCommand.OpenForward), keys.Down(Tab));
+
+        // Past its time limit Windows goes on without the hook's answer.
+        keys.InWindows.Add(Tab);
+
+        Assert.AreEqual(FreedStuckKey, keys.Up(Tab));
+    }
+
+    [TestMethod]
+    public void TabWorksAtOnceAfterComingBackFromAnAdministratorWindow()
+    {
+        PcKeys keys = new();
+        keys.SwitchToAdministratorWindow();
+
+        // Back with a click, which the hook doesn't see.
+        keys.Wait(5000);
+
+        Assert.AreEqual(Passed(), keys.Down(Tab));
+        Assert.AreEqual(Passed(), keys.Up(Tab));
+    }
+
+    [TestMethod]
+    public void EnterEndsTheNextSearchAfterASearchIntoAnAdministratorWindow()
+    {
+        PcKeys keys = new();
+        Search(keys);
+        Assert.AreEqual(Swallowed(SwitchCommand.Enter), keys.Down(VirtualKeys.Enter));
+        keys.UpMissed(VirtualKeys.Enter);
+        keys.Wait(5000);
+
+        Search(keys);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Enter), keys.Down(VirtualKeys.Enter));
+
+        static void Search(PcKeys keys)
+        {
+            keys.Down(LeftAlt);
+            keys.Down(Tab);
+            keys.Up(Tab);
+            keys.Down(LetterA);
+            keys.Up(LetterA);
+            keys.Up(LeftAlt);
+        }
+    }
+
+    [TestMethod]
+    public void EnterSwitchesAfterAnEnterThatStartedAnAdministratorProgram()
+    {
+        PcKeys keys = new();
+        Assert.AreEqual(Passed(), keys.Down(VirtualKeys.Enter));
+        keys.UpMissed(VirtualKeys.Enter);
+        keys.Wait(5000);
+
+        keys.Down(LeftAlt);
+        keys.Down(Tab);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.Enter), keys.Down(VirtualKeys.Enter));
+    }
+
+    [TestMethod]
+    [DataRow(1900, true)]
+    [DataRow(2100, false)]
+    public void ASwallowedKeysPressCountsAsARepeatForTwoSeconds(int wait, bool swallowed)
+    {
+        PcKeys keys = new();
+        keys.Down(LeftAlt);
+        keys.Down(Tab);
+        keys.Up(LeftAlt);
+
+        // Each repeat starts the two seconds again, also for a key held much longer.
+        for (int i = 0; i < 5; i++)
+        {
+            keys.Wait(900);
+            Assert.AreEqual(Swallowed(SwitchCommand.None), keys.Down(Tab));
+        }
+
+        keys.Wait(wait);
+        Assert.AreEqual(swallowed, keys.Down(Tab).Swallow);
+    }
+
+    [TestMethod]
+    public void AVeryLateRepeatOfDeleteClosesNoSecondWindow()
+    {
+        PcKeys keys = new();
+        keys.Down(LeftAlt);
+        keys.Down(Tab);
+        keys.Up(Tab);
+        Assert.AreEqual(Swallowed(SwitchCommand.CloseWindow), keys.Down(VirtualKeys.Delete));
+
+        keys.Wait(5000);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.None), keys.Down(VirtualKeys.Delete));
+        keys.Up(VirtualKeys.Delete);
+        Assert.AreEqual(Swallowed(SwitchCommand.CloseWindow), keys.Down(VirtualKeys.Delete));
+    }
+
+    [TestMethod]
+    public void DeleteWorksInAProgramAfterTheHookMissedItsReleaseInTheSwitcher()
+    {
+        PcKeys keys = new();
+        keys.Down(LeftAlt);
+        keys.Down(Tab);
+        keys.Up(Tab);
+        keys.Down(VirtualKeys.Delete);
+        keys.Up(LeftAlt);
+        keys.UpMissed(VirtualKeys.Delete);
+        keys.Wait(5000);
+
+        Assert.AreEqual(Passed(), keys.Down(VirtualKeys.Delete));
+        Assert.AreEqual(Passed(), keys.Up(VirtualKeys.Delete));
+    }
+
+    [TestMethod]
+    public void DeleteInTheSwitcherNeverReachesTheProgramAfterTheHookMissedItsRelease()
+    {
+        PcKeys keys = new();
+        Assert.AreEqual(Passed(), keys.Down(VirtualKeys.Delete));
+        keys.UpMissed(VirtualKeys.Delete);
+        keys.Wait(5000);
+
+        keys.Down(LeftAlt);
+        keys.Down(Tab);
+
+        Assert.AreEqual(Swallowed(SwitchCommand.CloseWindow), keys.Down(VirtualKeys.Delete));
+    }
+
+    [TestMethod]
+    public void AHeldKeyAnotherProgramsHookSwallowsKeepsPassing()
+    {
+        PcKeys keys = new();
+        Assert.AreEqual(Passed(), keys.Down(LetterA));
+
+        // A program that remaps keys swallowed it after OmniTab, and must get its release.
+        keys.InWindows.Remove(LetterA);
+        keys.Down(LeftAlt);
+        keys.Down(Tab);
+
+        Assert.AreEqual(Passed(), keys.Down(LetterA));
+        keys.InWindows.Remove(LetterA);
+        Assert.AreEqual(Passed(), keys.Up(LetterA));
+    }
+
     // Switching, with "a" typed and Alt released: the switcher stays open.
     private static KeyRules Typed()
     {
@@ -819,7 +1079,8 @@ public sealed class KeyRulesTests
     }
 
     // Long random key sequences, including keys the hook never sees and Alt checks at any
-    // moment, against the two rules that keep the keyboard usable.
+    // moment, against the rules that keep the keyboard usable: these two, and no key stays down
+    // in Windows once released.
     [TestMethod]
     [DataRow(1)]
     [DataRow(2)]
@@ -840,9 +1101,16 @@ public sealed class KeyRulesTests
         // For each key the hook saw go down and not yet up: whether its first press was swallowed.
         Dictionary<int, bool> wayOfHeldKey = [];
 
+        // The keys Windows has down, and when the hook last saw each key.
+        HashSet<int> inWindows = [];
+        Dictionary<int, long> lastSeen = [];
+        long now = 100_000;
+        int freed = 0;
+
         for (int step = 0; step < 20_000; step++)
         {
             int key = keys[random.Next(keys.Length)];
+            now += random.Next(150);
 
             // Now and then an Alt check, a click on a tile, another window in front, or a key the
             // hook doesn't see (lock screen).
@@ -869,8 +1137,9 @@ public sealed class KeyRulesTests
                 continue;
             }
 
-            // A held key mostly goes up, sometimes repeats.
-            bool isDown = !held.Contains(key) || random.Next(4) == 0;
+            // A held key mostly goes up, sometimes repeats, never more than 1 s after its last event.
+            long sinceSeen = now - lastSeen.GetValueOrDefault(key);
+            bool isDown = !held.Contains(key) || (sinceSeen <= 1000 && random.Next(4) == 0);
             if (isDown)
             {
                 held.Add(key);
@@ -880,20 +1149,39 @@ public sealed class KeyRulesTests
                 held.Remove(key);
             }
 
+            bool wasInWindows = inWindows.Contains(key);
             if (roll == 1)
             {
+                Record(key, isDown);
                 continue;
             }
 
             bool wasSwitching = rules.IsSwitching;
             bool wasTyped = rules.HasTyped;
+
+            // A press long after a release the hook missed is a new one, but for a swallowed Delete's while switching.
+            if (isDown && sinceSeen > 2000 && !(wasSwitching && key == VirtualKeys.Delete && wayOfHeldKey.GetValueOrDefault(key)))
+            {
+                wayOfHeldKey.Remove(key);
+            }
+
+            lastSeen[key] = now;
             bool wasHeld = wayOfHeldKey.ContainsKey(key);
             KeyResult result = rules.OnKey(new KeyEvent(
                 key,
                 isDown,
                 AltDown: held.Contains(VirtualKeys.LeftAlt) || held.Contains(VirtualKeys.RightAlt),
                 ShiftDown: held.Contains(VirtualKeys.Shift) || held.Contains(VirtualKeys.LeftShift),
-                CtrlDown: held.Contains(VirtualKeys.Control) || held.Contains(VirtualKeys.RightControl)));
+                CtrlDown: held.Contains(VirtualKeys.Control) || held.Contains(VirtualKeys.RightControl),
+                WasDown: !isDown && rules.PressWasSwallowed(key) && wasInWindows,
+                now));
+            if (!result.Swallow)
+            {
+                Record(key, isDown);
+            }
+
+            Assert.IsTrue(isDown || !inWindows.Contains(key), $"key {key} stuck down in Windows at step {step}");
+            freed += result.FreedStuckKey ? 1 : 0;
 
             if (key is VirtualKeys.LeftAlt or VirtualKeys.RightAlt)
             {
@@ -901,7 +1189,10 @@ public sealed class KeyRulesTests
             }
             else if (wayOfHeldKey.TryGetValue(key, out bool swallowed))
             {
-                Assert.AreEqual(swallowed, result.Swallow, $"key {key} changed its way at step {step}");
+                // One way, but for the release of a key Windows has down.
+                bool frees = swallowed && !isDown && wasInWindows;
+                Assert.AreEqual(swallowed && !frees, result.Swallow, $"key {key} changed its way at step {step}");
+                Assert.AreEqual(frees, result.FreedStuckKey, $"key {key} reported wrongly as freed or not at step {step}");
                 if (!isDown)
                 {
                     wayOfHeldKey.Remove(key);
@@ -954,6 +1245,20 @@ public sealed class KeyRulesTests
             else if (result.Command != SwitchCommand.None)
             {
                 Assert.IsTrue(wasSwitching, $"{result.Command} while not switching at step {step}");
+            }
+        }
+
+        Assert.IsGreaterThan(0, freed, "no key Windows had down after a swallowed press came up");
+
+        void Record(int key, bool isDown)
+        {
+            if (isDown)
+            {
+                inWindows.Add(key);
+            }
+            else
+            {
+                inWindows.Remove(key);
             }
         }
     }

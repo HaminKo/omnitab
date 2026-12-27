@@ -415,6 +415,7 @@ public partial class App : Application
                     dispatcher.InvokeAsync(() => OnLateOpenKey(tab, milliseconds, altDown));
                 }
             },
+            () => dispatcher.InvokeAsync(OnStuckKeyFreed),
             _settings);
     }
 
@@ -480,6 +481,12 @@ public partial class App : Application
             ? $"{DateTime.Now:HH:mm:ss} Alt went down without the hook seeing it: hook installed again."
             : $"{DateTime.Now:HH:mm:ss} Alt went down without the hook seeing it, and the hook couldn't be installed again"
                 + " (tried again at the next Alt press).");
+    }
+
+    // Without the key's name: the log doesn't record what is typed outside the switcher.
+    private static void OnStuckKeyFreed()
+    {
+        Console.WriteLine($"{DateTime.Now:HH:mm:ss} A key's release was passed on: Windows still had the key down.");
     }
 
     // Stamped where it's posted (also on the hook's thread), so Open can log how long the

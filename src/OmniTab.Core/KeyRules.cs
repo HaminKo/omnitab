@@ -8,7 +8,12 @@ namespace OmniTab.Core;
 /// <param name="AltDown">Alt is held, as Windows reports it with the key.</param>
 /// <param name="ShiftDown">Shift is held.</param>
 /// <param name="CtrlDown">Ctrl is held.</param>
-public readonly record struct KeyEvent(int VirtualKey, bool IsDown, bool AltDown, bool ShiftDown, bool CtrlDown);
+/// <param name="WasDown">
+/// Windows had the key down before this event. Only needed at the release of a key whose press
+/// was swallowed (<see cref="KeyRules.PressWasSwallowed"/>); else false.
+/// </param>
+/// <param name="Time">When it came, in ms; only the time between two keys counts.</param>
+public readonly record struct KeyEvent(int VirtualKey, bool IsDown, bool AltDown, bool ShiftDown, bool CtrlDown, bool WasDown, long Time);
 
 /// <summary>What to do with a key.</summary>
 /// <param name="Swallow">Keep the key from Windows and the program in front.</param>
@@ -18,7 +23,12 @@ public readonly record struct KeyEvent(int VirtualKey, bool IsDown, bool AltDown
 /// An Alt press in a typed switch: the hook sends a harmless key press, as at an Alt+Tab, so
 /// the window in front doesn't see Alt alone and open its menu.
 /// </param>
-public readonly record struct KeyResult(bool Swallow, SwitchCommand Command, char Typed = '\0', bool NeedsHarmlessKey = false);
+/// <param name="FreedStuckKey">
+/// A release passed on although the key's press was swallowed, as Windows had the key down:
+/// swallowed, it would have left the key stuck down.
+/// </param>
+public readonly record struct KeyResult(
+    bool Swallow, SwitchCommand Command, char Typed = '\0', bool NeedsHarmlessKey = false, bool FreedStuckKey = false);
 
 /// <summary>What the timer's Alt check found.</summary>
 /// <param name="Command">What to tell the switcher.</param>
@@ -33,7 +43,8 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// without Win32 calls, so the rules that keep the keyboard safe can be unit-tested:
 /// Alt is never swallowed, and every other key goes one way from its press to its
 /// release (swallowed or passed on, never mixed), so no program and no key state in
-/// Windows sees a press without its release. Alt with one of the two hotkeys opens the
+/// Windows sees a press without its release. The exception is a key Windows has down after a
+/// press the hook missed or answered too late: its release is passed on. Alt with one of the two hotkeys opens the
 /// switcher, with every window or each monitor's own (Alt+Tab and Alt+` by default). While switching, every key but the
 /// modifiers is swallowed, Delete closes the selected window, and letters, digits and Space
 /// type a search; switching ends with the last Alt key's release (or the timer's Alt check
@@ -43,10 +54,18 @@ public readonly record struct AltCheckResult(SwitchCommand Command, bool HookMis
 /// </summary>
 public sealed class KeyRules
 {
+    // A press this long after the key's last event isn't a repeat: a held key repeats after
+    // 1 s at most (Windows' slowest setting), and the hook may be up to 1 s late.
+    private const long NewPressMilliseconds = 2000;
+
     // The keys held down, by which way their first press went. A release the hook never
-    // saw (lock screen) leaves a key here, so its next press goes the same way once.
+    // saw (lock screen, a window running as administrator in front) leaves a key here until
+    // its next release, or its next press after NewPressMilliseconds.
     private readonly HashSet<int> _swallowedKeys = [];
     private readonly HashSet<int> _passedKeys = [];
+
+    // When the hook last saw each of those keys.
+    private readonly Dictionary<int, long> _lastSeen = [];
 
     // The Alt keys the hook saw go down and not yet up.
     private readonly HashSet<int> _altKeysDown = [];
@@ -89,6 +108,15 @@ public sealed class KeyRules
         _ownWindowsKey = Hotkeys.VirtualKey(ownWindowsKey);
     }
 
+    /// <summary>
+    /// Whether the key's press was swallowed and its release not seen yet: at its release,
+    /// <see cref="KeyEvent.WasDown"/> then decides whether Windows gets that.
+    /// </summary>
+    public bool PressWasSwallowed(int virtualKey)
+    {
+        return _swallowedKeys.Contains(virtualKey);
+    }
+
     /// <summary>A key went down or up.</summary>
     public KeyResult OnKey(KeyEvent key)
     {
@@ -117,9 +145,28 @@ public sealed class KeyRules
 
         if (!key.IsDown)
         {
+            // Windows never records a swallowed press. So if it has the key down, a press reached
+            // it that the hook missed (a window running as administrator in front) or answered
+            // too late, and without this release the key would stay stuck down.
+            bool pressSwallowed = _swallowedKeys.Remove(key.VirtualKey);
             _passedKeys.Remove(key.VirtualKey);
-            return new KeyResult(_swallowedKeys.Remove(key.VirtualKey), SwitchCommand.None);
+            _lastSeen.Remove(key.VirtualKey);
+            return new KeyResult(pressSwallowed && !key.WasDown, SwitchCommand.None, FreedStuckKey: pressSwallowed && key.WasDown);
         }
+
+        // The hook missed the last release, so this is a new press rather than a repeat. Not told
+        // by the key being up in Windows: one that another program's hook swallows after this one
+        // (a remapped key) is up there while held. Never for a swallowed Delete while switching: a
+        // repeat that comes very late (Filter Keys) must not close a second window.
+        if (_lastSeen.TryGetValue(key.VirtualKey, out long lastSeen)
+            && key.Time - lastSeen > NewPressMilliseconds
+            && !(IsSwitching && key.VirtualKey == VirtualKeys.Delete && PressWasSwallowed(key.VirtualKey)))
+        {
+            _swallowedKeys.Remove(key.VirtualKey);
+            _passedKeys.Remove(key.VirtualKey);
+        }
+
+        _lastSeen[key.VirtualKey] = key.Time;
 
         // A key held since before the switcher opened: its repeats go where its press went.
         if (_passedKeys.Contains(key.VirtualKey))

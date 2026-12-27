@@ -25,6 +25,7 @@ Don't build issues labelled `someday` until asked.
 - Run: `dotnet run --project src/OmniTab` (waits until Exit in the tray icon's menu). Its log: `$env:LOCALAPPDATA\OmniTab\omnitab.log`.
 - Publish: `dotnet publish src/OmniTab -p:PublishProfile=win-x64` makes `publish\OmniTab.exe` (69.5 MB, 2 to 7 s, measured 2026-12-06), where the owner's everyday copy runs: it fails while that copy runs (ask the owner to Exit it). A published exe in the GUI test: docs/research/build-setup.md.
 - Release steps: docs/release.md, "Making a release".
+- Worktree specifics: a new worktree needs only `dotnet build` (docs/local.md is copied by the worktree script); nothing else is copied or linked.
 - Icons: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icons.ps1` redraws src/OmniTab/OmniTab.ico and OmniTab-paused.ico; change the script, never the files by hand.
 - Docs to update when behaviour changes: README.md (headline features, install, uninstall and run steps, Credits) and any docs/ pages it links to; when the panels' look changes, copy a new `switcher` screenshot to docs/images/switcher.png (the README's close-up; docs/images/desktop.png, the owner's own picture of every monitor, isn't redrawn); docs/spec.md when the owner changes the spec (mark the change with its date).
 - Must keep working: nothing yet. From To do 2 on, always: with OmniTab closed, crashed or paused, Windows' own Alt+Tab works, and the Alt key is never left stuck down.
@@ -40,7 +41,7 @@ Reasons, who decided and what was rejected: docs/decisions.md.
 - NuGet packages come only from nuget.org, through the repo's nuget.config.
 - The app manifest sets PerMonitorV2; WinForms' warning about it (WFO0003) is off in the app project only.
 - WPF, also for the tray menu (its own Windows 11 style, TrayMenu.xaml, colours following the Look submenu); WinForms only for the tray icon; MSTest is the only NuGet package (tests only), so P/Invoke is written by hand.
-- The hook never swallows Alt; every other key goes one way from its press to its release. OmniTab notices when Windows removed the hook and reinstalls it.
+- The hook never swallows Alt; every other key goes one way from its press to its release, but the release of a key Windows reports as down is passed on, and a press over 2 s after a key's last event is a new one (not for a swallowed Delete while switching). OmniTab notices when Windows removed the hook and reinstalls it.
 - The hook's callback never sends input: its harmless key press at an Alt+Tab goes from the thread pool.
 - A removed hook is noticed by Alt being down without the hook having seen it; no reinstall on a timer.
 - Alt+Tab opens OmniTab's switcher only on an Alt press its hook saw; otherwise it stays Windows'. The same goes for the second hotkey.

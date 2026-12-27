@@ -39,6 +39,7 @@ internal sealed class KeyboardHook : IDisposable
     private readonly Action<SwitchCommand, char> _onCommand;
     private readonly Action<bool> _onReinstalled;
     private readonly Action<DateTime, long, bool> _onOpenKeySent;
+    private readonly Action _onStuckKeyFreed;
 
     // Kept in a field: Windows holds only a pointer to it, which the garbage collector
     // doesn't see.
@@ -67,13 +68,23 @@ internal sealed class KeyboardHook : IDisposable
     /// clock time, the ms from the Tab until the press returned, and whether Alt was still
     /// down then; must return at once.
     /// </param>
+    /// <param name="onStuckKeyFreed">
+    /// Called on the hook's thread when a key's release was passed on because Windows still had
+    /// the key down (<see cref="KeyResult.FreedStuckKey"/>); must return at once.
+    /// </param>
     /// <param name="settings">The settings whose hotkeys open the switcher (<see cref="SetHotkeys"/>).</param>
-    public KeyboardHook(Action<SwitchCommand, char> onCommand, Action<bool> onReinstalled, Action<DateTime, long, bool> onOpenKeySent, Settings settings)
+    public KeyboardHook(
+        Action<SwitchCommand, char> onCommand,
+        Action<bool> onReinstalled,
+        Action<DateTime, long, bool> onOpenKeySent,
+        Action onStuckKeyFreed,
+        Settings settings)
     {
         _rules = new KeyRules(settings.AllWindowsKey, settings.OwnWindowsKey);
         _onCommand = onCommand;
         _onReinstalled = onReinstalled;
         _onOpenKeySent = onOpenKeySent;
+        _onStuckKeyFreed = onStuckKeyFreed;
         _callback = OnKey;
         _frontCallback = OnFrontChanged;
         using ManualResetEventSlim started = new();
@@ -226,14 +237,28 @@ internal sealed class KeyboardHook : IDisposable
                 return CallNextHookEx(0, nCode, wParam, lParam);
             }
 
-            // Shift's and Ctrl's state is up to date here; only the key being handled isn't.
+            // Shift's and Ctrl's state is up to date here; only the key being handled isn't:
+            // Windows updates it after the hooks, so WasDown is its state before this event. It
+            // reads as up when Windows refuses to tell (a window running as administrator just
+            // came to the front); a swallowed key's release then stays swallowed. Asked only when
+            // it counts: reading a key's state can take the "pressed since the last call" bit from
+            // another program that polls it.
+            int virtualKey = (int)key.vkCode;
+            bool isDown = (key.flags & LLKHF_UP) == 0;
             KeyResult result = _rules.OnKey(new KeyEvent(
-                (int)key.vkCode,
-                IsDown: (key.flags & LLKHF_UP) == 0,
+                virtualKey,
+                isDown,
                 AltDown: (key.flags & LLKHF_ALTDOWN) != 0,
                 ShiftDown: IsDown(VirtualKeys.Shift),
-                CtrlDown: IsDown(VirtualKeys.Control)));
+                CtrlDown: IsDown(VirtualKeys.Control),
+                WasDown: !isDown && _rules.PressWasSwallowed(virtualKey) && IsDown(virtualKey),
+                Time: Environment.TickCount64));
             Send(result.Command, result.Typed);
+            if (result.FreedStuckKey)
+            {
+                _onStuckKeyFreed();
+            }
+
             if (SwitchCommands.Opens(result.Command))
             {
                 // From here, not an event that may have come before: a window closed with nothing
