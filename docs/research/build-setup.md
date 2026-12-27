@@ -14,7 +14,7 @@ Measured 2026-12-01 with SDK 10.0.404 in throwaway projects outside the repo, un
 ## NuGet
 - The user-level NuGet configuration on the owner's PC has no package sources (`dotnet nuget list source`: "No sources found."), so MSTest can't be restored without one. Projects without NuGet packages build fine.
 - MSTest (nuget.org, 2026-12-01): newest 4.5.3; `dotnet new mstest` writes 4.0.2. The `MSTest` package is MIT, like Microsoft.NET.Test.Sdk, which it brings along. It also brings Microsoft.Testing.Extensions.CodeCoverage, which has its own license file instead of MIT (below).
-- With the repo's `nuget.config` (only nuget.org) MSTest 4.5.3 restores and runs here through plain `dotnet test` (VSTest, the default; no global.json). A broken assertion fails it with exit code 1.
+- With the repo's `nuget.config` (only nuget.org) MSTest 4.5.3 restores and runs here through plain `dotnet test` (VSTest, the default; no global.json at the time). A broken assertion fails it with exit code 1.
 - The test project ends up with 18 packages: 17 by Microsoft, plus Mono.Cecil. None of them reach the app's output folder.
 - The coverage package's license is "Microsoft .NET Library", free to use for developing and testing (only its first lines read).
 - NuGet's audit: with the audit data unreachable (a dead audit source) and an empty obj folder, `dotnet build` with warnings as errors failed with NU1900; with NU1900 in `WarningsNotAsErrors` it was only a warning. The dead source also gave NU1905, which the app's own configuration doesn't cause (it sets no audit source).
@@ -48,7 +48,19 @@ Measured 2026-12-06 in the repo, SDK 10.0.404; the profile is src/OmniTab/Proper
 - .NET Framework's `Icon` class (the one PowerShell 5.1 has) skips PNG images in an .ico: asked for 256 px, it gave 64. Windows and .NET 10 read them (Explorer shows the exe's icon; the GUI test reads it).
 - The tray loads the icon at `SystemInformation.SmallIconSize` (24 px at 150 %) from the files built into OmniTab.dll; `new Icon(stream, size)` takes the exact size when the file has it. Loaded once at start: after the primary monitor's scale changes, Windows stretches the old size until OmniTab starts again (as the drawn icon before it; not seen by the owner).
 
+## GitHub checks (issue #24)
+- .github/workflows/checks.yml. See the runs with `gh run list`, a failed one's output with `gh run view <id> --log-failed`. The "Run workflow" button (a manual start) shows only once the file is on main.
+- Measured on the development PC (2026-12-26, SDK 10.0.404): in fresh clones, with an empty NuGet package cache, `dotnet build`, `dotnet test` and `dotnet format --verify-no-changes` pass with CRLF files and with LF files.
+- **Not measured on GitHub yet** (fill in after the first run, from its "Show the SDK and the line endings" step and the run's times):
+  - Line endings: CRLF expected (`w/crlf`). The image installs Git for Windows without choosing a line-ending option, and the installer's default is `core.autocrlf=true` (both read in their scripts).
+  - SDK: a 10.0 one expected. The image (20261213.340.1) lists SDKs up to 10.0.405 and also 11.0.101.
+  - Run time: unknown; the job stops after 10 minutes.
+- What a clone on the PC can't show: GitHub's SDKs, its Windows (Server 2025, not Windows 11), its Git settings, its language and time zone.
+
 ## Sources
+- GitHub's Windows image and its SDKs: https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-VS2026-Readme.md; its Git install: https://github.com/actions/runner-images/blob/main/images/windows/scripts/build/Install-Git.ps1; the installer's default: https://github.com/git-for-windows/build-extra/blob/main/installer/install.iss
+- setup-dotnet (which SDK is used, global.json): https://github.com/actions/setup-dotnet#readme
+- Events, pull requests included: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
 - Single-file publishing (native libraries, compression, the unpack folder): https://learn.microsoft.com/en-us/dotnet/core/deploying/single-file/overview
 - WFO0003: https://learn.microsoft.com/en-us/dotnet/desktop/winforms/compiler-messages/wfo0003
 - MSTest: https://www.nuget.org/packages/MSTest/4.5.3; coverage package license: https://www.nuget.org/packages/Microsoft.Testing.Extensions.CodeCoverage/18.12.0/License
