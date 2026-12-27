@@ -10,6 +10,14 @@ Newest first. Each entry: the date and the decision as the heading; then the rea
 - Decided by: the owner ("go with your suggestions": the lost press, and the log line). Claude chose the rules, changed after Codex's check of the plan.
 - Rejected: telling a missed release by the key being up in Windows (a key another program's hook swallows after OmniTab's, as remapping tools do, is never down there, so it could get stuck in that program); the 2 s for Delete too (a late repeat closes another window); no 2 s for any Delete while switching (after a missed release, Delete would go to the program behind the switcher; found by the review); leaving the lost press for later.
 
+## 2026-12-26: GitHub checks every push; global.json keeps the SDK on .NET 10 (issue #24)
+- The rule: .github/workflows/checks.yml runs `dotnet build`, `dotnet test` and `dotnet format --verify-no-changes` on every push, on GitHub's Windows Server 2025 computer. Not the GUI test (it opens real windows and takes the front), no publishing or releases. No badge in the README for now; GitHub's email for a failed run is enough.
+- global.json (any .NET 10 SDK) holds on every PC, not only on GitHub. Reason: GitHub's computer also has a .NET 11 SDK, and without the file `dotnet` takes the newest one, whose new warnings could fail the build (warnings are errors).
+- A pull request runs the checks only when it comes from a fork: a push to the repo's own branch has run them already. Cost: such a branch isn't checked as merged with main.
+- Read-only permissions, no secrets, only GitHub's own actions, by major version.
+- Decided by: the owner (the checks, no badge, the email, trying it on branch todo24 before it goes into main). Claude chose the rest.
+- Rejected: `windows-latest` (it moves to a newer Windows by itself); the SDK pinned only in the workflow (the PC and GitHub could then build with different .NET versions); pinning actions to commit hashes (GitHub's own actions); a NuGet cache (needs a lock file, to save a download of seconds); a .gitattributes (`dotnet format` passes with CRLF and LF files).
+
 ## 2026-12-23: To-dos are GitHub issues on a Projects board
 - The rule: docs/todo.md and docs/todo/ are gone. To-dos are issues on a private board; rules in docs/tracker.md. #N = To do N from 3 on: #1 and #2 were already taken by two old test issues, so To do 1 and 2 have only their files in docs/archive. The five "Later" ideas are issues #17 to #21, label `someday`. Decisions and research stay in git. An issue closes only when the owner pushes a commit that says "Fixes #N", written after the owner's test.
 - Reason: one way to track work in all the owner's projects, which their assistant can also read and update; the list file no longer changes with nearly every commit (measured in another of the owner's projects, which moved first).

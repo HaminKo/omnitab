@@ -1,0 +1,34 @@
+# Build, unit tests and formatting on a fresh Windows computer (docs/research/build-setup.md,
+# "GitHub checks"). The GUI test isn't here: it opens real windows and takes the front.
+name: checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # A push to a pull request's branch already runs this, so a pull request runs it
+    # only when it comes from a fork.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    # Named, not windows-latest, which moves to a newer Windows by itself.
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Show the SDK and the line endings
+        run: |
+          dotnet --version
+          git ls-files --eol Directory.Build.props
+      - run: dotnet build
+      - run: dotnet test
+      - run: dotnet format --verify-no-changes
