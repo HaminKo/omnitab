@@ -51,10 +51,11 @@ Measured 2026-12-06 in the repo, SDK 10.0.404; the profile is src/OmniTab/Proper
 ## GitHub checks (issue #24)
 - .github/workflows/checks.yml. See the runs with `gh run list`, a failed one's output with `gh run view <id> --log-failed`. The "Run workflow" button (a manual start) shows only once the file is on main.
 - Measured on the development PC (2026-12-26, SDK 10.0.404): in fresh clones, with an empty NuGet package cache, `dotnet build`, `dotnet test` and `dotnet format --verify-no-changes` pass with CRLF files and with LF files.
-- **Not measured on GitHub yet** (fill in after the first run, from its "Show the SDK and the line endings" step and the run's times):
-  - Line endings: CRLF expected (`w/crlf`). The image installs Git for Windows without choosing a line-ending option, and the installer's default is `core.autocrlf=true` (both read in their scripts).
-  - SDK: a 10.0 one expected. The image (20261213.340.1) lists SDKs up to 10.0.405 and also 11.0.101.
-  - Run time: unknown; the job stops after 10 minutes.
+- Measured on GitHub (2026-12-27, image windows-2025-vs2026 20261213.340.1; runs 52124105282 and 52124105368):
+  - Both: SDK 10.0.405 (the image also has 11.0.101), files checked out with CRLF (`i/lf w/crlf`), 0 build warnings, no notes about old action versions.
+  - Green run: the job took 78 s (build 28 s, test 9 s with 311 passed, format 22 s).
+  - Planted fault (one broken assertion on a throwaway branch): red at `dotnet test`, 1 failed and 310 passed, format skipped, 47 s. GitHub's email about the failed run arrived.
+- **A commit with neither a check nor an X was not tested by GitHub.** Look with `gh run list`. Seen 2026-12-27: the first push, of two new branches at once, started no run in 42 minutes, with Actions allowed, the workflow file on both, no problem on GitHub's status page and other public repos' pushes starting runs. Deleting both branches on GitHub and pushing the same commits one at a time started both runs within about 3 s. **Cause unknown**; the workflow file was not it.
 - What a clone on the PC can't show: GitHub's SDKs, its Windows (Server 2025, not Windows 11), its Git settings, its language and time zone.
 
 ## Sources
